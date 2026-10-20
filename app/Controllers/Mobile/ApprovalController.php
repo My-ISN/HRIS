@@ -11,6 +11,7 @@ use CodeIgniter\API\ResponseTrait;
  * 1. GET  /mobileapi/get_agent_approvals     -> Membaca antrean persetujuan tiket & tugas
  * 2. POST /mobileapi/decide_agent_approval    -> Memutuskan tiket/tugas (APPROVED / REJECTED)
  * 3. GET  /mobileapi/notify_approval_test    -> Uji trigger push notifikasi FCM bersuara ke Super Admin
+ * 4. POST /mobileapi/trigger_approval_push   -> Trigger push notifikasi FCM saat agen posting PERLU_ACC
  */
 class ApprovalController extends BaseMobileController
 {
@@ -519,5 +520,49 @@ class ApprovalController extends BaseMobileController
             'message' => 'Uji notifikasi approval selesai diproses.',
             'detail'  => $res,
         ], 200);
+    }
+
+    /**
+     * POST /mobileapi/trigger_approval_push
+     *
+     * Trigger pengiriman notifikasi push FCM ke Super Admin / Owner saat ada tugas PERLU_ACC
+     * atau tiket persetujuan baru dari agen AI di VPS.
+     */
+    public function trigger_approval_push()
+    {
+        $token      = $this->request->getVar('token') ?: $this->request->getHeaderLine('X-ISKOM-TOKEN');
+        $approvalId = $this->request->getVar('approval_id');
+        $title      = $this->request->getVar('title');
+        $body       = $this->request->getVar('body');
+
+        if (empty($token) || empty($approvalId)) {
+            $json = $this->request->getJSON(true);
+            if (is_array($json)) {
+                if (empty($token)) {
+                    $token = $json['token'] ?? '';
+                }
+                if (empty($approvalId)) {
+                    $approvalId = $json['approval_id'] ?? null;
+                }
+                if (empty($title)) {
+                    $title = $json['title'] ?? null;
+                }
+                if (empty($body)) {
+                    $body = $json['body'] ?? null;
+                }
+            }
+        }
+
+        $expectedToken = $this->gatewaySetting('api_token', '');
+        if (empty($token) || $token !== $expectedToken) {
+            return $this->respond(['status' => false, 'message' => 'Token tidak valid.'], 401);
+        }
+
+        $approvalId = (string)($approvalId ?: 'APV-' . time());
+        $title      = (string)($title ?: 'Pusat Persetujuan - Usulan Agen AI');
+        $body       = (string)($body ?: 'Ada tugas atau usulan persetujuan baru dari agen AI yang menunggu keputusan.');
+
+        $res = $this->send_owner_push_notification($approvalId, $title, $body);
+        return $this->respond(['status' => true, 'result' => $res], 200);
     }
 }

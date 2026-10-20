@@ -270,6 +270,7 @@ class MobileApi extends BaseMobileController
         'get_agent_approvals'       => \App\Controllers\Mobile\ApprovalController::class,
         'decide_agent_approval'     => \App\Controllers\Mobile\ApprovalController::class,
         'notify_approval_test'      => \App\Controllers\Mobile\ApprovalController::class,
+        'trigger_approval_push'     => \App\Controllers\Mobile\ApprovalController::class,
     ];
 
     /**

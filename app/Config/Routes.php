@@ -84,6 +84,7 @@ $routes->match(['get', 'post'], 'mobileapi/check_due_reminders', 'Mobile\Reminde
 $routes->get('mobileapi/get_agent_approvals', 'Mobile\ApprovalController::get_agent_approvals');
 $routes->post('mobileapi/decide_agent_approval', 'Mobile\ApprovalController::decide_agent_approval');
 $routes->get('mobileapi/notify_approval_test', 'Mobile\ApprovalController::notify_approval_test');
+$routes->match(['get', 'post'], 'mobileapi/trigger_approval_push', 'Mobile\ApprovalController::trigger_approval_push');
 
 // ── KPI TEMPLATES MASTER ──
 $routes->get('erp/master-kpi-templates', 'MasterKpiTemplates::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -1584,6 +1585,7 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->get('get_agent_approvals', 'Mobile\ApprovalController::get_agent_approvals');
 	$routes->post('decide_agent_approval', 'Mobile\ApprovalController::decide_agent_approval');
 	$routes->get('notify_approval_test', 'Mobile\ApprovalController::notify_approval_test');
+	$routes->match(['get', 'post'], 'trigger_approval_push', 'Mobile\ApprovalController::trigger_approval_push');
 }); // ── END OF MOBILE API ROUTES ──────────────────────────────────────────────────
 
 // CRM Customers Routes
