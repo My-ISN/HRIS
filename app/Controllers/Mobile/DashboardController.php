@@ -134,25 +134,51 @@ class DashboardController extends BaseMobileController
                 }
             }
 
-            // 6. Counts (Leave, Overtime, Travel)
-            $leave_count = $db->table('ci_leave_applications')->where('employee_id', $user_id)->countAllResults();
-            $overtime_count = $db->table('ci_timesheet_request')->where('staff_id', $user_id)->countAllResults();
-            $travel_count = $db->table('ci_travels')->where('employee_id', $user_id)->countAllResults();
-
-            // 7. Payroll - optimized to single query
-            $payroll_q = $db->table('ci_payslips')->select('SUM(net_salary) as total, 
-                         SUM(CASE WHEN salary_month = "' . date('Y-m') . '" THEN net_salary ELSE 0 END) as this_month');
-
-            if ($user['user_role_id'] == 0 || $user['user_type'] == 'super_user') {
-                $payroll_q->where('company_id', $company_id);
+            // 6. Counts (Leave, Overtime, Travel) - cache ringan 60 detik
+            $counts_cache_key = "dash_counts_{$user_id}";
+            $cached_counts = cache($counts_cache_key);
+            if ($cached_counts && is_array($cached_counts)) {
+                $leave_count = (int)($cached_counts['leave'] ?? 0);
+                $overtime_count = (int)($cached_counts['overtime'] ?? 0);
+                $travel_count = (int)($cached_counts['travel'] ?? 0);
             } else {
-                $payroll_q->where('staff_id', $user_id);
+                $leave_count = $db->table('ci_leave_applications')->where('employee_id', $user_id)->countAllResults();
+                $overtime_count = $db->table('ci_timesheet_request')->where('staff_id', $user_id)->countAllResults();
+                $travel_count = $db->table('ci_travels')->where('employee_id', $user_id)->countAllResults();
+                cache()->save($counts_cache_key, [
+                    'leave' => $leave_count,
+                    'overtime' => $overtime_count,
+                    'travel' => $travel_count,
+                ], 60);
             }
 
-            $payroll_query = $payroll_q->get()->getRowArray();
+            // 7. Payroll - optimized to single query with cache ringan 60 detik
+            $payroll_role_key = ($user['user_role_id'] == 0 || $user['user_type'] == 'super_user') ? "admin_{$company_id}" : "staff_{$user_id}";
+            $payroll_cache_key = "dash_payroll_{$payroll_role_key}_" . date('Y-m');
+            $cached_payroll = cache($payroll_cache_key);
+            if ($cached_payroll && is_array($cached_payroll)) {
+                $payroll_total  = (float)($cached_payroll['total'] ?? 0);
+                $payroll_this_month = (float)($cached_payroll['this_month'] ?? 0);
+            } else {
+                $payroll_q = $db->table('ci_payslips')->select('SUM(net_salary) as total, 
+                             SUM(CASE WHEN salary_month = "' . date('Y-m') . '" THEN net_salary ELSE 0 END) as this_month');
 
-            $payroll_total  = (float)($payroll_query['total'] ?? 0);
-            $payroll_this_month = (float)($payroll_query['this_month'] ?? 0);
+                if ($user['user_role_id'] == 0 || $user['user_type'] == 'super_user') {
+                    $payroll_q->where('company_id', $company_id);
+                } else {
+                    $payroll_q->where('staff_id', $user_id);
+                }
+
+                $payroll_query = $payroll_q->get()->getRowArray();
+
+                $payroll_total  = (float)($payroll_query['total'] ?? 0);
+                $payroll_this_month = (float)($payroll_query['this_month'] ?? 0);
+
+                cache()->save($payroll_cache_key, [
+                    'total' => $payroll_total,
+                    'this_month' => $payroll_this_month,
+                ], 60);
+            }
             }
 
             return $this->respond([
@@ -235,64 +261,89 @@ class DashboardController extends BaseMobileController
 
             $company_id = $user['company_id'];
 
-            // 1. Core Financials
-            $monthlyDeposit = $TransactionsModel->monthlyDeposit($company_id);
-            $monthlyExpense = $TransactionsModel->monthlyExpense($company_id);
-            $monthlyNetIncome = $monthlyDeposit - $monthlyExpense;
+            // Cache ringan 60 detik untuk agregasi data laporan berat (finansial, stok, sewa, payroll)
+            // agar server Hostinger tidak terbebani query berulang saat banyak HP membuka bersamaan.
+            $summary_cache_key = "mobile_reports_summary_{$company_id}_" . date('Y-m');
+            $summary_data = cache($summary_cache_key);
 
-            // Yearly Net Income (excluding shipping cost)
-            $current_year = date('Y');
-            $y_inc_row = $db->query(
-                "SELECT COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total
-                 FROM ci_finance_transactions t
-                 LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
-                 WHERE t.company_id = ?
-                   AND t.transaction_type = 'income'
-                   AND YEAR(t.transaction_date) = ?",
-                [$company_id, $current_year]
-            )->getRowArray();
-            $y_inc = ['total' => $y_inc_row['total'] ?? 0];
+            if ($summary_data && is_array($summary_data)) {
+                $monthlyDeposit     = (float)($summary_data['monthlyDeposit'] ?? 0);
+                $monthlyExpense     = (float)($summary_data['monthlyExpense'] ?? 0);
+                $monthlyNetIncome   = (float)($summary_data['monthlyNetIncome'] ?? 0);
+                $yearlyNetIncome    = (float)($summary_data['yearlyNetIncome'] ?? 0);
+                $cat_data           = (array)($summary_data['cat_data'] ?? []);
+                $payroll_this_month = (float)($summary_data['payroll_this_month'] ?? 0);
+                $payroll_history    = (array)($summary_data['payroll_history'] ?? []);
+            } else {
+                // 1. Core Financials
+                $monthlyDeposit = (float)$TransactionsModel->monthlyDeposit($company_id);
+                $monthlyExpense = (float)$TransactionsModel->monthlyExpense($company_id);
+                $monthlyNetIncome = $monthlyDeposit - $monthlyExpense;
 
-            $y_exp = $TransactionsModel->where('company_id', $company_id)
-                ->where('transaction_type', 'expense')
-                ->where('YEAR(transaction_date)', $current_year)
-                ->selectSum('amount', 'total')->first();
-            $yearlyNetIncome = ($y_inc['total'] ?? 0) - ($y_exp['total'] ?? 0);
-
-            // 2. Categorized Income (Penjualan Online, Sewa Pribadi, Perusahaan) (excluding shipping cost)
-            $categories = ['Penjualan Online', 'Sewa Pribadi', 'Perusahaan'];
-            $cat_data = [];
-            foreach ($categories as $cat_name) {
-                $row = $db->query(
-                    "SELECT COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total 
+                // Yearly Net Income (excluding shipping cost)
+                $current_year = date('Y');
+                $y_inc_row = $db->query(
+                    "SELECT COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total
                      FROM ci_finance_transactions t
-                     JOIN ci_erp_constants c ON t.entity_category_id = c.constants_id
                      LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
-                     WHERE t.company_id = ? AND t.transaction_type = 'income'
-                     AND c.category_name = ? AND MONTH(t.transaction_date) = ? AND YEAR(t.transaction_date) = ?",
-                    [$company_id, $cat_name, date('m'), date('Y')]
-                )->getRow();
-                $cat_data[$cat_name] = (float)($row->total ?? 0);
-            }
+                     WHERE t.company_id = ?
+                       AND t.transaction_type = 'income'
+                       AND YEAR(t.transaction_date) = ?",
+                    [$company_id, $current_year]
+                )->getRowArray();
+                $y_inc = ['total' => $y_inc_row['total'] ?? 0];
 
-            // 3. Payroll Data
-            $payroll_this_month = (float)($db->table('ci_payslips')
-                ->where('company_id', $company_id)
-                ->where('salary_month', date('Y-m'))
-                ->selectSum('net_salary', 'total')
-                ->get()->getRowArray()['total'] ?? 0);
+                $y_exp = $TransactionsModel->where('company_id', $company_id)
+                    ->where('transaction_type', 'expense')
+                    ->where('YEAR(transaction_date)', $current_year)
+                    ->selectSum('amount', 'total')->first();
+                $yearlyNetIncome = (float)($y_inc['total'] ?? 0) - (float)($y_exp['total'] ?? 0);
 
-            // Payroll History (6 months)
-            $payroll_history = [];
-            for ($i = 5; $i >= 0; $i--) {
-                $m = date('Y-m', strtotime("-$i months"));
-                $label = date('M', strtotime("-$i months"));
-                $val = (float)($db->table('ci_payslips')
+                // 2. Categorized Income (Penjualan Online [stok], Sewa Pribadi, Perusahaan [sewa]) (excluding shipping cost)
+                $categories = ['Penjualan Online', 'Sewa Pribadi', 'Perusahaan'];
+                $cat_data = [];
+                foreach ($categories as $cat_name) {
+                    $row = $db->query(
+                        "SELECT COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total 
+                         FROM ci_finance_transactions t
+                         JOIN ci_erp_constants c ON t.entity_category_id = c.constants_id
+                         LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
+                         WHERE t.company_id = ? AND t.transaction_type = 'income'
+                         AND c.category_name = ? AND MONTH(t.transaction_date) = ? AND YEAR(t.transaction_date) = ?",
+                        [$company_id, $cat_name, date('m'), date('Y')]
+                    )->getRow();
+                    $cat_data[$cat_name] = (float)($row->total ?? 0);
+                }
+
+                // 3. Payroll Data
+                $payroll_this_month = (float)($db->table('ci_payslips')
                     ->where('company_id', $company_id)
-                    ->where('salary_month', $m)
+                    ->where('salary_month', date('Y-m'))
                     ->selectSum('net_salary', 'total')
                     ->get()->getRowArray()['total'] ?? 0);
-                $payroll_history[] = ['month' => $label, 'amount' => $val];
+
+                // Payroll History (6 months)
+                $payroll_history = [];
+                for ($i = 5; $i >= 0; $i--) {
+                    $m = date('Y-m', strtotime("-$i months"));
+                    $label = date('M', strtotime("-$i months"));
+                    $val = (float)($db->table('ci_payslips')
+                        ->where('company_id', $company_id)
+                        ->where('salary_month', $m)
+                        ->selectSum('net_salary', 'total')
+                        ->get()->getRowArray()['total'] ?? 0);
+                    $payroll_history[] = ['month' => $label, 'amount' => $val];
+                }
+
+                cache()->save($summary_cache_key, [
+                    'monthlyDeposit'     => $monthlyDeposit,
+                    'monthlyExpense'     => $monthlyExpense,
+                    'monthlyNetIncome'   => $monthlyNetIncome,
+                    'yearlyNetIncome'    => $yearlyNetIncome,
+                    'cat_data'           => $cat_data,
+                    'payroll_this_month' => $payroll_this_month,
+                    'payroll_history'    => $payroll_history,
+                ], 60);
             }
 
             // 4. Permission-based Filtering (Server Side Protection)
