@@ -44,6 +44,89 @@ class Referrals extends BaseController
             || in_array('crm_customers1', $resources);
     }
 
+    /**
+     * Hitung komisi yang BERHAK untuk tiap baris referral milik satu mitra.
+     *
+     * Sewa perusahaan memakai termin bulanan (ci_rental_billings), sehingga komisi
+     * TIDAK boleh dihitung dari total kontrak (deal_amount): kontrak 6 bulan akan
+     * langsung membengkakkan fee menjadi jutaan padahal baru 1 termin yang lunas.
+     * Komisi tumbuh mengikuti dana yang benar-benar masuk:
+     *   rate% x SUM(amount termin berstatus 'paid')
+     *
+     * Fallback: bila referral tidak punya baris billing sama sekali (closing manual /
+     * fee flat lama), pakai perilaku lama deal_amount x rate agar tidak rusak.
+     *
+     * @return array{by_id: array, paid_billing: array, total_all: float, total_pending: float, total_paid: float, total_ready: float}
+     */
+    private function _commissionEntitlements($refId, $refCode, $rate)
+    {
+        $rate = (float)$rate;
+        if ($rate <= 0) {
+            $rate = 7.00;
+        }
+
+        $result = [
+            'by_id'         => [],
+            'paid_billing'  => [],
+            'total_all'     => 0.0,
+            'total_pending' => 0.0,
+            'total_paid'    => 0.0,
+            'total_ready'   => 0.0,
+        ];
+
+        $rows = [];
+        try {
+            $rows = $this->db->query("
+                SELECT cr.id                AS referral_id,
+                       cr.deal_amount       AS deal_amount,
+                       cr.commission_amount AS stored_commission,
+                       cr.commission_status AS commission_status,
+                       COUNT(b.billing_id)  AS billing_rows,
+                       COALESCE(SUM(CASE WHEN b.status = 'paid' THEN b.amount ELSE 0 END), 0) AS paid_total
+                FROM ci_client_referrals cr
+                LEFT JOIN ci_rental_billings b ON b.rental_id = cr.referred_rental_id
+                WHERE (cr.referrer_id = ? OR cr.referral_code = ?)
+                  AND cr.stage != 'batal'
+                GROUP BY cr.id, cr.deal_amount, cr.commission_amount, cr.commission_status
+            ", [(int)$refId, (string)$refCode])->getResultArray();
+        } catch (\Throwable $e) {
+            $rows = [];
+        }
+
+        foreach ($rows as $row) {
+            $id     = (int)$row['referral_id'];
+            $status = strtolower((string)($row['commission_status'] ?? 'pending'));
+
+            if ((int)$row['billing_rows'] > 0) {
+                $paidTotal = (float)$row['paid_total'];
+                $amount    = round($paidTotal * $rate / 100, 2);
+            } else {
+                $paidTotal = 0.0;
+                $amount    = round((float)$row['deal_amount'] * $rate / 100, 2);
+            }
+
+            // Baris yang sudah dibayar / dibatalkan memakai nilai tersimpan (settled).
+            $display = in_array($status, ['paid', 'cancelled'], true)
+                ? (float)$row['stored_commission']
+                : $amount;
+
+            $result['by_id'][$id]        = $display;
+            $result['paid_billing'][$id] = $paidTotal;
+            $result['total_all']        += $display;
+
+            if ($status === 'paid') {
+                $result['total_paid'] += $display;
+            } elseif ($status === 'cancelled') {
+                // Dibatalkan: tidak menambah kewajiban.
+            } else {
+                $result['total_pending'] += $display;
+                $result['total_ready']   += $display;
+            }
+        }
+
+        return $result;
+    }
+
     private function _ensureTables()
     {
         try {
@@ -357,9 +440,6 @@ class Referrals extends BaseController
                 COUNT(cr.id) as total_leads,
                 SUM(CASE WHEN cr.referred_rental_id > 0 OR cr.stage IN ('sewa', 'selesai') THEN 1 ELSE 0 END) as total_closing,
                 SUM(CASE WHEN cr.stage != 'batal' THEN COALESCE(cr.deal_amount, 0) ELSE 0 END) as total_omzet,
-                SUM(COALESCE(cr.commission_amount, 0)) as total_commission,
-                SUM(CASE WHEN cr.commission_status = 'pending' THEN COALESCE(cr.commission_amount, 0) ELSE 0 END) as commission_pending,
-                SUM(CASE WHEN cr.commission_status = 'paid' THEN COALESCE(cr.commission_amount, 0) ELSE 0 END) as commission_paid,
                 SUM(cr.points) as total_points
             FROM ci_client_referrals cr
             WHERE (cr.referrer_id = ? OR cr.referral_code = ?)
@@ -369,22 +449,15 @@ class Referrals extends BaseController
         $totalLeads         = $summaryRow ? (int)$summaryRow->total_leads : 0;
         $totalClosing       = $summaryRow ? (int)$summaryRow->total_closing : 0;
         $totalOmzet         = $summaryRow ? (float)$summaryRow->total_omzet : 0.0;
-        $totalCommission    = $summaryRow ? (float)$summaryRow->total_commission : 0.0;
-        $commissionPending  = $summaryRow ? (float)$summaryRow->commission_pending : 0.0;
-        $commissionPaid     = $summaryRow ? (float)$summaryRow->commission_paid : 0.0;
         $totalPoints        = $summaryRow ? (int)$summaryRow->total_points : 0;
 
-        // Cek total komisi yang sudah siap ditarik (invoice lunas atau status ready)
-        $readyRow = $this->db->query("
-            SELECT SUM(cr.commission_amount) as total_ready
-            FROM ci_client_referrals cr
-            LEFT JOIN ci_invoices inv ON inv.invoice_number = cr.order_number
-            LEFT JOIN ci_rentals r ON r.rental_id = cr.referred_rental_id
-            WHERE (cr.referrer_id = ? OR cr.referral_code = ?)
-              AND (cr.commission_status = 'ready' OR inv.status = 1 OR r.status_pembayaran = 'sudah')
-              AND cr.stage != 'batal'
-        ", [$refId, $refCode])->getRow();
-        $totalReady = $readyRow ? (float)$readyRow->total_ready : 0.0;
+        // Komisi berhak dihitung dari TERMIN SEWA YANG SUDAH LUNAS (bukan total kontrak).
+        $ent = $this->_commissionEntitlements($refId, $refCode, (float)($referrer['commission_rate'] ?? 7.00));
+
+        $totalCommission    = (float)$ent['total_all'];
+        $commissionPending  = (float)$ent['total_pending'];
+        $commissionPaid     = (float)$ent['total_paid'];
+        $totalReady         = (float)$ent['total_ready'];
 
         // Riwayat Penarikan Dana Komisi
         $payouts = [];
@@ -397,7 +470,7 @@ class Referrals extends BaseController
             ", [$refId, $userId])->getResultArray() ?: [];
 
             foreach ($payouts as $p) {
-                if (in_array($p['status'], ['pending', 'approved', 'success'])) {
+                if (in_array($p['status'], ['pending', 'approved', 'success', 'processing_flip'], true)) {
                     $totalWithdrawn += (float)$p['amount'];
                 }
             }
@@ -424,6 +497,15 @@ class Referrals extends BaseController
               AND cr.referral_code != '-' AND cr.referral_code != ''
             ORDER BY cr.id DESC
         ", [$refId, $refCode])->getResultArray();
+
+        // Tampilkan fee per referral sesuai komisi berhak (termin lunas), bukan nilai tersimpan lama.
+        foreach ($transactions as $k => $tr) {
+            $tid = (int)($tr['id'] ?? 0);
+            if (isset($ent['by_id'][$tid])) {
+                $transactions[$k]['commission_amount']  = $ent['by_id'][$tid];
+                $transactions[$k]['paid_billing_total'] = $ent['paid_billing'][$tid] ?? 0.0;
+            }
+        }
 
         // Link Share Ramah & Elegan (BUKAN /public)
         // Link utama sewa: site_url('sewa?ref=' . $refCode)
@@ -937,20 +1019,12 @@ class Referrals extends BaseController
         $refId   = (int)$ref['id'];
         $refCode = $ref['referral_code'];
 
-        // Cek total saldo yang berstatus ready atau invoice lunas
-        $readyRow = $this->db->query("
-            SELECT SUM(cr.commission_amount) as total_ready
-            FROM ci_client_referrals cr
-            LEFT JOIN ci_invoices inv ON inv.invoice_number = cr.order_number
-            LEFT JOIN ci_rentals r ON r.rental_id = cr.referred_rental_id
-            WHERE (cr.referrer_id = ? OR cr.referral_code = ?)
-              AND (cr.commission_status = 'ready' OR inv.status = 1 OR r.status_pembayaran = 'sudah')
-              AND cr.stage != 'batal'
-        ", [$refId, $refCode])->getRow();
-        $totalReady = $readyRow ? (float)$readyRow->total_ready : 0.0;
+        // Saldo berhak: hanya dari termin sewa yang sudah LUNAS (bukan total kontrak)
+        $ent = $this->_commissionEntitlements($refId, $refCode, (float)($ref['commission_rate'] ?? 7.00));
+        $totalReady = (float)$ent['total_ready'];
 
         $payoutsRow = $this->db->query("
-            SELECT SUM(CASE WHEN status IN ('pending', 'approved', 'success') THEN amount ELSE 0 END) as total_withdrawn
+            SELECT SUM(CASE WHEN status IN ('pending', 'approved', 'success', 'processing_flip') THEN amount ELSE 0 END) as total_withdrawn
             FROM ci_commission_payouts
             WHERE referrer_id = ? OR user_id = ?
         ", [$refId, $userId])->getRow();
@@ -1040,6 +1114,34 @@ class Referrals extends BaseController
 
         if ($payout['status'] !== 'pending') {
             $Return['error'] = 'Pengajuan penarikan ini sudah diproses sebelumnya (Status: ' . $payout['status'] . ').';
+            return $this->response->setJSON($Return);
+        }
+
+        // Validasi saldo berhak terbaru: komisi hanya dari termin sewa yang sudah lunas.
+        $payoutRefId = (int)($payout['referrer_id'] ?? 0);
+        $payoutUserId = (int)($payout['user_id'] ?? 0);
+        $refRow = $payoutRefId > 0
+            ? $this->db->table('ci_referrers')->where('id', $payoutRefId)->get()->getRowArray()
+            : null;
+
+        $ent = $this->_commissionEntitlements(
+            $payoutRefId,
+            (string)($refRow['referral_code'] ?? ''),
+            (float)($refRow['commission_rate'] ?? 7.00)
+        );
+
+        $otherRow = $this->db->query("
+            SELECT SUM(amount) as total_lain
+            FROM ci_commission_payouts
+            WHERE (referrer_id = ? OR user_id = ?)
+              AND id != ?
+              AND status IN ('pending', 'approved', 'success', 'processing_flip')
+        ", [$payoutRefId, $payoutUserId, $payoutId])->getRow();
+        $saldoTersisa = (float)$ent['total_ready'] - (float)($otherRow->total_lain ?? 0);
+
+        if ((float)$payout['amount'] > $saldoTersisa + 0.009) {
+            $Return['error'] = 'Penarikan Rp ' . number_format((float)$payout['amount'], 0, ',', '.')
+                . ' melebihi saldo komisi berhak (termin sewa lunas) Rp ' . number_format(max(0, $saldoTersisa), 0, ',', '.') . '.';
             return $this->response->setJSON($Return);
         }
 
