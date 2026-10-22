@@ -1104,6 +1104,10 @@ class Referrals extends BaseController
         $flipResponse = json_decode($rawResponse);
 
         if (!$flipResponse || !isset($flipResponse->id)) {
+            $this->db->table('ci_commission_payouts')->where('id', $payoutId)->update([
+                'status'     => 'pending',
+                'updated_at' => date('Y-m-d H:i:s'),
+            ]);
             $errMsg = isset($flipResponse->errors) ? json_encode($flipResponse->errors) : ($rawResponse ?: 'Response tidak valid dari Flip');
             return $this->response->setJSON([
                 'error'     => 'Transfer Flip gagal: ' . $errMsg,
@@ -1114,6 +1118,11 @@ class Referrals extends BaseController
         $flipStatus = isset($flipResponse->status) ? strtoupper($flipResponse->status) : '';
         if ($flipStatus === 'FAILED' || $flipStatus === 'CANCELLED') {
             $reason = $flipResponse->reason ?? 'Transfer ditolak Flip';
+            $this->db->table('ci_commission_payouts')->where('id', $payoutId)->update([
+                'status'     => 'rejected',
+                'notes'      => ($payout['notes'] ? $payout['notes'] . ' | ' : '') . 'Flip: ' . $reason,
+                'updated_at' => date('Y-m-d H:i:s'),
+            ]);
             return $this->response->setJSON([
                 'error'     => 'Transfer Flip gagal: ' . $reason,
                 'csrf_hash' => csrf_hash()
