@@ -51,7 +51,11 @@ class Referrals extends BaseController
      * TIDAK boleh dihitung dari total kontrak (deal_amount): kontrak 6 bulan akan
      * langsung membengkakkan fee menjadi jutaan padahal baru 1 termin yang lunas.
      * Komisi tumbuh mengikuti dana yang benar-benar masuk:
-     *   rate% x SUM(amount termin berstatus 'paid')
+     *   rate% x SUM(nilai bersih termin berstatus 'paid')
+     *
+     * Nilai bersih = nilai sewa, BUKAN kode unik / biaya admin gateway. Baris termin
+     * yang sudah dibayar sering tercatat lebih tinggi sedikit (kode unik transfer);
+     * selisih kecil (<= 1% dari harga termin normal) dibuang dari dasar komisi.
      *
      * Fallback: bila referral tidak punya baris billing sama sekali (closing manual /
      * fee flat lama), pakai perilaku lama deal_amount x rate agar tidak rusak.
@@ -81,42 +85,91 @@ class Referrals extends BaseController
                        cr.deal_amount       AS deal_amount,
                        cr.commission_amount AS stored_commission,
                        cr.commission_status AS commission_status,
-                       COUNT(b.billing_id)  AS billing_rows,
-                       COALESCE(SUM(CASE WHEN b.status = 'paid' THEN b.amount ELSE 0 END), 0) AS paid_total
+                       b.billing_id         AS billing_id,
+                       b.amount             AS billing_amount,
+                       b.status             AS billing_status
                 FROM ci_client_referrals cr
                 LEFT JOIN ci_rental_billings b ON b.rental_id = cr.referred_rental_id
                 WHERE (cr.referrer_id = ? OR cr.referral_code = ?)
                   AND cr.stage != 'batal'
-                GROUP BY cr.id, cr.deal_amount, cr.commission_amount, cr.commission_status
+                ORDER BY cr.id, b.period_no
             ", [(int)$refId, (string)$refCode])->getResultArray();
         } catch (\Throwable $e) {
             $rows = [];
         }
 
+        $grouped = [];
         foreach ($rows as $row) {
-            $id     = (int)$row['referral_id'];
-            $status = strtolower((string)($row['commission_status'] ?? 'pending'));
+            $id = (int)$row['referral_id'];
+            if (!isset($grouped[$id])) {
+                $grouped[$id] = [
+                    'deal_amount'       => (float)$row['deal_amount'],
+                    'stored_commission' => (float)$row['stored_commission'],
+                    'commission_status' => strtolower((string)($row['commission_status'] ?? 'pending')),
+                    'billings'          => [],
+                ];
+            }
+            if (!empty($row['billing_id'])) {
+                $grouped[$id]['billings'][] = [
+                    'amount' => (float)$row['billing_amount'],
+                    'status' => strtolower((string)$row['billing_status']),
+                ];
+            }
+        }
 
-            if ((int)$row['billing_rows'] > 0) {
-                $paidTotal = (float)$row['paid_total'];
-                $amount    = round($paidTotal * $rate / 100, 2);
+        foreach ($grouped as $id => $info) {
+            $paidTotal = 0.0;
+
+            if (!empty($info['billings'])) {
+                // Harga termin normal = nilai yang paling sering muncul pada rental ini.
+                $freq  = [];
+                $modal = 0.0;
+                foreach ($info['billings'] as $b) {
+                    $k = number_format($b['amount'], 2, '.', '');
+                    $freq[$k] = ($freq[$k] ?? 0) + 1;
+                    if ($b['amount'] > $modal) {
+                        $modal = $b['amount'];
+                    }
+                }
+                $terbanyak = 0;
+                foreach ($freq as $k => $n) {
+                    if ($n > $terbanyak) {
+                        $terbanyak = $n;
+                        $modal     = (float)$k;
+                    }
+                }
+
+                $netTotal = 0.0;
+                foreach ($info['billings'] as $b) {
+                    if ($b['status'] !== 'paid') {
+                        continue;
+                    }
+                    $paidTotal += $b['amount'];
+
+                    // Buang kode unik / biaya gateway: hanya selisih kecil di atas harga normal.
+                    $selisih = $b['amount'] - $modal;
+                    $net     = ($modal > 0 && $selisih > 0 && $selisih <= 0.01 * $modal) ? $modal : $b['amount'];
+                    $netTotal += $net;
+                }
+
+                $amount = round($netTotal * $rate / 100, 2);
             } else {
-                $paidTotal = 0.0;
-                $amount    = round((float)$row['deal_amount'] * $rate / 100, 2);
+                // Tanpa billing: pertahankan perilaku lama agar referral lain tidak rusak.
+                $amount = round($info['deal_amount'] * $rate / 100, 2);
             }
 
             // Baris yang sudah dibayar / dibatalkan memakai nilai tersimpan (settled).
-            $display = in_array($status, ['paid', 'cancelled'], true)
-                ? (float)$row['stored_commission']
+            $display = in_array($info['commission_status'], ['paid', 'cancelled'], true)
+                ? $info['stored_commission']
                 : $amount;
 
             $result['by_id'][$id]        = $display;
             $result['paid_billing'][$id] = $paidTotal;
             $result['total_all']        += $display;
 
-            if ($status === 'paid') {
+            if ($info['commission_status'] === 'paid') {
                 $result['total_paid'] += $display;
-            } elseif ($status === 'cancelled') {
+            } elseif ($info['commission_status'] === 'cancelled') {
                 // Dibatalkan: tidak menambah kewajiban.
             } else {
                 $result['total_pending'] += $display;
