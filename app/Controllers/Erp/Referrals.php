@@ -346,9 +346,6 @@ class Referrals extends BaseController
             ]);
 
             $referrer = $ReferrersModel->find($newRefId);
-        } elseif ((float)($referrer['commission_rate'] ?? 0) < 7.00) {
-            $ReferrersModel->update($referrer['id'], ['commission_rate' => 7.00]);
-            $referrer['commission_rate'] = 7.00;
         }
 
         $refId   = (int)$referrer['id'];
@@ -376,6 +373,38 @@ class Referrals extends BaseController
         $commissionPending  = $summaryRow ? (float)$summaryRow->commission_pending : 0.0;
         $commissionPaid     = $summaryRow ? (float)$summaryRow->commission_paid : 0.0;
         $totalPoints        = $summaryRow ? (int)$summaryRow->total_points : 0;
+
+        // Cek total komisi yang sudah siap ditarik (invoice lunas atau status ready)
+        $readyRow = $this->db->query("
+            SELECT SUM(cr.commission_amount) as total_ready
+            FROM ci_client_referrals cr
+            LEFT JOIN ci_invoices inv ON inv.invoice_number = cr.order_number
+            WHERE (cr.referrer_id = ? OR cr.referral_code = ?)
+              AND (cr.commission_status = 'ready' OR inv.status = 1)
+              AND cr.stage != 'batal'
+        ", [$refId, $refCode])->getRow();
+        $totalReady = $readyRow ? (float)$readyRow->total_ready : 0.0;
+
+        // Riwayat Penarikan Dana Komisi
+        $payouts = [];
+        $totalWithdrawn = 0.0;
+        try {
+            $payouts = $this->db->query("
+                SELECT * FROM ci_commission_payouts
+                WHERE referrer_id = ? OR user_id = ?
+                ORDER BY id DESC
+            ", [$refId, $userId])->getResultArray() ?: [];
+
+            foreach ($payouts as $p) {
+                if (in_array($p['status'], ['pending', 'approved', 'success'])) {
+                    $totalWithdrawn += (float)$p['amount'];
+                }
+            }
+        } catch (\Throwable $e) {
+            $payouts = [];
+        }
+
+        $availableBalance = max(0, $totalReady - $totalWithdrawn);
 
         // Data Transaksi Teman / Referral
         $transactions = $this->db->query("
@@ -418,6 +447,10 @@ class Referrals extends BaseController
             'total_commission'    => $totalCommission,
             'commission_pending'  => $commissionPending,
             'commission_paid'     => $commissionPaid,
+            'total_ready'         => $totalReady,
+            'available_balance'   => $availableBalance,
+            'total_withdrawn'     => $totalWithdrawn,
+            'payouts'             => $payouts,
             'total_points'        => $totalPoints,
             'transactions'        => $transactions,
         ];
@@ -839,6 +872,308 @@ class Referrals extends BaseController
             $Return['error'] = 'Gagal menyimpan: ' . $e->getMessage();
         }
 
+        return $this->response->setJSON($Return);
+    }
+
+    /**
+     * AJAX Ajukan Penarikan Dana Komisi (Portal Klien)
+     */
+    public function request_payout()
+    {
+        $Return = ['result' => '', 'error' => '', 'csrf_hash' => csrf_hash()];
+        [$usession, $user_info] = $this->_auth();
+        if (!$usession) {
+            $Return['error'] = 'Sesi telah berakhir, silakan login kembali.';
+            return $this->response->setJSON($Return);
+        }
+
+        $userId = (int)($user_info['user_id'] ?? 0);
+        $amount = (float)($this->request->getPost('amount') ?? 0);
+        $bankName   = trim($this->request->getPost('bank_name') ?? '');
+        $bankNumber = trim($this->request->getPost('bank_account_number') ?? '');
+        $bankHolder = trim($this->request->getPost('bank_account_holder') ?? '');
+
+        if ($amount < 10000) {
+            $Return['error'] = 'Jumlah penarikan minimal Rp 10.000.';
+            return $this->response->setJSON($Return);
+        }
+
+        $ReferrersModel = new ReferrersModel();
+        $ref = $ReferrersModel->where('user_id', $userId)->first();
+        if (!$ref) {
+            $userPhone = trim($user_info['contact_number'] ?? '');
+            if (!empty($userPhone)) {
+                $ref = $ReferrersModel->where('phone', $userPhone)->first();
+            }
+        }
+
+        if (!$ref) {
+            $Return['error'] = 'Data mitra referral Anda belum ditemukan.';
+            return $this->response->setJSON($Return);
+        }
+
+        // Simpan / update rekening jika diisi
+        if (!empty($bankName) && !empty($bankNumber) && !empty($bankHolder)) {
+            $ReferrersModel->update($ref['id'], [
+                'bank_name'           => $bankName,
+                'bank_account_number' => $bankNumber,
+                'bank_account_holder' => $bankHolder,
+            ]);
+            $ref['bank_name'] = $bankName;
+            $ref['bank_account_number'] = $bankNumber;
+            $ref['bank_account_holder'] = $bankHolder;
+        }
+
+        $finalBankName   = $ref['bank_name'] ?? '';
+        $finalBankNumber = $ref['bank_account_number'] ?? '';
+        $finalBankHolder = $ref['bank_account_holder'] ?? '';
+
+        if (empty($finalBankName) || empty($finalBankNumber) || empty($finalBankHolder)) {
+            $Return['error'] = 'Informasi rekening bank penerima belum lengkap. Silakan isi rekening terlebih dahulu.';
+            return $this->response->setJSON($Return);
+        }
+
+        $refId   = (int)$ref['id'];
+        $refCode = $ref['referral_code'];
+
+        // Cek total saldo yang berstatus ready atau invoice lunas
+        $readyRow = $this->db->query("
+            SELECT SUM(cr.commission_amount) as total_ready
+            FROM ci_client_referrals cr
+            LEFT JOIN ci_invoices inv ON inv.invoice_number = cr.order_number
+            WHERE (cr.referrer_id = ? OR cr.referral_code = ?)
+              AND (cr.commission_status = 'ready' OR inv.status = 1)
+              AND cr.stage != 'batal'
+        ", [$refId, $refCode])->getRow();
+        $totalReady = $readyRow ? (float)$readyRow->total_ready : 0.0;
+
+        $payoutsRow = $this->db->query("
+            SELECT SUM(CASE WHEN status IN ('pending', 'approved', 'success') THEN amount ELSE 0 END) as total_withdrawn
+            FROM ci_commission_payouts
+            WHERE referrer_id = ? OR user_id = ?
+        ", [$refId, $userId])->getRow();
+        $totalWithdrawn = $payoutsRow ? (float)$payoutsRow->total_withdrawn : 0.0;
+
+        $availableBalance = max(0, $totalReady - $totalWithdrawn);
+
+        if ($amount > $availableBalance) {
+            $Return['error'] = 'Jumlah penarikan (Rp ' . number_format($amount, 0, ',', '.') . ') melebihi saldo komisi yang siap ditarik (Rp ' . number_format($availableBalance, 0, ',', '.') . ').';
+            return $this->response->setJSON($Return);
+        }
+
+        // Map bank code
+        $bankMap = [
+            'bca'=>'bca','mandiri'=>'mandiri','bni'=>'bni','bri'=>'bri',
+            'cimb'=>'cimb','niaga'=>'cimb','permata'=>'permata','danamon'=>'danamon',
+            'jago'=>'artos','jenius'=>'btpn','btpn'=>'btpn','gopay'=>'gopay',
+            'ovo'=>'ovo','shopeepay'=>'shopeepay','dana'=>'dana','seabank'=>'seabank',
+            'bsi'=>'bsi',
+        ];
+        $bankInput = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $finalBankName));
+        $bankCode  = 'bca';
+        foreach ($bankMap as $key => $code) {
+            if (strpos($bankInput, $key) !== false) { $bankCode = $code; break; }
+        }
+
+        $payoutCode = 'WD-KOM-' . date('YmdHis') . '-' . rand(100, 999);
+
+        try {
+            $this->db->table('ci_commission_payouts')->insert([
+                'user_id'             => $userId,
+                'referrer_id'         => $refId,
+                'payout_code'         => $payoutCode,
+                'amount'              => $amount,
+                'bank_name'           => $finalBankName,
+                'bank_code'           => $bankCode,
+                'account_number'      => $finalBankNumber,
+                'account_holder_name' => $finalBankHolder,
+                'status'              => 'pending',
+                'requested_at'        => date('Y-m-d H:i:s'),
+                'notes'               => 'Pengajuan penarikan dana komisi referral via portal klien',
+                'created_at'          => date('Y-m-d H:i:s'),
+            ]);
+
+            $Return['result'] = 'Pengajuan penarikan dana komisi sebesar Rp ' . number_format($amount, 0, ',', '.') . ' berhasil dikirim. Menunggu persetujuan Owner/Admin.';
+            $Return['csrf_hash'] = csrf_hash();
+        } catch (\Throwable $e) {
+            $Return['error'] = 'Gagal memproses penarikan: ' . $e->getMessage();
+        }
+
+        return $this->response->setJSON($Return);
+    }
+
+    /**
+     * AJAX Approval 1-Klik Penarikan Komisi via Flip (Super Admin / Owner)
+     */
+    public function approve_payout()
+    {
+        $Return = ['result' => '', 'error' => '', 'csrf_hash' => csrf_hash()];
+        [$usession, $user_info] = $this->_auth();
+        if (!$usession) {
+            $Return['error'] = 'Sesi telah berakhir, silakan login kembali.';
+            return $this->response->setJSON($Return);
+        }
+
+        $roleId   = (int)($user_info['user_role_id'] ?? 0);
+        $userType = $user_info['user_type'] ?? '';
+        $userId   = (int)($user_info['user_id'] ?? 0);
+        $isAdmin  = ($userType === 'company' || $userType === 'super_user' || $userType === 'superadmin' || $userType === 'super_admin' || $roleId === 1 || $userId === 152 || $userId === 2);
+
+        if (!$isAdmin) {
+            $Return['error'] = 'Anda tidak memiliki hak akses untuk menyetujui penarikan dana.';
+            return $this->response->setJSON($Return);
+        }
+
+        $payoutId = (int)($this->request->getPost('payout_id') ?? $this->request->getPost('id') ?? 0);
+        if (!$payoutId) {
+            $Return['error'] = 'ID penarikan tidak valid.';
+            return $this->response->setJSON($Return);
+        }
+
+        $payout = $this->db->table('ci_commission_payouts')->where('id', $payoutId)->get()->getRowArray();
+        if (!$payout) {
+            $Return['error'] = 'Data penarikan dana tidak ditemukan.';
+            return $this->response->setJSON($Return);
+        }
+
+        if ($payout['status'] !== 'pending') {
+            $Return['error'] = 'Pengajuan penarikan ini sudah diproses sebelumnya (Status: ' . $payout['status'] . ').';
+            return $this->response->setJSON($Return);
+        }
+
+        // Eksekusi Flip Disbursement
+        $secretKey  = env('FLIP_SECRET_KEY', '');
+        if (empty($secretKey)) {
+            $comp = $this->db->table('ci_erp_company_settings')->where('company_id', 2)->get()->getRowArray();
+            $secretKey = $comp['flip_api_key'] ?? '';
+        }
+
+        $isProduction = env('FLIP_IS_PRODUCTION', false);
+        $baseUrl = ($isProduction === true || $isProduction === 'true') 
+            ? 'https://bigflip.id/api/v2' 
+            : 'https://bigflip.id/big_sandbox_api/v2';
+
+        $idempotencyKey = 'payout_' . $payoutId . '_' . time();
+        $endpoints = ['/disbursements', '/disbursement', '/money-transfer/disbursements'];
+
+        $rawResponse = null;
+        $usedEndpoint = null;
+        $httpCode = 0;
+
+        foreach ($endpoints as $ep) {
+            $ch = curl_init($baseUrl . $ep);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST           => true,
+                CURLOPT_USERPWD        => $secretKey . ':',
+                CURLOPT_POSTFIELDS     => http_build_query([
+                    'bank_code'      => $payout['bank_code'],
+                    'account_number' => $payout['account_number'],
+                    'amount'         => (int)$payout['amount'],
+                    'remark'         => substr('Komisi ' . $payout['account_holder_name'], 0, 18),
+                ]),
+                CURLOPT_HTTPHEADER     => [
+                    'Content-Type: application/x-www-form-urlencoded',
+                    'idempotency-key: ' . $idempotencyKey,
+                ],
+                CURLOPT_TIMEOUT        => 30,
+            ]);
+            $rawResponse = curl_exec($ch);
+            $httpCode    = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            $usedEndpoint = $ep;
+            if ($httpCode !== 404) break;
+        }
+
+        $flipResponse = json_decode($rawResponse);
+
+        if (!$flipResponse || !isset($flipResponse->id)) {
+            $errMsg = isset($flipResponse->errors) ? json_encode($flipResponse->errors) : ($rawResponse ?: 'Response tidak valid dari Flip');
+            return $this->response->setJSON([
+                'error'     => 'Transfer Flip gagal: ' . $errMsg,
+                'csrf_hash' => csrf_hash()
+            ]);
+        }
+
+        $flipStatus = isset($flipResponse->status) ? strtoupper($flipResponse->status) : '';
+        if ($flipStatus === 'FAILED' || $flipStatus === 'CANCELLED') {
+            $reason = $flipResponse->reason ?? 'Transfer ditolak Flip';
+            return $this->response->setJSON([
+                'error'     => 'Transfer Flip gagal: ' . $reason,
+                'csrf_hash' => csrf_hash()
+            ]);
+        }
+
+        // Sukses / Pending di Flip
+        $finalStatus = ($flipStatus === 'DONE' || $flipStatus === 'SUCCESS') ? 'success' : 'processing_flip';
+        $receiptUrl  = $flipResponse->receipt ?? null;
+
+        $this->db->table('ci_commission_payouts')->where('id', $payoutId)->update([
+            'status'           => $finalStatus,
+            'flip_id'          => $flipResponse->id,
+            'flip_status'      => $flipStatus,
+            'flip_receipt_url' => $receiptUrl,
+            'processed_at'     => date('Y-m-d H:i:s'),
+            'processed_by'     => $userId,
+            'notes'            => 'Transfer berhasil dieksekusi via Flip. ID: ' . $flipResponse->id
+        ]);
+
+        // Tandai referal terkait jadi paid
+        $this->db->table('ci_client_referrals')
+            ->where('referrer_id', $payout['referrer_id'])
+            ->where('commission_status', 'ready')
+            ->update(['commission_status' => 'paid']);
+
+        $Return['result']    = 'Transfer dana komisi sebesar Rp ' . number_format($payout['amount'], 0, ',', '.') . ' berhasil disetujui dan dieksekusi via Flip!';
+        $Return['csrf_hash'] = csrf_hash();
+        return $this->response->setJSON($Return);
+    }
+
+    /**
+     * AJAX Tolak Penarikan Dana Komisi (Super Admin / Owner)
+     */
+    public function reject_payout()
+    {
+        $Return = ['result' => '', 'error' => '', 'csrf_hash' => csrf_hash()];
+        [$usession, $user_info] = $this->_auth();
+        if (!$usession) {
+            $Return['error'] = 'Sesi telah berakhir, silakan login kembali.';
+            return $this->response->setJSON($Return);
+        }
+
+        $roleId   = (int)($user_info['user_role_id'] ?? 0);
+        $userType = $user_info['user_type'] ?? '';
+        $userId   = (int)($user_info['user_id'] ?? 0);
+        $isAdmin  = ($userType === 'company' || $userType === 'super_user' || $userType === 'superadmin' || $userType === 'super_admin' || $roleId === 1 || $userId === 152 || $userId === 2);
+
+        if (!$isAdmin) {
+            $Return['error'] = 'Anda tidak memiliki hak akses untuk menolak penarikan dana.';
+            return $this->response->setJSON($Return);
+        }
+
+        $payoutId = (int)($this->request->getPost('payout_id') ?? $this->request->getPost('id') ?? 0);
+        $reason   = trim($this->request->getPost('reason') ?? 'Ditolak oleh admin');
+
+        $payout = $this->db->table('ci_commission_payouts')->where('id', $payoutId)->get()->getRowArray();
+        if (!$payout) {
+            $Return['error'] = 'Data penarikan dana tidak ditemukan.';
+            return $this->response->setJSON($Return);
+        }
+
+        if ($payout['status'] !== 'pending') {
+            $Return['error'] = 'Pengajuan penarikan ini sudah diproses sebelumnya.';
+            return $this->response->setJSON($Return);
+        }
+
+        $this->db->table('ci_commission_payouts')->where('id', $payoutId)->update([
+            'status'       => 'rejected',
+            'processed_at' => date('Y-m-d H:i:s'),
+            'processed_by' => $userId,
+            'notes'        => $reason
+        ]);
+
+        $Return['result']    = 'Pengajuan penarikan dana komisi berhasil ditolak.';
+        $Return['csrf_hash'] = csrf_hash();
         return $this->response->setJSON($Return);
     }
 }

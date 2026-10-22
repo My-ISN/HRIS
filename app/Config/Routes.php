@@ -177,6 +177,12 @@ $routes->post('erp/referrals/add_point',              'Referrals::add_point',   
 $routes->get('erp/my-referrals',                      'Referrals::my_referrals',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/referrals/update-my-bank',         'Referrals::update_my_bank',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/referrals/update_my_bank',         'Referrals::update_my_bank',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/referrals/request_payout',         'Referrals::request_payout',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/referrals/request-payout',         'Referrals::request_payout',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/referrals/approve_payout',         'Referrals::approve_payout',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/referrals/approve-payout',         'Referrals::approve_payout',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/referrals/reject_payout',          'Referrals::reject_payout',      ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/referrals/reject-payout',          'Referrals::reject_payout',      ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 // Hutang Perusahaan
 $routes->get( 'erp/hutang',              'Hutang::index',        ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

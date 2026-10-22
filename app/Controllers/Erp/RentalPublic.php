@@ -776,8 +776,11 @@ class RentalPublic extends BaseController
                             }
                         }
 
-                        // Hitung perkiraan komisi
-                        $dealAmount = (float)($invoiceGrandTotal ?? 0);
+                        // Hitung perkiraan komisi murni dari invoice sewa bersih (tanpa admin fee, ongkir, deposit)
+                        $dealAmount = (float)($totalRental ?? 0);
+                        if ($dealAmount <= 0) {
+                            $dealAmount = (float)($invoiceGrandTotal ?? 0);
+                        }
                         if ($commType === 'percentage') {
                             $commAmount = round(($dealAmount * $commRate) / 100);
                         } else {
