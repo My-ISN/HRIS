@@ -117,12 +117,31 @@ if (!empty($usession['sup_user_id'])) {
             $pending_reimbursements = [];
         }
 
+        // 7. Query Pending Penarikan Komisi Referral (status = 'pending')
+        $pending_payouts = [];
+        try {
+            $q_payout = $db_ci->query("
+                SELECT p.*, u.first_name, u.last_name, u.profile_photo, r.referral_code, r.name as referrer_name
+                FROM ci_commission_payouts p
+                LEFT JOIN ci_erp_users u ON p.user_id = u.user_id
+                LEFT JOIN ci_referrers r ON p.referrer_id = r.id
+                WHERE p.status = 'pending'
+                ORDER BY p.id DESC LIMIT 30
+            ");
+            if ($q_payout && is_object($q_payout) && method_exists($q_payout, 'getResultArray')) {
+                $pending_payouts = $q_payout->getResultArray() ?: [];
+            }
+        } catch (\Throwable $e) {
+            $pending_payouts = [];
+        }
+
         $cnt_idea   = count($pending_ideas);
         $cnt_att    = count($pending_attendance);
         $cnt_bor    = count($pending_borrowings);
         $cnt_lev    = count($pending_leaves);
         $cnt_reim   = count($pending_reimbursements);
-        $total_pending = $cnt_idea + $cnt_att + $cnt_bor + $cnt_lev + $cnt_reim;
+        $cnt_payout = count($pending_payouts);
+        $total_pending = $cnt_idea + $cnt_att + $cnt_bor + $cnt_lev + $cnt_reim + $cnt_payout;
 
         // Tentukan tab aktif pertama: prioritas tab yang memiliki data > 0
         $active_tab = 'idea';
@@ -136,6 +155,8 @@ if (!empty($usession['sup_user_id'])) {
             $active_tab = 'lev';
         } elseif ($cnt_reim > 0) {
             $active_tab = 'reim';
+        } elseif ($cnt_payout > 0) {
+            $active_tab = 'payout';
         }
 ?>
 
@@ -205,6 +226,14 @@ if (!empty($usession['sup_user_id'])) {
             <a class="nav-link <?= $active_tab === 'reim' ? 'active' : '' ?>" id="tab-reim-link" data-toggle="pill" href="#tab-reim" role="tab" aria-controls="tab-reim" aria-selected="<?= $active_tab === 'reim' ? 'true' : 'false' ?>" style="border-radius:10px; font-size:13px; font-weight:600; padding:8px 16px; display:flex; align-items:center; gap:8px;">
               <i class="feather icon-credit-card"></i> Reimburse
               <span class="badge badge-pill <?= $cnt_reim > 0 ? 'badge-info' : 'badge-light text-muted' ?>" id="badge_count_reim"><?= $cnt_reim ?></span>
+            </a>
+          </li>
+
+          <!-- Tab 8: Penarikan Komisi Referral -->
+          <li class="nav-item" role="presentation">
+            <a class="nav-link <?= $active_tab === 'payout' ? 'active' : '' ?>" id="tab-payout-link" data-toggle="pill" href="#tab-payout" role="tab" aria-controls="tab-payout" aria-selected="<?= $active_tab === 'payout' ? 'true' : 'false' ?>" style="border-radius:10px; font-size:13px; font-weight:600; padding:8px 16px; display:flex; align-items:center; gap:8px;">
+              <i class="feather icon-dollar-sign"></i> Penarikan Komisi
+              <span class="badge badge-pill <?= $cnt_payout > 0 ? 'badge-warning' : 'badge-light text-muted' ?>" id="badge_count_payout"><?= $cnt_payout ?></span>
             </a>
           </li>
 
@@ -570,6 +599,76 @@ if (!empty($usession['sup_user_id'])) {
               </table>
             </div>
             <div id="pagination_reim"></div>
+
+          </div>
+
+          <!-- ═══════════════════════════════════════════════ -->
+          <!-- TAB 8: PENARIKAN KOMISI REFERRAL VIA FLIP      -->
+          <!-- ═══════════════════════════════════════════════ -->
+          <div class="tab-pane fade <?= $active_tab === 'payout' ? 'show active' : '' ?>" id="tab-payout" role="tabpanel" aria-labelledby="tab-payout-link">
+
+            <div id="empty_state_payout" class="text-center py-5 text-muted <?= $cnt_payout > 0 ? 'd-none' : '' ?>">
+              <i class="feather icon-check-circle text-success" style="font-size:32px; display:block; margin-bottom:8px;"></i>
+              <div style="font-weight:600; font-size:14px; color:#334155;">Tidak Ada Pengajuan Penarikan Komisi</div>
+              <small class="text-muted">Semua pengajuan penarikan dana komisi referral telah diproses.</small>
+            </div>
+
+            <div class="table-responsive <?= $cnt_payout == 0 ? 'd-none' : '' ?>" id="table_wrapper_payout" style="max-height:380px; overflow-y:auto;">
+              <table class="table table-hover align-middle mb-0" style="font-size:13px;">
+                <thead class="bg-light" style="position:sticky; top:0; z-index:2; border-bottom:1.5px solid #e2e8f0;">
+                  <tr>
+                    <th style="padding:12px 18px; color:#475569; font-weight:700; width:220px;">Mitra / Klien</th>
+                    <th style="padding:12px 18px; color:#475569; font-weight:700;">Nominal & Kode</th>
+                    <th style="padding:12px 18px; color:#475569; font-weight:700;">Rekening Tujuan</th>
+                    <th style="padding:12px 18px; color:#475569; font-weight:700; width:130px;">Waktu</th>
+                    <th style="padding:12px 18px; color:#475569; font-weight:700; width:220px; text-align:center;">Aksi Persetujuan</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody_payout">
+                  <?php foreach ($pending_payouts as $item): 
+                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : base_url('assets/images/user/avatar-1.jpg');
+                    $mName = esc($item['referrer_name'] ?: ($item['first_name'] . ' ' . $item['last_name']));
+                  ?>
+                  <tr id="row_payout_<?= $item['id'] ?>">
+                    <td style="padding:12px 18px;">
+                      <div class="d-flex align-items-center">
+                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.src='<?= base_url('assets/images/user/avatar-1.jpg') ?>'">
+                        <div>
+                          <div style="font-weight:700; color:#1e293b;"><?= $mName ?></div>
+                          <small class="text-muted">Kode: <?= esc($item['referral_code'] ?? '-') ?></small>
+                        </div>
+                      </div>
+                    </td>
+                    <td style="padding:12px 18px;">
+                      <div style="font-weight:800; font-size:15px; color:#22c55e;">
+                        Rp <?= number_format($item['amount'], 0, ',', '.') ?>
+                      </div>
+                      <small class="text-muted" style="font-size:11px;"><?= esc($item['payout_code']) ?></small>
+                    </td>
+                    <td style="padding:12px 18px;">
+                      <div style="font-weight:700; color:#1e293b;">
+                        <?= esc($item['bank_name']) ?> - <?= esc($item['account_number']) ?>
+                      </div>
+                      <small class="text-muted">a.n. <?= esc($item['account_holder_name']) ?></small>
+                    </td>
+                    <td style="padding:12px 18px; color:#64748b; font-size:12px;">
+                      <?= date('d M Y H:i', strtotime($item['requested_at'] ?? $item['created_at'])) ?>
+                    </td>
+                    <td style="padding:12px 18px; text-align:center;">
+                      <div class="btn-group" role="group">
+                        <button type="button" class="btn btn-sm btn-success waves-effect btn-acc-payout" data-id="<?= $item['id'] ?>" data-amount="<?= number_format($item['amount'], 0, ',', '.') ?>" data-holder="<?= esc($item['account_holder_name']) ?>" data-bank="<?= esc($item['bank_name']) ?>" style="border-radius:6px 0 0 6px; font-size:11px; font-weight:700; padding:6px 12px;">
+                          <i class="feather icon-check mr-1"></i> Transfer Flip
+                        </button>
+                        <button type="button" class="btn btn-sm btn-danger waves-effect btn-tolak-payout" data-id="<?= $item['id'] ?>" data-holder="<?= esc($item['account_holder_name']) ?>" style="border-radius:0 6px 6px 0; font-size:11px; font-weight:700; padding:6px 12px;">
+                          <i class="feather icon-x mr-1"></i> Tolak
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
 
           </div>
 
@@ -1198,6 +1297,101 @@ $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
         },
         error: function() {
           toastr.error('Terjadi kesalahan jaringan.');
+          $btn.prop('disabled', false).html('<i class="feather icon-x mr-1"></i> Tolak');
+        }
+      });
+    });
+  });
+
+  // ── HANDLER: SETUJUI & TRANSFER FLIP KOMISI REFERRAL ──────
+  $(document).on('click', '.btn-acc-payout', function(e) {
+    e.preventDefault();
+    var id = $(this).data('id');
+    var amount = $(this).data('amount');
+    var holder = $(this).data('holder');
+    var bank = $(this).data('bank');
+    var $btn = $(this);
+
+    Swal.fire({
+      title: "Setujui & Transfer Flip?",
+      html: "Sistem akan langsung mengeksekusi transfer dana sebesar <b>Rp " + amount + "</b> ke rekening <b>" + bank + " a.n. " + holder + "</b> via Flip API Disbursement.",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "Ya, Transfer Sekarang!",
+      cancelButtonText: "Batal",
+      confirmButtonColor: "#28a745"
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+      $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i> Mentransfer...');
+
+      $.ajax({
+        url: '<?= site_url("erp/referrals/approve_payout") ?>',
+        type: 'POST',
+        dataType: 'json',
+        data: {
+          payout_id: id,
+          '<?= csrf_token() ?>': $('input[name="<?= csrf_token() ?>"]').val() || ''
+        },
+        success: function(res) {
+          if (res.csrf_hash) $('input[name="<?= csrf_token() ?>"]').val(res.csrf_hash);
+          if (res.error) {
+            toastr.error(res.error);
+            $btn.prop('disabled', false).html('<i class="feather icon-check mr-1"></i> Transfer Flip');
+          } else {
+            toastr.success(res.result || 'Transfer berhasil dieksekusi via Flip!');
+            handleRowRemoval('#row_payout_' + id, 'payout');
+          }
+        },
+        error: function() {
+          toastr.error('Terjadi kesalahan koneksi.');
+          $btn.prop('disabled', false).html('<i class="feather icon-check mr-1"></i> Transfer Flip');
+        }
+      });
+    });
+  });
+
+  // ── HANDLER: TOLAK PENARIKAN KOMISI REFERRAL ───────────────
+  $(document).on('click', '.btn-tolak-payout', function(e) {
+    e.preventDefault();
+    var id = $(this).data('id');
+    var holder = $(this).data('holder');
+    var $btn = $(this);
+
+    Swal.fire({
+      title: "Tolak Pengajuan Penarikan?",
+      text: "Pengajuan penarikan dana a.n. " + holder + " akan ditolak dan saldo komisi akan dikembalikan.",
+      input: "text",
+      inputPlaceholder: "Tuliskan alasan penolakan...",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "Tolak Pengajuan",
+      cancelButtonText: "Batal",
+      confirmButtonColor: "#dc3545"
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+      $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
+
+      $.ajax({
+        url: '<?= site_url("erp/referrals/reject_payout") ?>',
+        type: 'POST',
+        dataType: 'json',
+        data: {
+          payout_id: id,
+          reason: result.value || 'Ditolak oleh admin',
+          '<?= csrf_token() ?>': $('input[name="<?= csrf_token() ?>"]').val() || ''
+        },
+        success: function(res) {
+          if (res.csrf_hash) $('input[name="<?= csrf_token() ?>"]').val(res.csrf_hash);
+          if (res.error) {
+            toastr.error(res.error);
+            $btn.prop('disabled', false).html('<i class="feather icon-x mr-1"></i> Tolak');
+          } else {
+            toastr.success(res.result || 'Pengajuan penarikan komisi telah ditolak.');
+            handleRowRemoval('#row_payout_' + id, 'payout');
+          }
+        },
+        error: function() {
+          toastr.error('Terjadi kesalahan koneksi.');
           $btn.prop('disabled', false).html('<i class="feather icon-x mr-1"></i> Tolak');
         }
       });

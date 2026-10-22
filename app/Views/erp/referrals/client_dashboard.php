@@ -110,6 +110,42 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'] ?? 0)->first
   </div>
 </div>
 
+<!-- Saldo Siap Ditarik Card -->
+<div class="row mb-3">
+  <div class="col-12">
+    <div class="card" style="border-radius:12px;border:none;background:linear-gradient(135deg, #1e293b 0%, #0f172a 100%);color:#fff;box-shadow:0 4px 15px rgba(15,23,42,0.15);">
+      <div class="card-body p-4 d-flex flex-wrap align-items-center justify-content-between" style="gap:16px;">
+        <div>
+          <span style="font-size:12px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#94a3b8;display:block;margin-bottom:4px;">
+            <i class="feather icon-zap text-warning mr-1"></i> Saldo Komisi Siap Ditarik
+          </span>
+          <div style="font-size:28px;font-weight:800;color:#22c55e;line-height:1.2;">
+            Rp <?= number_format($available_balance ?? 0, 0, ',', '.') ?>
+          </div>
+          <small style="color:#cbd5e1;font-size:12px;">
+            <?php if (($available_balance ?? 0) > 0): ?>
+              Saldo komisi bersih dari transaksi sewa yang telah lunas siap ditransfer langsung ke rekening Anda.
+            <?php else: ?>
+              Komisi otomatis aktif dan siap ditarik begitu invoice sewa teman/relasi Anda diverifikasi lunas.
+            <?php endif; ?>
+          </small>
+        </div>
+        <div class="d-flex align-items-center" style="gap:10px;">
+          <?php if (($available_balance ?? 0) > 0): ?>
+            <button type="button" class="btn btn-success btn-lg" onclick="openPayoutModal()" style="border-radius:10px;font-weight:700;font-size:14px;padding:12px 24px;box-shadow:0 4px 12px rgba(34,197,94,0.3);background:#22c55e;border-color:#22c55e;">
+              <i class="feather icon-arrow-down-circle mr-2"></i> Tarik Dana Komisi via Flip
+            </button>
+          <?php else: ?>
+            <button type="button" class="btn btn-secondary btn-lg" disabled style="border-radius:10px;font-weight:700;font-size:14px;padding:12px 24px;opacity:0.6;cursor:not-allowed;">
+              <i class="feather icon-lock mr-2"></i> Saldo Belum Tersedia
+            </button>
+          <?php endif; ?>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Statistics Overview Cards (exp-stat-card) -->
 <div class="row mb-3">
   <div class="col-xl-3 col-md-6 col-sm-6 mb-2">
@@ -348,6 +384,79 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'] ?? 0)->first
   </div>
 </div>
 
+<!-- Tabel Riwayat Penarikan Dana Komisi -->
+<div class="card mb-4" style="border-radius:12px;border:none;box-shadow:0 1px 5px rgba(0,0,0,.07);background:#fff;">
+  <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between" style="border-bottom:1px solid #f1f5f9;">
+    <h5 class="m-0 font-weight-bold" style="font-size:15px;color:#1e293b;">
+      <i class="feather icon-clock text-primary mr-2"></i>Riwayat Penarikan Dana Komisi via Flip
+    </h5>
+    <span class="badge badge-light-secondary" style="font-size:11.5px;padding:5px 10px;border-radius:6px;">
+      <?= count($payouts ?? []) ?> Pengajuan
+    </span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0" style="font-size:13px;">
+        <thead style="background:#f8fafc;border-bottom:1px solid #edf2f7;color:#64748b;font-size:11.5px;text-transform:uppercase;">
+          <tr>
+            <th style="padding:12px 18px;">Waktu</th>
+            <th>Kode Penarikan</th>
+            <th>Nominal</th>
+            <th>Rekening Tujuan</th>
+            <th>Status</th>
+            <th>Keterangan / Struk</th>
+          </tr>
+        </thead>
+        <tbody>
+          <?php if (!empty($payouts)): ?>
+            <?php foreach ($payouts as $p): ?>
+              <?php
+                $stBadge = '<span class="badge badge-warning">Menunggu ACC</span>';
+                if ($p['status'] === 'success' || $p['status'] === 'approved') {
+                    $stBadge = '<span class="badge badge-success">Berhasil Ditransfer</span>';
+                } elseif ($p['status'] === 'processing_flip') {
+                    $stBadge = '<span class="badge badge-info">Diproses Flip</span>';
+                } elseif ($p['status'] === 'rejected') {
+                    $stBadge = '<span class="badge badge-danger">Ditolak</span>';
+                } elseif ($p['status'] === 'failed') {
+                    $stBadge = '<span class="badge badge-danger">Gagal</span>';
+                }
+              ?>
+              <tr>
+                <td style="padding:12px 18px;color:#64748b;font-size:12px;">
+                  <?= date('d M Y H:i', strtotime($p['requested_at'] ?? $p['created_at'])) ?>
+                </td>
+                <td style="font-weight:700;color:#1e293b;"><?= esc($p['payout_code']) ?></td>
+                <td style="font-weight:800;color:#22c55e;">Rp <?= number_format($p['amount'], 0, ',', '.') ?></td>
+                <td>
+                  <span style="font-weight:600;color:#1e293b;"><?= esc($p['bank_name']) ?></span> - <?= esc($p['account_number']) ?><br>
+                  <small class="text-muted">a.n. <?= esc($p['account_holder_name']) ?></small>
+                </td>
+                <td><?= $stBadge ?></td>
+                <td>
+                  <?php if (!empty($p['flip_receipt_url'])): ?>
+                    <a href="<?= esc($p['flip_receipt_url']) ?>" target="_blank" class="btn btn-outline-success btn-sm" style="font-size:11px;padding:3px 8px;border-radius:6px;">
+                      <i class="feather icon-file-text mr-1"></i> Struk Flip
+                    </a>
+                  <?php else: ?>
+                    <small class="text-muted"><?= esc($p['notes'] ?? '-') ?></small>
+                  <?php endif; ?>
+                </td>
+              </tr>
+            <?php endforeach; ?>
+          <?php else: ?>
+            <tr>
+              <td colspan="6" class="text-center py-4 text-muted" style="font-size:12.5px;">
+                Belum ada riwayat penarikan dana komisi.
+              </td>
+            </tr>
+          <?php endif; ?>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
 <!-- Card Edukasi: Cara Kerja Program Referral -->
 <div class="card mb-4" style="border-radius:12px;border:none;box-shadow:0 1px 5px rgba(0,0,0,.07);background:#fff;">
   <div class="card-header bg-white py-3" style="border-bottom:1px solid #f1f5f9;">
@@ -390,6 +499,62 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'] ?? 0)->first
           </div>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Tarik Dana Komisi via Flip -->
+<div class="modal fade" id="modalPayout" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content" style="border-radius:12px;border:none;">
+      <div class="modal-header bg-white" style="border-bottom:1px solid #f1f5f9;">
+        <h5 class="modal-title font-weight-bold" style="color:#1e293b;font-size:15px;">
+          <i class="feather icon-arrow-down-circle text-success mr-2"></i>Tarik Dana Komisi via Flip
+        </h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <form id="formRequestPayout" onsubmit="handlePayoutSubmit(event)">
+        <div class="modal-body">
+          <div class="alert alert-info py-2 px-3 mb-3" style="font-size:12.5px;border-radius:8px;">
+            <i class="feather icon-info mr-1"></i> Penarikan dana akan diverifikasi via <strong>Flip Disbursement</strong> dan ditransfer langsung ke rekening Anda setelah persetujuan 1-klik Owner.
+          </div>
+
+          <div class="form-group mb-3">
+            <label style="font-size:12px;font-weight:700;color:#475569;">Saldo Siap Tarik Saat Ini</label>
+            <div style="font-size:22px;font-weight:800;color:#22c55e;">
+              Rp <?= number_format($available_balance ?? 0, 0, ',', '.') ?>
+            </div>
+          </div>
+
+          <div class="form-group mb-3">
+            <label style="font-size:12px;font-weight:700;color:#475569;">Jumlah Penarikan (Rp) <span class="text-danger">*</span></label>
+            <input type="number" name="amount" id="modal_payout_amount" class="form-control" value="<?= (int)($available_balance ?? 0) ?>" min="10000" max="<?= (int)($available_balance ?? 0) ?>" required style="border-radius:8px;font-size:15px;font-weight:700;">
+            <small class="text-muted">Minimal penarikan Rp 10.000. Maksimal Rp <?= number_format($available_balance ?? 0, 0, ',', '.') ?></small>
+          </div>
+
+          <div style="background:#f8fafc;border-radius:8px;padding:12px;border:1px solid #e2e8f0;" class="mb-3">
+            <span style="font-size:11px;color:#64748b;font-weight:700;text-transform:uppercase;display:block;margin-bottom:6px;">Rekening Tujuan Penerima</span>
+            <div style="font-size:13px;color:#1e293b;font-weight:600;">
+              Bank: <span id="payout_bank_name"><?= esc($referrer['bank_name'] ?? '-') ?></span><br>
+              No. Rekening: <span id="payout_bank_number"><?= esc($referrer['bank_account_number'] ?? '-') ?></span><br>
+              Atas Nama: <span id="payout_bank_holder"><?= esc($referrer['bank_account_holder'] ?? '-') ?></span>
+            </div>
+            <?php if (empty($referrer['bank_name']) || empty($referrer['bank_account_number'])): ?>
+              <div class="text-danger mt-2" style="font-size:11.5px;">
+                <i class="feather icon-alert-circle mr-1"></i> Rekening Anda belum lengkap. Silakan klik tombol "Ubah Rekening" terlebih dahulu.
+              </div>
+            <?php endif; ?>
+          </div>
+        </div>
+        <div class="modal-footer bg-white" style="border-top:1px solid #f1f5f9;">
+          <button type="button" class="btn btn-light" data-dismiss="modal" style="border-radius:8px;font-weight:600;">Batal</button>
+          <button type="submit" id="btnSubmitPayout" class="btn btn-success" style="border-radius:8px;font-weight:600;background:#22c55e;border-color:#22c55e;" <?= (empty($referrer['bank_name']) || empty($referrer['bank_account_number']) || ($available_balance ?? 0) <= 0) ? 'disabled' : '' ?>>
+            <i class="feather icon-check-circle mr-1"></i> Kirim Pengajuan Tarik Dana
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 </div>
@@ -586,6 +751,51 @@ function handleBankSubmit(e) {
   .catch(function(err) {
     btn.disabled = false;
     btn.innerHTML = '<i class="feather icon-save mr-1"></i> Simpan Rekening';
+    alert('Terjadi kesalahan koneksi.');
+  });
+}
+
+function openPayoutModal() {
+  $('#modalPayout').modal('show');
+}
+
+function handlePayoutSubmit(e) {
+  e.preventDefault();
+  var form = document.getElementById('formRequestPayout');
+  var btn = document.getElementById('btnSubmitPayout');
+  if (!form) return;
+
+  var amount = parseFloat(document.getElementById('modal_payout_amount').value);
+  if (!amount || amount < 10000) {
+    alert('Minimal penarikan adalah Rp 10.000');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<i class="feather icon-loader mr-1"></i> Mengirim Pengajuan...';
+
+  var formData = new FormData(form);
+  formData.append('<?= csrf_token() ?>', '<?= csrf_hash() ?>');
+
+  fetch('<?= site_url("erp/referrals/request_payout") ?>', {
+    method: 'POST',
+    body: formData
+  })
+  .then(function(res) { return res.json(); })
+  .then(function(data) {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="feather icon-check-circle mr-1"></i> Kirim Pengajuan Tarik Dana';
+    if (data.error) {
+      alert(data.error);
+    } else {
+      $('#modalPayout').modal('hide');
+      alert(data.result || 'Pengajuan penarikan berhasil dikirim!');
+      location.reload();
+    }
+  })
+  .catch(function(err) {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="feather icon-check-circle mr-1"></i> Kirim Pengajuan Tarik Dana';
     alert('Terjadi kesalahan koneksi.');
   });
 }
