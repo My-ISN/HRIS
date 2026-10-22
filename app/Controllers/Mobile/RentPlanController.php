@@ -657,14 +657,30 @@ class RentPlanController extends BaseMobileController
                     'total_invoice' => $total_invoice,
                 ];
 
-                // 2. Rental History with JOIN (eliminasi query di dalam loop)
-                $history = $db->table('ci_rentals r')
-                    ->select('r.rental_id, r.invoice_number, r.status, r.invoice_date, r.invoice_due_date, r.laptop_id, COALESCE(l.nama_laptop, "-") as nama_laptop')
-                    ->join('mas_laptop l', 'l.kode_laptop = r.laptop_id OR l.id = r.laptop_id', 'left')
-                    ->where('r.renter_id', $user_id)
-                    ->orderBy('r.rental_id', 'DESC')
+                // 2. Rental History (fetch separately to avoid collation mismatch on JOIN)
+                $historyQuery = $db->table('ci_rentals')
+                    ->select('rental_id, invoice_number, status, invoice_date, invoice_due_date, laptop_id')
+                    ->where('renter_id', $user_id)
+                    ->orderBy('rental_id', 'DESC')
                     ->limit(5)
-                    ->get()->getResultArray();
+                    ->get();
+                $history = $historyQuery ? $historyQuery->getResultArray() : [];
+
+                foreach ($history as &$h) {
+                    $h['nama_laptop'] = '-';
+                    if (!empty($h['laptop_id'])) {
+                        $laptopQuery = $db->table('mas_laptop')
+                            ->select('nama_laptop')
+                            ->where('kode_laptop', $h['laptop_id'])
+                            ->orWhere('id', $h['laptop_id'])
+                            ->get();
+                        $laptopRow = $laptopQuery ? $laptopQuery->getRowArray() : null;
+                        if ($laptopRow && !empty($laptopRow['nama_laptop'])) {
+                            $h['nama_laptop'] = $laptopRow['nama_laptop'];
+                        }
+                    }
+                }
+                unset($h);
 
                 $data['rental_history'] = $history;
 
@@ -680,19 +696,22 @@ class RentPlanController extends BaseMobileController
             $products_query = $db->table('mas_laptop')
                 ->select('id, nama_laptop, gambar, kode_laptop')
                 ->orderBy('id', 'DESC');
-            $rental_products = $products_query->get($limit, $rental_offset)->getResultArray();
+            $products_res = $products_query->get($limit, $rental_offset);
+            $rental_products = $products_res ? $products_res->getResultArray() : [];
             
             // Map default rental price
             foreach ($rental_products as &$rp) {
                 $rp['harga_sewa_ke_1'] = 100000;
                 $rp['is_purchase'] = false;
             }
+            unset($rp);
             $data['products'] = $rental_products;
             $data['has_more_rental'] = count($data['products']) == $limit;
 
             // 3b. Products Available (Purchase)
             $purchase_query = $db->table('ci_stock_products')->orderBy('product_id', 'DESC');
-            $purchase_products_raw = $purchase_query->get($limit, $purchase_offset)->getResultArray();
+            $purchase_res = $purchase_query->get($limit, $purchase_offset);
+            $purchase_products_raw = $purchase_res ? $purchase_res->getResultArray() : [];
             
             $purchase_products = [];
             foreach ($purchase_products_raw as $p) {
