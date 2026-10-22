@@ -567,7 +567,9 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'] ?? 0)->first
             <span class="font-weight-bold text-muted mb-2 d-block" style="font-size:11.5px;text-transform:uppercase;">Rekening Payout Komisi (Opsional)</span>
             <div class="row">
               <div class="col-md-4 form-group mb-2">
-                <input type="text" class="form-control" name="bank_name" id="ref_bank_name" placeholder="Nama Bank (BCA, Mandiri...)" style="border-radius:8px;font-size:12.5px;">
+                <select name="bank_name" id="ref_bank_name" class="form-control" style="border-radius:8px;">
+                  <?= view('erp/referrals/_bank_options', ['selected' => '']) ?>
+                </select>
               </div>
               <div class="col-md-4 form-group mb-2">
                 <input type="text" class="form-control" name="bank_account_number" id="ref_bank_no" placeholder="No. Rekening" style="border-radius:8px;font-size:12.5px;">
@@ -783,8 +785,44 @@ function openAddReferrerModal() {
   document.getElementById('ref_id').value = '0';
   document.getElementById('ref_code').readOnly = false;
   document.getElementById('wrap_ref_status').style.display = 'none';
+  selectBankOption(document.getElementById('ref_bank_name'), '');
   document.getElementById('modal_referrer_title').textContent = 'Tambah Mitra Referral Baru';
   $('#modal_referrer').modal('show');
+}
+
+// Pilih opsi bank pada dropdown secara cerdas (case-insensitive & keyword match)
+function selectBankOption(sel, value) {
+  if (!sel) return;
+  // Bersihkan opsi kustom dari pemanggilan sebelumnya
+  Array.prototype.slice.call(sel.querySelectorAll('option[data-custom="1"]')).forEach(function(o) { o.remove(); });
+  var norm = function(s) { return (s || '').toString().toLowerCase().replace(/[^a-z0-9]/g, ''); };
+  var target = norm(value);
+  if (!target) { sel.value = ''; return; }
+  var opts = Array.prototype.slice.call(sel.options);
+  var found = null;
+  // 1) Exact (abaikan kapital & tanda baca)
+  for (var i = 0; i < opts.length; i++) {
+    if (opts[i].value && norm(opts[i].value) === target) { found = opts[i]; break; }
+  }
+  // 2) Awalan / terkandung
+  if (!found) {
+    for (var j = 0; j < opts.length; j++) {
+      var cand = norm(opts[j].value);
+      if (!cand) continue;
+      if (cand.indexOf(target) === 0 || target.indexOf(cand) === 0 || cand.indexOf(target) !== -1) { found = opts[j]; break; }
+    }
+  }
+  if (found) {
+    sel.value = found.value;
+  } else {
+    // Nilai lama tidak ada di daftar: pertahankan agar tidak hilang
+    var opt = document.createElement('option');
+    opt.value = value;
+    opt.textContent = value + ' (Kustom)';
+    opt.setAttribute('data-custom', '1');
+    opt.selected = true;
+    sel.appendChild(opt);
+  }
 }
 
 // Open Edit Referrer Modal
@@ -805,7 +843,7 @@ function openEditReferrerModal(id) {
         document.getElementById('ref_category').value = d.category || 'partner';
         document.getElementById('ref_comm_type').value = d.commission_type || 'percentage';
         document.getElementById('ref_comm_rate').value = d.commission_rate || '5.00';
-        document.getElementById('ref_bank_name').value = d.bank_name || '';
+        selectBankOption(document.getElementById('ref_bank_name'), d.bank_name || '');
         document.getElementById('ref_bank_no').value = d.bank_account_number || '';
         document.getElementById('ref_bank_holder').value = d.bank_account_holder || '';
         document.getElementById('ref_status').value = d.status || 'active';

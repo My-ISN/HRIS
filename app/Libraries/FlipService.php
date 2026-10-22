@@ -87,22 +87,30 @@ class FlipService
     {
         return [
             'Bank Konvensional & Syariah' => [
-                'bca'        => 'BCA (Bank Central Asia)',
-                'mandiri'    => 'Bank Mandiri',
-                'bri'        => 'BRI (Bank Rakyat Indonesia)',
-                'bni'        => 'BNI (Bank Negara Indonesia)',
-                'bsm'        => 'BSI (Bank Syariah Indonesia)',
-                'cimb'       => 'CIMB Niaga / CIMB Syariah',
-                'permata'    => 'Permata Bank',
-                'danamon'    => 'Bank Danamon',
-                'btpn'       => 'Bank BTPN / Jenius',
-                'artos'      => 'Bank Jago',
-                'artos_syr'  => 'Bank Jago Syariah',
-                'seabank'    => 'SeaBank Indonesia',
-                'muamalat'   => 'Bank Muamalat',
-                'bby'        => 'Bank Neo Commerce (BBY)',
-                'ocbc'       => 'OCBC NISP',
-                'panin'      => 'Panin Bank',
+                'bca'                         => 'BCA (Bank Central Asia)',
+                'mandiri'                      => 'Bank Mandiri',
+                'bri'                          => 'BRI (Bank Rakyat Indonesia)',
+                'bni'                          => 'BNI (Bank Negara Indonesia)',
+                'bsm'                          => 'BSI (Bank Syariah Indonesia)',
+                'cimb'                          => 'CIMB Niaga / CIMB Syariah',
+                'permata'                       => 'Permata Bank',
+                'danamon'                       => 'Bank Danamon',
+                'tabungan_pensiunan_nasional'   => 'Bank BTPN / Jenius',
+                'artos'                         => 'Bank Jago',
+                'artos_syr'                     => 'Bank Jago Syariah',
+                'seabank'                       => 'SeaBank Indonesia',
+                'royal'                         => 'Blu by BCA Digital',
+                'yudha_bakti'                   => 'Bank Neo Commerce',
+                'saqu'                          => 'Bank Saqu',
+                'muamalat'                      => 'Bank Muamalat',
+                'btn'                           => 'BTN (Bank Tabungan Negara)',
+                'ocbc'                          => 'OCBC NISP',
+                'panin'                         => 'Panin Bank',
+                'sinarmas'                      => 'Bank Sinarmas',
+                'bii'                           => 'Maybank Indonesia',
+                'bjb'                           => 'Bank BJB',
+                'harda'                         => 'Allo Bank',
+                'super_bank'                    => 'Superbank',
             ],
             'E-Wallet / Dompet Digital' => [
                 'gopay'      => 'GoPay',
@@ -114,26 +122,127 @@ class FlipService
         ];
     }
 
+    /**
+     * Petakan nama/kode bank apa pun ke kode resmi Flip Disbursement.
+     * Mengembalikan string kode, atau false bila tidak dikenali.
+     */
     public function getBankCode($inputName)
     {
-        $input = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', (string)$inputName)); 
-        $map = [
-            'bca' => 'bca', 'mandiri' => 'mandiri', 'bni' => 'bni', 'bri' => 'bri',
-            'cimb' => 'cimb', 'niaga' => 'cimb', 'permata' => 'permata', 'danamon' => 'danamon',
-            'bsi' => 'bsm', 'syariah' => 'bsm', 'muamalat' => 'muamalat',
-            'jagosyariah' => 'artos_syr', 'artossyariah' => 'artos_syr', 'artossyr' => 'artos_syr',
-            'jago' => 'artos', 'artos' => 'artos', 'jenius' => 'btpn', 'btpn' => 'btpn',
-            'neo' => 'bby', 'yudha' => 'bby', 'sea' => 'seabank', 'seabank' => 'seabank',
-            'gopay' => 'gopay', 'ovo' => 'ovo', 'shopeepay' => 'shopeepay', 'dana' => 'dana', 'linkaja' => 'linkaja'
+        $input = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', (string) $inputName));
+        if ($input === '') {
+            return false;
+        }
+
+        // alias (sudah dinormalisasi) => kode Flip
+        $aliases = [
+            // Bank konvensional & syariah
+            'bca'                        => 'bca',
+            'bankcentralasia'            => 'bca',
+            'centralasia'                => 'bca',
+            'mandiri'                    => 'mandiri',
+            'bankmandiri'                => 'mandiri',
+            'bri'                        => 'bri',
+            'bankrakyatindonesia'        => 'bri',
+            'rakyatindonesia'            => 'bri',
+            'bni'                        => 'bni',
+            'banknegaraindonesia'        => 'bni',
+            'negaraindonesia'            => 'bni',
+            'bsm'                        => 'bsm',
+            'bsi'                        => 'bsm',
+            'banksyariahindonesia'       => 'bsm',
+            'syariahindonesia'           => 'bsm',
+            'cimb'                       => 'cimb',
+            'cimbniaga'                  => 'cimb',
+            'niaga'                      => 'cimb',
+            'permata'                    => 'permata',
+            'bankpermata'                => 'permata',
+            'permatabank'                => 'permata',
+            'danamon'                    => 'danamon',
+            'bankdanamon'                => 'danamon',
+            'tabunganpensiunannasional'  => 'tabungan_pensiunan_nasional',
+            'btpn'                       => 'tabungan_pensiunan_nasional',
+            'jenius'                     => 'tabungan_pensiunan_nasional',
+            'artossyariahindonesia'      => 'artos_syr',
+            'artossyariah'               => 'artos_syr',
+            'artossyr'                   => 'artos_syr',
+            'banksyariahjago'            => 'artos_syr',
+            'jagosyariahindonesia'       => 'artos_syr',
+            'jagosyariah'                => 'artos_syr',
+            'jago'                       => 'artos',
+            'artos'                      => 'artos',
+            'bankjago'                   => 'artos',
+            'seabankindonesia'           => 'seabank',
+            'seabank'                    => 'seabank',
+            'bankseabank'                => 'seabank',
+            'blubybcadigital'            => 'royal',
+            'bcadigital'                 => 'royal',
+            'royal'                      => 'royal',
+            'blu'                        => 'royal',
+            'yudhabakti'                 => 'yudha_bakti',
+            'bankyudhabakti'             => 'yudha_bakti',
+            'neocommerce'                => 'yudha_bakti',
+            'bankneocommerce'            => 'yudha_bakti',
+            'neo'                        => 'yudha_bakti',
+            'bby'                        => 'yudha_bakti',
+            'banksaquindonesia'          => 'saqu',
+            'banksaqu'                   => 'saqu',
+            'saqu'                       => 'saqu',
+            'muamalat'                   => 'muamalat',
+            'bankmuamalat'               => 'muamalat',
+            'btn'                        => 'btn',
+            'btnsyariah'                 => 'btn_syr',
+            'banktabungannegara'         => 'btn',
+            'tabungannegara'             => 'btn',
+            'ocbcnisp'                   => 'ocbc',
+            'ocbc'                       => 'ocbc',
+            'bankocbc'                   => 'ocbc',
+            'nisp'                       => 'ocbc',
+            'paninbank'                  => 'panin',
+            'panin'                      => 'panin',
+            'bankpanin'                  => 'panin',
+            'banksinarmas'               => 'sinarmas',
+            'sinarmas'                   => 'sinarmas',
+            'maybankindonesia'           => 'bii',
+            'maybank'                    => 'bii',
+            'bankmaybank'                => 'bii',
+            'bii'                        => 'bii',
+            'bankbjb'                    => 'bjb',
+            'bjb'                        => 'bjb',
+            'bankjawabarat'              => 'bjb',
+            'allobank'                   => 'harda',
+            'allo'                       => 'harda',
+            'bankhardainternasional'     => 'harda',
+            'harda'                      => 'harda',
+            'banksuperbank'              => 'super_bank',
+            'superbank'                  => 'super_bank',
+            'banksuper'                  => 'super_bank',
+            // E-Wallet / Dompet Digital
+            'gopay'                      => 'gopay',
+            'gojek'                      => 'gopay',
+            'ovo'                        => 'ovo',
+            'dana'                       => 'dana',
+            'shopeepay'                  => 'shopeepay',
+            'linkaja'                    => 'linkaja',
         ];
 
-        uksort($map, function($a, $b) {
+        // 1) Cocok persis lebih dulu (mis. "DANA" tidak boleh tertangkap "danamon")
+        if (isset($aliases[$input])) {
+            return $aliases[$input];
+        }
+
+        // 2) Cocok keyword; alias terpanjang didahulukan agar
+        //    "Bank Jago Syariah" -> artos_syr, bukan artos.
+        $keys = array_keys($aliases);
+        usort($keys, function ($a, $b) {
             return strlen($b) - strlen($a);
         });
 
-        foreach ($map as $key => $code) {
-            if (strpos($input, $key) !== false) return $code;
+        foreach ($keys as $key) {
+            if ($key !== '' && strpos($input, $key) !== false) {
+                return $aliases[$key];
+            }
         }
+
         return false;
     }
 

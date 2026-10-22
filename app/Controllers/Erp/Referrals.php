@@ -617,6 +617,14 @@ class Referrals extends BaseController
             return $this->response->setJSON($Return);
         }
 
+        // Pagar: hanya bank/e-wallet yang dikenali Flip yang boleh disimpan.
+        // Tanpa ini, nama bank salah ketik membuat pencairan gagal di sisi Flip.
+        $flipService = new \App\Libraries\FlipService();
+        if (!$flipService->getBankCode($bankName)) {
+            $Return['error'] = 'Bank "' . $bankName . '" tidak dikenali. Silakan pilih dari daftar bank/e-wallet Flip.';
+            return $this->response->setJSON($Return);
+        }
+
         $ReferrersModel = new ReferrersModel();
         $ref = $ReferrersModel->where('user_id', $userId)->first();
         if (!$ref) {
@@ -1090,18 +1098,13 @@ class Referrals extends BaseController
             return $this->response->setJSON($Return);
         }
 
-        // Map bank code
-        $bankMap = [
-            'bca'=>'bca','mandiri'=>'mandiri','bni'=>'bni','bri'=>'bri',
-            'cimb'=>'cimb','niaga'=>'cimb','permata'=>'permata','danamon'=>'danamon',
-            'jago'=>'artos','jenius'=>'btpn','btpn'=>'btpn','gopay'=>'gopay',
-            'ovo'=>'ovo','shopeepay'=>'shopeepay','dana'=>'dana','seabank'=>'seabank',
-            'bsi'=>'bsi',
-        ];
-        $bankInput = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $finalBankName));
-        $bankCode  = 'bca';
-        foreach ($bankMap as $key => $code) {
-            if (strpos($bankInput, $key) !== false) { $bankCode = $code; break; }
+        // Resolusi kode bank Flip lewat satu sumber (FlipService), tanpa fallback diam-diam
+        $flipService = new \App\Libraries\FlipService();
+        $bankCode    = $flipService->getBankCode($finalBankName);
+
+        if (!$bankCode) {
+            $Return['error'] = 'Bank "' . $finalBankName . '" tidak dikenali oleh sistem transfer Flip. Silakan pilih bank/e-wallet dari daftar pada form Ubah Rekening.';
+            return $this->response->setJSON($Return);
         }
 
         $payoutCode = 'WD-KOM-' . date('YmdHis') . '-' . rand(100, 999);

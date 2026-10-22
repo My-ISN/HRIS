@@ -575,7 +575,9 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'] ?? 0)->first
         <div class="modal-body">
           <div class="form-group mb-3">
             <label style="font-size:12px;font-weight:700;color:#475569;">Nama Bank <span class="text-danger">*</span></label>
-            <input type="text" name="bank_name" id="modal_bank_name" class="form-control" placeholder="Contoh: BCA, Mandiri, BRI, BNI, Jago" value="<?= esc($referrer['bank_name'] ?? ''); ?>" required style="border-radius:8px;">
+            <select name="bank_name" id="modal_bank_name" class="form-control" required style="border-radius:8px;">
+              <?= view('erp/referrals/_bank_options', ['selected' => $referrer['bank_name'] ?? '']) ?>
+            </select>
           </div>
           <div class="form-group mb-3">
             <label style="font-size:12px;font-weight:700;color:#475569;">Nomor Rekening <span class="text-danger">*</span></label>
@@ -744,6 +746,14 @@ function handleBankSubmit(e) {
       document.getElementById('disp_bank_name').innerText = bName;
       document.getElementById('disp_bank_number').innerText = bNum;
       document.getElementById('disp_bank_holder').innerText = bHold;
+      var payoutBankName = document.getElementById('payout_bank_name');
+      var payoutBankNumber = document.getElementById('payout_bank_number');
+      var payoutBankHolder = document.getElementById('payout_bank_holder');
+      if (payoutBankName) payoutBankName.innerText = bName;
+      if (payoutBankNumber) payoutBankNumber.innerText = bNum;
+      if (payoutBankHolder) payoutBankHolder.innerText = bHold;
+      var btnPayout = document.getElementById('btnSubmitPayout');
+      if (btnPayout && <?= (($available_balance ?? 0) > 0) ? 'true' : 'false' ?>) btnPayout.disabled = false;
       $('#modalBank').modal('hide');
       showToast(data.result || 'Rekening bank berhasil diperbarui!');
     }
