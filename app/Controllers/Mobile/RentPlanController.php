@@ -678,7 +678,7 @@ class RentPlanController extends BaseMobileController
 
             // 3. Products Available (Rental) - select needed fields only
             $products_query = $db->table('mas_laptop')
-                ->select('id, nama_laptop, gambar, harga_sewa_ke_1, kode_laptop')
+                ->select('id, nama_laptop, gambar, kode_laptop')
                 ->orderBy('id', 'DESC');
             $rental_products = $products_query->get($limit, $rental_offset)->getResultArray();
             

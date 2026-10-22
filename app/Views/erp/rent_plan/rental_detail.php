@@ -1379,6 +1379,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     <div class="ov-card-header">
                                         <h6 class="ov-card-title">
                                             <i class="feather icon-user text-success"></i> Identitas Penyewa
+                                            <?php if (!empty($rental['renter_id'])): ?><a href="<?= site_url('erp/impersonate/' . $rental['renter_id']) ?>" target="_blank" class="btn btn-sm btn-info ml-2"><i class="feather icon-eye"></i> Lihat Tampilan Klien</a><?php endif; ?>
                                         </h6>
                                         <span class="badge badge-light-success" style="font-size:11px; font-weight:600; text-transform:capitalize; border-radius:6px;">
                                             <?= esc($rental['jenis_sewa'] ?? 'Pribadi') ?>

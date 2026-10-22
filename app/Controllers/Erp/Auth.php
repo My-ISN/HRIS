@@ -1082,4 +1082,108 @@ public function check_password() {
 		curl_close($ch);
 		return json_decode($result, true) ?? [];
 	}
+
+	public function impersonate($userId = null)
+	{
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+
+		if (!$session->has('sup_username') || empty($usession['sup_user_id'])) {
+			return redirect()->to(site_url('erp/auth/login'));
+		}
+
+		$UsersModel = new UsersModel();
+
+		// Ambil user admin saat ini (atau ID admin asli jika sudah dalam sesi impersonate)
+		$adminId = $session->get('original_admin_id') ?? $usession['sup_user_id'];
+		$currentUser = $UsersModel->find($adminId);
+
+		if (!$currentUser) {
+			return redirect()->to(site_url('erp/auth/login'));
+		}
+
+		// Pastikan hanya boleh dipanggil oleh Super Admin / Owner
+		$isSuperAdmin = (
+			($currentUser['user_role_id'] == 1) ||
+			($currentUser['user_role_id'] == 42) ||
+			(($currentUser['user_type'] ?? '') === 'company') ||
+			($currentUser['user_id'] == 152) ||
+			($currentUser['user_id'] == 2)
+		);
+
+		if (!$isSuperAdmin) {
+			$session->setFlashdata('unauthorized_module', 'Akses ditolak: Hanya Super Admin / Owner yang dapat menggunakan fitur intip akun klien.');
+			return redirect()->to(site_url('erp/desk'));
+		}
+
+		// Cari target user di ci_erp_users berdasarkan $userId
+		$target = $UsersModel->where('user_id', $userId)->first();
+		if (!$target || empty($target['is_active'])) {
+			$session->setFlashdata('unauthorized_module', 'User target tidak ditemukan atau sedang tidak aktif.');
+			return redirect()->to(site_url('erp/desk'));
+		}
+
+		// Jika $session->has('original_admin_id') belum ada, simpan admin ID saat ini
+		if (!$session->has('original_admin_id')) {
+			$session->set('original_admin_id', $currentUser['user_id']);
+		}
+
+		// Ubah session sup_username dan sup_user_id menjadi data target user
+		$session_data = [
+			'sup_user_id'  => $target['user_id'],
+			'sup_username' => $target['username'],
+			'sup_email'    => $target['email'],
+		];
+		$session->set('sup_username', $session_data);
+		$session->set('sup_user_id', $session_data);
+
+		// Catat log user action (opsional via helper jika ada)
+		if (function_exists('log_user_action')) {
+			log_user_action(
+				'Impersonate Client',
+				'ci_erp_users',
+				$target['user_id'],
+				'Super Admin (ID: ' . $currentUser['user_id'] . ' - ' . ($currentUser['username'] ?? '') . ') beralih ke akun klien: ' . ($target['first_name'] ?? '') . ' ' . ($target['last_name'] ?? '') . ' (ID: ' . $target['user_id'] . ')'
+			);
+		}
+
+		return redirect()->to(site_url('erp/desk'));
+	}
+
+	public function leave_impersonate()
+	{
+		$session = \Config\Services::session();
+
+		// Cek apakah $session->has('original_admin_id')
+		if (!$session->has('original_admin_id')) {
+			return redirect()->to(site_url('erp/desk'));
+		}
+
+		$origId = $session->get('original_admin_id');
+		$UsersModel = new UsersModel();
+		$origUser = $UsersModel->find($origId);
+
+		if ($origUser) {
+			$session_data = [
+				'sup_user_id'  => $origUser['user_id'],
+				'sup_username' => $origUser['username'],
+				'sup_email'    => $origUser['email'],
+			];
+			$session->set('sup_username', $session_data);
+			$session->set('sup_user_id', $session_data);
+
+			if (function_exists('log_user_action')) {
+				log_user_action(
+					'Leave Impersonate',
+					'ci_erp_users',
+					$origUser['user_id'],
+					'Admin (ID: ' . $origUser['user_id'] . ') kembali ke akun admin asli dari mode intip klien.'
+				);
+			}
+		}
+
+		$session->remove('original_admin_id');
+
+		return redirect()->to(site_url('erp/rentals-list'));
+	}
 }

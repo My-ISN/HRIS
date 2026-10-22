@@ -21,6 +21,33 @@ $user_id = $username['sup_user_id'];
 $user_info = $UsersModel->where('user_id', $user_id)->first();
 ?>
 
+<?php if ($session->has('original_admin_id')): ?>
+<?php
+$clientDisplayName = trim(($user_info['first_name'] ?? '') . ' ' . ($user_info['last_name'] ?? ''));
+if (empty($clientDisplayName)) {
+    $clientDisplayName = $user_info['username'] ?? 'Klien';
+}
+$clientIdentifier = !empty($user_info['email']) ? $user_info['email'] : ($user_info['username'] ?? '-');
+?>
+<div id="impersonate-client-banner" style="position:fixed;top:0;left:0;right:0;z-index:9999999;background:linear-gradient(90deg,#dc2626,#ea580c);color:#ffffff;padding:0 20px;height:46px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(0,0,0,0.3);font-family:sans-serif;font-size:13px;">
+  <div style="display:flex;align-items:center;gap:10px;">
+    <span style="font-size:16px;">👁️</span>
+    <strong style="text-transform:uppercase;letter-spacing:0.5px;">Mode Intip Akun Klien:</strong>
+    <span>Anda sedang melihat sistem sebagai <strong><?= esc($clientDisplayName) ?></strong> (<?= esc($clientIdentifier) ?>)</span>
+  </div>
+  <div>
+    <a href="<?= site_url('erp/leave-impersonate') ?>" style="background:#ffffff;color:#dc2626;font-weight:700;padding:6px 14px;border-radius:4px;text-decoration:none;font-size:12px;display:inline-block;box-shadow:0 1px 3px rgba(0,0,0,0.2);">
+      ← Kembali ke Akun Admin
+    </a>
+  </div>
+</div>
+<style>
+  body.modern-layout { padding-top: 46px !important; }
+  .pc-sidebar { top: 46px !important; }
+  .pc-header  { top: 46px !important; }
+</style>
+<?php endif; ?>
+
 <?php echo view('erp/layout/layout_main_company'); ?>
 
 <?php 

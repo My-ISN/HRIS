@@ -400,6 +400,8 @@ $routes->get('erp/set-language/(:any)', 'Dashboard::language/$1', ['namespace' =
 $routes->get('erp/forgot-password/', 'Auth::forgot_password', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/verified-password/', 'Auth::verified_password', ['namespace' => 'App\Controllers\Erp']);
 $routes->match(['get', 'post'], 'erp/auth/unlock/', 'Auth::unlock', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/impersonate/(:num)', 'Auth::impersonate/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/leave-impersonate', 'Auth::leave_impersonate', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/my-profile/', 'Profile::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/system-logout/', 'Logout::index', ['namespace' => 'App\Controllers\Erp']);
 /////Super User Modules
