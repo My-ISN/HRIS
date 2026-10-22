@@ -1596,6 +1596,9 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->post('decide_agent_approval', 'Mobile\ApprovalController::decide_agent_approval');
 	$routes->get('notify_approval_test', 'Mobile\ApprovalController::notify_approval_test');
 	$routes->match(['get', 'post'], 'trigger_approval_push', 'Mobile\ApprovalController::trigger_approval_push');
+
+	// Intercom Suara Kantor (Super Admin, rate-limited)
+	$routes->match(['get', 'post'], 'intercom_say', 'Mobile\IntercomController::say');
 }); // ── END OF MOBILE API ROUTES ──────────────────────────────────────────────────
 
 // CRM Customers Routes
