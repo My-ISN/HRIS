@@ -71,6 +71,32 @@ class BaseMobileController extends ResourceController
         return in_array((string)$resource_id, $resources, true);
     }
 
+    /**
+     * Cek apakah user berhak mengakses fitur khusus Super Admin.
+     * Dipakai oleh Mobile\AiController (ai_chat_isn_*) dan Mobile\ProjectsController.
+     */
+    protected function check_super_admin($user_id)
+    {
+        if (!$user_id) return false;
+
+        $db = \Config\Database::connect();
+        $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
+        if (!$user) return false;
+
+        if (($user['user_type'] ?? '') === 'super_user' || ($user['user_type'] ?? '') === 'company') {
+            return true;
+        }
+
+        if (($user['user_type'] ?? '') === 'staff') {
+            $role = $db->table('ci_staff_roles')->where('role_id', $user['user_role_id'] ?? 0)->get()->getRow();
+            if ($role && strtolower(trim($role->role_name ?? '')) === 'super admin') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function getWablasConfig()
     {
         // 1. Cek dari DB ci_bot_wa_config
