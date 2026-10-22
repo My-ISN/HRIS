@@ -237,14 +237,6 @@ if (!empty($usession['sup_user_id'])) {
             </a>
           </li>
 
-          <!-- Tab 7: Persetujuan Agen AI (ISKOM AI-OS di VPS) -->
-          <li class="nav-item" role="presentation">
-            <a class="nav-link" id="tab-agent-link" data-toggle="pill" href="#tab-agent" role="tab" aria-controls="tab-agent" aria-selected="false" style="border-radius:10px; font-size:13px; font-weight:600; padding:8px 16px; display:flex; align-items:center; gap:8px;">
-              <i class="feather icon-cpu"></i> Persetujuan Agen AI
-              <span class="badge badge-pill badge-light text-muted" id="badge_count_agent">…</span>
-            </a>
-          </li>
-
         </ul>
       </div>
 
