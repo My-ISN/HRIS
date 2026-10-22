@@ -175,6 +175,8 @@ $routes->post('erp/referrals/update_commission',      'Referrals::update_commiss
 $routes->post('erp/referrals/delete_point',           'Referrals::delete_point',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/referrals/add_point',              'Referrals::add_point',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/my-referrals',                      'Referrals::my_referrals',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/referrals/my_referral',             'Referrals::my_referrals',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/referrals/my_referrals',            'Referrals::my_referrals',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/referrals/update-my-bank',         'Referrals::update_my_bank',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/referrals/update_my_bank',         'Referrals::update_my_bank',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/referrals/request_payout',         'Referrals::request_payout',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

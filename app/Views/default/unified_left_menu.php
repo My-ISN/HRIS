@@ -1072,7 +1072,6 @@ if ($is_company) {
           <li class="pc-item <?php if (isset($path_url) && $path_url === 'ai_chat_isn') echo 'active'; ?>"> <a class="pc-link" href="<?= site_url('erp/ai-chat-isn'); ?>"><span class="pc-micon"><i data-feather="message-circle" style="color:#8b5cf6"></i></span><span class="pc-mtext">Chat AI ISN</span></a></li>
         <?php } ?>
         <?php if ($is_company || $has_access('ai_bots')) { ?>
-          <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/agent-approval/pending'); ?>"><span class="pc-micon"><i data-feather="check-square" style="color:#10b981"></i></span><span class="pc-mtext">Persetujuan Agen AI</span></a></li>
           <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/agent-approval/worklog'); ?>"><span class="pc-micon"><i data-feather="trending-up" style="color:#06b6d4"></i></span><span class="pc-mtext">Kinerja Agen AI</span></a></li>
         <?php } ?>
         <?php if ($is_company || $has_access('whatsapp_bot') || $has_access('ai_bots')) { ?>

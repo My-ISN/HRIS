@@ -379,8 +379,9 @@ class Referrals extends BaseController
             SELECT SUM(cr.commission_amount) as total_ready
             FROM ci_client_referrals cr
             LEFT JOIN ci_invoices inv ON inv.invoice_number = cr.order_number
+            LEFT JOIN ci_rentals r ON r.rental_id = cr.referred_rental_id
             WHERE (cr.referrer_id = ? OR cr.referral_code = ?)
-              AND (cr.commission_status = 'ready' OR inv.status = 1)
+              AND (cr.commission_status = 'ready' OR inv.status = 1 OR r.status_pembayaran = 'sudah')
               AND cr.stage != 'batal'
         ", [$refId, $refCode])->getRow();
         $totalReady = $readyRow ? (float)$readyRow->total_ready : 0.0;
@@ -941,8 +942,9 @@ class Referrals extends BaseController
             SELECT SUM(cr.commission_amount) as total_ready
             FROM ci_client_referrals cr
             LEFT JOIN ci_invoices inv ON inv.invoice_number = cr.order_number
+            LEFT JOIN ci_rentals r ON r.rental_id = cr.referred_rental_id
             WHERE (cr.referrer_id = ? OR cr.referral_code = ?)
-              AND (cr.commission_status = 'ready' OR inv.status = 1)
+              AND (cr.commission_status = 'ready' OR inv.status = 1 OR r.status_pembayaran = 'sudah')
               AND cr.stage != 'batal'
         ", [$refId, $refCode])->getRow();
         $totalReady = $readyRow ? (float)$readyRow->total_ready : 0.0;
@@ -1041,6 +1043,19 @@ class Referrals extends BaseController
             return $this->response->setJSON($Return);
         }
 
+        // Transisi status atomik untuk mencegah race condition / double transfer
+        $affected = $this->db->table('ci_commission_payouts')
+            ->where('id', $payoutId)
+            ->where('status', 'pending')
+            ->update([
+                'status'     => 'processing_flip',
+                'updated_at' => date('Y-m-d H:i:s'),
+            ]);
+        if (!$affected || $this->db->affectedRows() === 0) {
+            $Return['error'] = 'Pengajuan penarikan ini sudah atau sedang diproses oleh permintaan lain.';
+            return $this->response->setJSON($Return);
+        }
+
         // Eksekusi Flip Disbursement
         $secretKey  = env('FLIP_SECRET_KEY', '');
         if (empty($secretKey)) {
@@ -1053,7 +1068,8 @@ class Referrals extends BaseController
             ? 'https://bigflip.id/api/v2' 
             : 'https://bigflip.id/big_sandbox_api/v2';
 
-        $idempotencyKey = 'payout_' . $payoutId . '_' . time();
+        // Idempotency key deterministik berbasis payout code / ID untuk mencegah duplikasi di Flip
+        $idempotencyKey = 'payout_' . (!empty($payout['payout_code']) ? $payout['payout_code'] : ('WD-' . $payoutId));
         $endpoints = ['/disbursements', '/disbursement', '/money-transfer/disbursements'];
 
         $rawResponse = null;
