@@ -6045,6 +6045,9 @@ function expSavePending($pdo, $phone, $items, $key='expense_items') {
 function expGetPending($pdo, $phone, $key) {
     try {
         $pdo->exec("CREATE TABLE IF NOT EXISTS bot_wa_pending (id INT AUTO_INCREMENT PRIMARY KEY, phone VARCHAR(30) NOT NULL, pending_key VARCHAR(50) NOT NULL, payload TEXT NOT NULL, created_at DATETIME DEFAULT NOW(), UNIQUE KEY uq_phone_key (phone,pending_key)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        // Auto-expire: pending lebih dari 30 menit dianggap kadaluarsa (cegah bot loop menunggu jawaban lama)
+        $pdo->prepare("DELETE FROM bot_wa_pending WHERE phone=? AND pending_key=? AND created_at < NOW() - INTERVAL 30 MINUTE")
+            ->execute([$phone,$key]);
         $stmt = $pdo->prepare("SELECT payload FROM bot_wa_pending WHERE phone=? AND pending_key=?");
         $stmt->execute([$phone,$key]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
