@@ -852,6 +852,23 @@ if (!empty($cfg['trial_mode'])) {
 
 if ($isFromMe) {
     $cmdLower = strtolower(trim($text));
+    // Shortcut: # = pause bot per nomor, * = play bot per nomor
+    if (trim($text) === '#') {
+        $nowStr = date('Y-m-d H:i:s');
+        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+            ->execute([$phone, $nowStr, $nowStr]);
+        logIt("ADMIN SHORTCUT #: bot di-pause untuk nomor $phone");
+        saveHistory($pdo, $phone, 'assistant', '#');
+        http_response_code(200); exit('OK');
+    }
+    if (trim($text) === '*') {
+        $nowStr = date('Y-m-d H:i:s');
+        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'play', ?, ?) ON DUPLICATE KEY UPDATE status='play', updated_at=VALUES(updated_at)")
+            ->execute([$phone, $nowStr, $nowStr]);
+        logIt("ADMIN SHORTCUT *: bot diaktifkan untuk nomor $phone");
+        saveHistory($pdo, $phone, 'assistant', '*');
+        http_response_code(200); exit('OK');
+    }
     if ($cmdLower === 'pause bot') {
         $nowStr = date('Y-m-d H:i:s');
         $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
@@ -911,6 +928,27 @@ if ($isFromMe) {
 $isAdmin = in_array($phone, $ADMIN_PHONES);
 if ($isAdmin && $type === 'text') {
     $cmd = strtolower(trim($text));
+    // Shortcut: # = pause bot per nomor chat aktif saat ini, * = play bot
+    if (trim($text) === '#') {
+        $nowStr = date('Y-m-d H:i:s');
+        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+            ->execute([$phone, $nowStr, $nowStr]);
+        $token = $cfg['wablas_token'] ?? '';
+        $url = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
+        sendWA($phone, "⏸️ Bot di-pause untuk nomor ini.", $token, $url);
+        logIt("ADMIN SHORTCUT #: pause untuk $phone");
+        http_response_code(200); exit('OK');
+    }
+    if (trim($text) === '*') {
+        $nowStr = date('Y-m-d H:i:s');
+        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'play', ?, ?) ON DUPLICATE KEY UPDATE status='play', updated_at=VALUES(updated_at)")
+            ->execute([$phone, $nowStr, $nowStr]);
+        $token = $cfg['wablas_token'] ?? '';
+        $url = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
+        sendWA($phone, "▶️ Bot aktif kembali untuk nomor ini.", $token, $url);
+        logIt("ADMIN SHORTCUT *: play untuk $phone");
+        http_response_code(200); exit('OK');
+    }
     if ($cmd === 'pause bot') {
         $cfg['bot_active'] = false;
         botSaveConfig($cfg);
