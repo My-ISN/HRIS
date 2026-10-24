@@ -291,6 +291,46 @@ class BotWA extends \App\Controllers\BaseController
         return $this->response->setJSON(['error' => 'Gagal toggle.']);
     }
 
+    /**
+     * Apakah nomor ini milik orang internal ISKOM (staf HR, admin, pemilik)?
+     *
+     * Sebab nyata (laporan 24 Okt 2026): staf yang membalas pesan absensi/evaluasi
+     * HR (mis. Faishal 089673481398, Rafi 087820603550) tidak terdaftar di
+     * $EXPENSE_PHONES, sehingga jatuh ke gerbang sewa dan disapa "Mau sewa laptop
+     * buat pribadi atau perusahaan?". Nomor internal tidak boleh diperlakukan
+     * sebagai calon penyewa: pesannya harus sampai ke alur AI/HR seperti biasa.
+     *
+     * Pencocokan memakai 9 digit terakhir supaya perbedaan format (08…, 628…,
+     * +62…, spasi/strip) tidak membuat staf lolos dari pemeriksaan.
+     */
+    private function isStafInternalPhone($pdo, string $phone): bool
+    {
+        $digits = preg_replace('/\D/', '', $phone);
+        if ($digits === '') {
+            return false;
+        }
+        $suffix = substr($digits, -9);
+
+        try {
+            $stmt = $pdo->prepare(
+                "SELECT contact_number FROM ci_erp_users
+                  WHERE user_type IN ('staff', 'super_user', 'company')
+                    AND contact_number IS NOT NULL AND contact_number <> ''"
+            );
+            $stmt->execute();
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $nomor) {
+                $n = preg_replace('/\D/', '', (string) $nomor);
+                if ($n !== '' && substr($n, -9) === $suffix) {
+                    logIt("STAFF INTERNAL: phone=$phone cocok dengan nomor internal $nomor — gerbang sewa dilewati");
+                    return true;
+                }
+            }
+        } catch (\Exception $e) {
+            logIt("STAFF CHECK ERROR: " . $e->getMessage());
+        }
+
+        return false;
+    }
 
     public function webhook()
     {
@@ -1377,9 +1417,11 @@ $customerName = $customer ? ($customer['nama_pribadi'] ?? $customer['nama_penang
 logIt("Customer: $customerName");
 
 $expUserId = isExpensePhone($phone, $EXPENSE_PHONES);
+// Nomor staf/HR internal bukan calon penyewa laptop — lihat isStafInternalPhone().
+$isStafInternal = $this->isStafInternalPhone($pdo, $phone);
 
 // ── PILIH SEWA PRIBADI / PERUSAHAAN FLOW ────────────────────────────────────
-if ($expUserId === false && !$isAdmin) {
+if ($expUserId === false && !$isAdmin && !$isStafInternal) {
     // 1. Cek apakah sewa_type sudah tersimpan di bot_wa_pending
     $sewaType = expGetPending($pdo, $phone, 'sewa_type');
 
@@ -1402,16 +1444,52 @@ if ($expUserId === false && !$isAdmin) {
     if ($sewaType === null && !$isGroupDilayani) {
         $waitingSewaType = expGetPending($pdo, $phone, 'waiting_sewa_type');
 
+        // ── Deteksi pertanyaan nyata & riwayat obrolan ──────────────────────
+        // Sebab nyata (laporan 24 Okt 2026): pelanggan yang di tengah chat
+        // menanyakan spek/harga/ketersediaan ("Ada i5?", "Bisa antar ke GOR?")
+        // tetap dibalas template "pribadi atau perusahaan" lalu exit('OK'),
+        // sehingga pertanyaannya tidak pernah dijawab AI dan percakapan terasa
+        // di-reset. Pertanyaan seperti itu harus dilewatkan ke AI.
+        $jawaban = trim(strtolower((string) $text));
+        // Pencocokan sengaja longgar (stems, tanpa \b di akhir) supaya "harganya",
+        // "stoknya", "sewanya" tetap terdeteksi sebagai pertanyaan nyata.
+        $isPertanyaanSpesifik = (bool) preg_match('/\b(i3|i5|i7|i9|ram|ssd|hdd|vga|gpu)\b/iu', $jawaban)
+            || (bool) preg_match('/spek|spesifikasi|harga|price|biaya|tarif|sewa|rental|ready|stok|tersedia|unit|antar|kirim|ongkir|deposit|nego|diskon|promo|booking|pesan|berapa|murah|gaming|editing|desain|kantor|sekolah|kuliah|ujian|zoom|meeting/iu', $jawaban)
+            || (bool) preg_match('/\d+\s*(gb|tb|hari|minggu|bulan|jt|juta|rb|ribu)/iu', $jawaban);
+
+        // Nomor yang sudah pernah mengobrol bukan pendatang baru: jangan ditanya
+        // ulang dari nol hanya karena pending sewa_type hilang/kedaluwarsa.
+        // Catatan: pesan yang sedang diproses sudah tersimpan di bot_wa_history
+        // (saveHistory di atas gerbang), jadi yang dihitung hanya pesan lama > 1 menit.
+        $sudahPernahChat = false;
+        try {
+            $stmtChat = $pdo->prepare("SELECT COUNT(*) FROM bot_wa_history WHERE phone = ? AND role = 'user' AND created_at < NOW() - INTERVAL 1 MINUTE");
+            $stmtChat->execute([$phone]);
+            $sudahPernahChat = ((int) $stmtChat->fetchColumn()) > 0;
+        } catch (\Exception $e) {
+            logIt("SEWA TYPE GATE: gagal cek riwayat chat — " . $e->getMessage());
+        }
+
         if ($waitingSewaType === null) {
-            // Belum pernah ditanya, kirim pertanyaan pertama
-            // Sapaan divariasikan (bukan satu template yang selalu sama) dan tanpa
-            // simbol markdown — permintaan Owner 15 Okt 2026 (gaya manusia).
-            $replyMsg = BalasanManusia::pilih(['Halo kak!', 'Hai kak!', 'Halo kak,', 'Siang kak!', 'Malam kak!'])
-                      . "\n\nMau sewa laptop buat kebutuhan pribadi atau perusahaan/kantor nih kak? (ketik pilihannya ya)";
-            sendWA($phone, $replyMsg, $token, $url);
-            saveHistory($pdo, $phone, 'assistant', $replyMsg);
-            expSavePending($pdo, $phone, 'waiting', 'waiting_sewa_type');
-            http_response_code(200); exit('OK');
+            if ($sudahPernahChat || $isPertanyaanSpesifik || $type !== 'text') {
+                // Pelanggan lama / sudah bertanya hal spesifik / mengirim gambar:
+                // jangan tahan di gerbang. Pakai default pribadi lalu jawab via AI.
+                $sewaType = 'pribadi';
+                expSavePending($pdo, $phone, 'pribadi', 'sewa_type');
+                logIt("SEWA TYPE GATE: dilewati (riwayat=" . ($sudahPernahChat ? 'ya' : 'tidak')
+                    . ", pertanyaan_spesifik=" . ($isPertanyaanSpesifik ? 'ya' : 'tidak')
+                    . ", type=$type) -> default pribadi, lanjut AI");
+            } else {
+                // Pendatang baru yang hanya menyapa: tanya sekali.
+                // Sapaan divariasikan (bukan satu template yang selalu sama) dan tanpa
+                // simbol markdown — permintaan Owner 15 Okt 2026 (gaya manusia).
+                $replyMsg = BalasanManusia::pilih(['Halo kak!', 'Hai kak!', 'Halo kak,', 'Siang kak!', 'Malam kak!'])
+                          . "\n\nMau sewa laptop buat kebutuhan pribadi atau perusahaan/kantor nih kak? (ketik pilihannya ya)";
+                sendWA($phone, $replyMsg, $token, $url);
+                saveHistory($pdo, $phone, 'assistant', $replyMsg);
+                expSavePending($pdo, $phone, 'waiting', 'waiting_sewa_type');
+                http_response_code(200); exit('OK');
+            }
         } else {
             // Sedang menunggu jawaban
             $jawaban = trim(strtolower($text));
@@ -1436,31 +1514,38 @@ if ($expUserId === false && !$isAdmin) {
             }
 
             if (!$isPribadi && !$isPerusahaan) {
-                // Sudah pernah sekali tidak dipahami -> lepas gerbangnya, jangan
-                // menahan pelanggan. Jawaban tak dikenal tidak boleh memblokir chat.
-                $percobaan = expGetPending($pdo, $phone, 'sewa_type_gate_try');
-                $percobaan = is_scalar($percobaan) ? (int) $percobaan : 0;
-                if ($percobaan >= 1) {
-                    expClearPending($pdo, $phone, 'sewa_type_gate_try');
+                if ($isPertanyaanSpesifik || $sudahPernahChat) {
+                    // Bukan jawaban pribadi/perusahaan, tapi jelas pertanyaan nyata
+                    // atau dari pelanggan lama: jangan tahan, defaultkan Pribadi.
                     $isPribadi = true;
-                    logIt("SEWA TYPE GATE: dilepas setelah jawaban tak dikenal ke-2 (phone=$phone)");
+                    logIt("SEWA TYPE GATE: jawaban tak dikenal tapi pertanyaan spesifik/riwayat -> Pribadi, lanjut AI (phone=$phone)");
                 } else {
-                    expSavePending($pdo, $phone, '1', 'sewa_type_gate_try');
+                    // Sudah pernah sekali tidak dipahami -> lepas gerbangnya, jangan
+                    // menahan pelanggan. Jawaban tak dikenal tidak boleh memblokir chat.
+                    $percobaan = expGetPending($pdo, $phone, 'sewa_type_gate_try');
+                    $percobaan = is_scalar($percobaan) ? (int) $percobaan : 0;
+                    if ($percobaan >= 1) {
+                        expClearPending($pdo, $phone, 'sewa_type_gate_try');
+                        $isPribadi = true;
+                        logIt("SEWA TYPE GATE: dilepas setelah jawaban tak dikenal ke-2 (phone=$phone)");
+                    } else {
+                        expSavePending($pdo, $phone, '1', 'sewa_type_gate_try');
+                    }
                 }
             } else {
                 expClearPending($pdo, $phone, 'sewa_type_gate_try');
             }
 
             if ($isPribadi) {
-                // Pilih Pribadi -> Simpan sewa_type dan hapus waiting status
+                // Pilih Pribadi -> simpan sewa_type dan hapus waiting status.
+                // PENTING: jangan kirim template lalu exit('OK'). Pesan pelanggan
+                // (mis. "pribadi, tapi ada i5?") harus diteruskan ke AI agar dijawab
+                // langsung; template konfirmasi dulu membuat chat terasa di-reset.
                 expClearPending($pdo, $phone, 'waiting_sewa_type');
+                expClearPending($pdo, $phone, 'sewa_type_gate_try');
                 expSavePending($pdo, $phone, 'pribadi', 'sewa_type');
-                
-                // Teruskan ke normal flow dengan menyapa ramah
-                $replyMsg = "Baik kak, sewa untuk kebutuhan Pribadi ya. Ada yang bisa kami bantu? Kakak mau tanya-tanya spek laptop atau harga sewa?";
-                sendWA($phone, $replyMsg, $token, $url);
-                saveHistory($pdo, $phone, 'assistant', $replyMsg);
-                http_response_code(200); exit('OK');
+                $sewaType = 'pribadi';
+                logIt("SEWA TYPE GATE: Pribadi tersimpan -> lanjut ke AI (phone=$phone)");
             } elseif ($isPerusahaan) {
                 // Pilih Perusahaan -> Simpan sewa_type dan arahkan ke WA admin perusahaan
                 expClearPending($pdo, $phone, 'waiting_sewa_type');
@@ -6045,9 +6130,15 @@ function expSavePending($pdo, $phone, $items, $key='expense_items') {
 function expGetPending($pdo, $phone, $key) {
     try {
         $pdo->exec("CREATE TABLE IF NOT EXISTS bot_wa_pending (id INT AUTO_INCREMENT PRIMARY KEY, phone VARCHAR(30) NOT NULL, pending_key VARCHAR(50) NOT NULL, payload TEXT NOT NULL, created_at DATETIME DEFAULT NOW(), UNIQUE KEY uq_phone_key (phone,pending_key)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-        // Auto-expire: pending lebih dari 30 menit dianggap kadaluarsa (cegah bot loop menunggu jawaban lama)
-        $pdo->prepare("DELETE FROM bot_wa_pending WHERE phone=? AND pending_key=? AND created_at < NOW() - INTERVAL 30 MINUTE")
-            ->execute([$phone,$key]);
+        // Auto-expire: pending lebih dari 30 menit dianggap kadaluarsa (cegah bot loop
+        // menunggu jawaban lama). PENGECUALIAN: `sewa_type` adalah preferensi pelanggan
+        // (pribadi/perusahaan), bukan pertanyaan yang menunggu jawaban. Dulu kunci ini
+        // ikut terhapus setelah 30 menit sehingga pelanggan yang sudah memilih "pribadi"
+        // ditanya ulang "pribadi atau perusahaan?" di tengah obrolan (laporan 24 Okt 2026).
+        if ($key !== 'sewa_type') {
+            $pdo->prepare("DELETE FROM bot_wa_pending WHERE phone=? AND pending_key=? AND created_at < NOW() - INTERVAL 30 MINUTE")
+                ->execute([$phone,$key]);
+        }
         $stmt = $pdo->prepare("SELECT payload FROM bot_wa_pending WHERE phone=? AND pending_key=?");
         $stmt->execute([$phone,$key]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
