@@ -1158,23 +1158,4 @@ class ProjectsController extends BaseMobileController
         $project_progress = ($total_p_todos > 0) ? round(($completed_p_todos / $total_p_todos) * 100) : 0;
         $db->table('ci_projectss')->where('project_id', $project_id)->update(['project_progress' => $project_progress]);
     }
-
-
-    private function check_super_admin($user_id)
-    {
-        if (!$user_id) return false;
-        $db = \Config\Database::connect();
-        $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
-        if (!$user) return false;
-        if ($user['user_type'] === 'super_user' || $user['user_type'] === 'company') {
-            return true;
-        }
-        if ($user['user_type'] === 'staff') {
-            $role = $db->table('ci_staff_roles')->where('role_id', $user['user_role_id'])->get()->getRow();
-            if ($role && strtolower($role->role_name) === 'super admin') {
-                return true;
-            }
-        }
-        return false;
-    }
 }
