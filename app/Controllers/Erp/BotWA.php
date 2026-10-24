@@ -1818,6 +1818,18 @@ if ($type === 'audio' || $type === 'voice' || $type === 'ptt') {
     http_response_code(200); exit('OK');
 }
 
+// ── GERBANG NEGO / PENAWARAN HARGA (SOP tegas: harga pas/nett, tidak bisa dinego) ──
+// Owner 24 Okt 2026: SOP sudah jelas tidak bisa nego apapun. Ketika pelanggan
+// menawar harga sewa/ongkir (mis. "Ga bs ka 100rb yg i3 udah anter jmpt?"),
+// bot WAJIB tegas menjawab tidak bisa dan tidak boleh dialihkan ke admin pengantaran.
+if (!$isAdmin && !$isGroupDilayani && !$isLocation && BotHandoffAntrean::isNego((string) $text)) {
+    $replyNego = BotHandoffAntrean::balasanTolakNego();
+    sendWA($phone, $replyNego, $token, $url);
+    saveHistory($pdo, $phone, 'assistant', $replyNego);
+    logIt("NEGO HANDLER: tolak penawaran harga dari $phone: \"$text\"");
+    http_response_code(200); exit('OK');
+}
+
 // ── GERBANG DINI PENGANTARAN ADDRESS-BLOCK (celah ditutup 15 Okt 2026) ──────
 // Kenapa DIPASANG DI SINI: blok alamat/geocode di bawah ini menangkap lebih
 // dulu setiap pesan yang memuat alamat lengkap, lalu menjawab "Kami deteksi
@@ -2635,6 +2647,7 @@ $system .= "\n\n" . implode("\n", [
     "- JANGAN memakai simbol markdown sama sekali: tidak ada **tebal**, *tebal*, _miring_, atau # judul. JANGAN membuat daftar bernomor (1. 2. 3.) atau daftar berbutir (- atau •). Tulis kalimat biasa seperti orang mengetik di WA.",
     "- JANGAN menyebut jumlah bintang/rating (jangan bilang 'ulasan bintang 5'); cukup sebut 'ulasan' lalu beri linknya.",
     "- JANGAN menjanjikan hadiah, bonus, cashback, atau diskon apa pun di luar ketentuan resmi di aturan ini. Diskon resmi hanya yang tertulis di sini.",
+    "- SOP HARGA NETT / TIDAK BISA NEGO (arahan Owner 24 Okt 2026): Seluruh harga sewa, biaya ongkos kirim/antar-jemput, dan deposit di Istana Komputer adalah HARGA NETT/PAS dan TIDAK BISA DITAWAR / DINEGO APAPUN. Jika pelanggan menawar harga (contoh: 'ga bs 100rb?', 'bisa kurang?', 'boleh nego?'), tegaskan dengan sopan bahwa harga kami sudah nett/pas dan tidak bisa dinego. JANGAN melempar nego ke admin dan jangan memberi harapan ada diskon/penyesuaian di luar ketentuan resmi.",
     "- JANGAN memakai kalimat template kaku ('Mohon ditunggu', 'Kami akan segera', 'Pesan Anda telah kami terima', 'Ada yang bisa saya bantu'). Pakai kalimat wajar sehari-hari.",
     "- Jangan selalu membuka dengan 'Halo kak' dan jangan selalu menutup dengan kalimat yang sama — variasikan sapaan dan penutupnya.",
     "- Emoji paling banyak satu, dan sering kali tidak perlu emoji sama sekali.",

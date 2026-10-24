@@ -170,6 +170,11 @@ class BotHandoffAntrean
             return null;
         }
 
+        // Penawaran/nego harga BUKAN pengantaran (SOP: harga pas/nett, tidak bisa dinego)
+        if (self::isNego($t)) {
+            return null;
+        }
+
         foreach (self::POLA_DIKECUALIKAN as $pola) {
             if (preg_match($pola, $t)) {
                 return null;
@@ -254,6 +259,11 @@ class BotHandoffAntrean
             return null;
         }
 
+        // Penawaran/nego harga BUKAN niat jadwal (SOP: harga pas/nett, tidak bisa dinego)
+        if (self::isNego($t)) {
+            return null;
+        }
+
         foreach (self::POLA_DIKECUALIKAN as $pola) {
             if (preg_match($pola, $t)) {
                 return null;
@@ -284,6 +294,63 @@ class BotHandoffAntrean
         return "Baik kak 🙏 Untuk pengantaran & jadwal antar, admin kami yang akan konfirmasi jadwalnya ke kakak ya.\n\n"
              . "Pesan kakak sudah saya teruskan ke admin (beserta nomor kakak) supaya segera dihubungi. "
              . "Terima kasih sudah sabar menunggu 🙏";
+    }
+
+    /**
+     * Deteksi apakah pesan pelanggan berisi negosiasi harga / tawar-menawar
+     * sewa, ongkir, atau paket.
+     *
+     * SOP Istana Komputer (Owner 24 Okt 2026):
+     * Semua tarif sewa, ongkos kirim, dan deposit berstatus NETT/PAS dan
+     * TIDAK BISA DITAWAR/DINEGO APAPUN. Pesan nego WAJIB ditolak langsung
+     * dengan ramah ("tidak bisa") dan TIDAK boleh dialihkan ke antrean admin
+     * pengantaran.
+     */
+    public static function isNego(string $text): bool
+    {
+        $t = self::normalisasi($text);
+        if ($t === '') {
+            return false;
+        }
+
+        // 1. Kata kunci tawar-menawar eksplisit
+        if (preg_match('/\b(?:nego|tawar|ditawar|menawar)\b/u', $t)) {
+            return true;
+        }
+
+        // 2. Frasa harga pas / harga nett / minta potongan
+        if (preg_match('/\b(?:harga\s+pas(?:nya)?|harga\s+net{1,2}(?:nya)?|net{1,2}nya\s+berapa|harga\s+mentok)\b/u', $t)) {
+            return true;
+        }
+        if (preg_match('/\b(?:bisa|boleh|minta|bisa\s+minta|ada)\s+(?:kurang|potongan(?:\s+harga)?|diskon\s+tambahan|free\s+ongkir|gratis\s+ongkir|gratis\s+antar|free\s+antar)\b/u', $t)) {
+            return true;
+        }
+        if (preg_match('/\b(?:kurang|kurangin|potong|potongin)\s+(?:dikit|sedikit|dong|lagi|bisa)\b/u', $t)) {
+            return true;
+        }
+
+        // 3. Permintaan gratis/potong ongkir atau antar-jemput
+        if (preg_match('/\b(?:ongkir|ongkos\s+kirim|antar\s*jemput)\s*(?:nya)?\s*(?:bisa|boleh)?\s*(?:gratis|free|kurang|nego|ditawar)\b/u', $t)) {
+            return true;
+        }
+
+        // 4. Tawar nominal harga sewa/paket (misal: "ga bs ka 100rb", "bisa 100rb", "100rb dapet", "100rb boleh")
+        if (preg_match('/\b(?:ga\s+b(?:isa|s)|gak\s+b(?:isa|s)|nggak\s+b(?:isa|s)|bisa|boleh)\s+(?:ka|kak|kaka|gan|mas|bang|om|ya)?\s*\d{1,4}\s*(?:rb|ribu|k)\b/u', $t)) {
+            return true;
+        }
+        if (preg_match('/\b\d{1,4}\s*(?:rb|ribu|k)\b[^\n.!?]{0,35}\b(?:dapet|dapat|boleh|bisa|udah|termasuk|include|sama)\b/u', $t)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Balasan standar penolakan nego sesuai SOP resmi: harga pas/nett, tidak bisa dinego.
+     */
+    public static function balasanTolakNego(): string
+    {
+        return "Mohon maaf kak, untuk harga sewa dan ongkir di Istana Komputer sudah harga nett/pas dan tidak bisa dinego ya kak 🙏 Semua tarif sudah sesuai dengan ketentuan resmi kami.";
     }
 
     /**
