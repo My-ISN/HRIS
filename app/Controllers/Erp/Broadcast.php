@@ -739,7 +739,7 @@ class Broadcast extends BaseController
             $phone = $this->normalizePhone($r['phone']);
             if (!$phone) continue;
 
-            $pesan = "Halo kak, rencana sewa laptopnya kemarin bagaimana ya? Apakah ada keberatan dengan harga atau jaminannya? Barangkali ada yang bisa kami bantu sesuaikan 😊";
+            $pesan = "Halo kak, rencana sewa laptopnya bagaimana ya? Apakah ada keberatan dengan harga atau jaminannya? Barangkali ada yang bisa kami bantu sesuaikan 😊";
 
             // PEMUTUS RUN: jalur kirim sudah gagal beruntun, jadi sisa kandidat
             // TIDAK ditembak lagi. Cukup dimasukkan antrean `ci_wa_outbox` SEKALI
