@@ -50,6 +50,9 @@ class MobileApi extends BaseMobileController
         'get_dashboard_data'        => \App\Controllers\Mobile\DashboardController::class,
         'get_reports_data'          => \App\Controllers\Mobile\DashboardController::class,
 
+        // KurirController
+        'get_kurir_reports'         => \App\Controllers\Mobile\KurirController::class,
+
         // ProfileController
         'get_profile_details'       => \App\Controllers\Mobile\ProfileController::class,
         'update_profile'            => \App\Controllers\Mobile\ProfileController::class,
