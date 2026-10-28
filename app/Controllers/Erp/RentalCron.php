@@ -11,7 +11,7 @@ class RentalCron extends BaseController
 {
     /**
      * URL: domain.com/erp/rentalcron/remind_expiry
-     * Task: Send push notification to users whose rentals end tomorrow (H-1).
+     * Task: Send push notification to Android APK & send WhatsApp reminder to renter whose rentals end tomorrow (H-1).
      */
     public function remind_expiry()
     {
@@ -21,14 +21,18 @@ class RentalCron extends BaseController
         
         // 2. DATE LOGIC: Tomorrow (H-1 reminder)
         $tomorrow = date('Y-m-d', strtotime('+1 day'));
+        $targetIndo = date('d M Y', strtotime($tomorrow));
         
         // 3. QUERY RENTALS ENDING TOMORROW
         $builder = $db->table('ci_rentals r');
-        $builder->select('r.rental_id, r.renter_id, r.invoice_number, r.invoice_due_date, u.first_name, u.last_name');
+        $builder->select('r.rental_id, r.renter_id, r.invoice_number, r.invoice_due_date, r.tanggal_jemput, r.nama_pribadi, r.nama_perusahaan, r.whatsapp, r.total_laptop, r.jenis_sewa, u.first_name, u.last_name');
         $builder->join('ci_erp_users u', 'r.renter_id = u.user_id', 'left');
-        $builder->where('r.invoice_due_date', $tomorrow);
+        $builder->groupStart()
+            ->where('r.invoice_due_date', $tomorrow)
+            ->orWhere('DATE(r.tanggal_jemput)', $tomorrow)
+        ->groupEnd();
         $builder->where('r.reminder_expiry_sent', 0);
-        $builder->where('r.status !=', 'cancelled'); 
+        $builder->whereNotIn('r.status', ['cancelled', 'completed', 'masalah']); 
         
         $rentals = $builder->get()->getResultArray();
         
@@ -40,42 +44,86 @@ class RentalCron extends BaseController
         
         echo "<h3>Rental Reminder Cron</h3>";
         echo "Processing " . count($rentals) . " rentals ending on $tomorrow...<br><br>";
+
+        // Pre-fetch all staff & admin FCM tokens for internal APK notification
+        $staffTokensRaw = $db->table('ci_user_fcm_tokens t')
+            ->select('t.fcm_token')
+            ->join('ci_erp_users u', 'u.user_id = t.user_id', 'inner')
+            ->whereIn('u.user_type', ['company', 'super_user', 'staff'])
+            ->where('u.is_active', 1)
+            ->get()->getResultArray();
+        $staffFcmTokens = !empty($staffTokensRaw) ? array_unique(array_column($staffTokensRaw, 'fcm_token')) : [];
+
+        $billingService = new \App\Libraries\RentalBillingService();
         
         $sent_count = 0;
         foreach ($rentals as $rental) {
-            $user_id = $rental['renter_id'];
-            $invoice_no = $rental['invoice_number'];
-            $customer_name = trim(($rental['first_name'] ?? '') . ' ' . ($rental['last_name'] ?? ''));
+            $user_id = (int) $rental['renter_id'];
+            $invoice_no = $rental['invoice_number'] ?: ('#' . $rental['rental_id']);
+            $customer_name = trim($rental['nama_pribadi'] ?: ($rental['nama_perusahaan'] ?: ($rental['first_name'] . ' ' . $rental['last_name'])));
             if (empty($customer_name)) $customer_name = "Pelanggan";
-            
-            // 4. GET FCM TOKENS
-            $tokens = $db->table('ci_user_fcm_tokens')->where('user_id', $user_id)->get()->getResultArray();
-            
-            if (!empty($tokens)) {
-                $fcmTokens = array_column($tokens, 'fcm_token');
-                $title = "Pengingat Rental Berakhir";
-                $body = "Halo $customer_name, rental Anda (#$invoice_no) akan berakhir besok (" . date('d M Y', strtotime($tomorrow)) . "). Silakan lakukan pengembalian atau perpanjangan.";
-                
-                $data = [
-                    'type' => 'rental_expiry_reminder',
-                    'rental_id' => $rental['rental_id'],
-                    'invoice_number' => $invoice_no,
+            $unitCount = max(1, (int) ($rental['total_laptop'] ?? 1));
+
+            // A. PUSH NOTIFIKASI KE APK ANDROID (PELANGGAN)
+            $custSent = false;
+            if ($user_id > 0) {
+                $tokens = $db->table('ci_user_fcm_tokens')->where('user_id', $user_id)->get()->getResultArray();
+                if (!empty($tokens)) {
+                    $fcmTokens = array_column($tokens, 'fcm_token');
+                    $title = "Pengingat Masa Sewa Berakhir";
+                    $body = "Halo $customer_name, masa sewa rental Anda (#$invoice_no) akan berakhir besok ($targetIndo). Silakan lakukan pengembalian atau perpanjangan.";
+                    
+                    $data = [
+                        'type' => 'rental_expiry_reminder',
+                        'rental_id' => (string) $rental['rental_id'],
+                        'invoice_number' => (string) $invoice_no,
+                        'click_action' => 'FLUTTER_NOTIFICATION_CLICK'
+                    ];
+                    
+                    MobileApi::send_push($fcmTokens, $title, $body, $data);
+                    $custSent = true;
+                }
+            }
+
+            // B. PUSH NOTIFIKASI KE APK ANDROID (TIM INTERNAL / ADMIN / STAFF)
+            if (!empty($staffFcmTokens)) {
+                $staffTitle = "Sewa Berakhir Besok: #$invoice_no";
+                $staffBody = "Sewa oleh $customer_name ($unitCount unit) berakhir besok ($targetIndo). Harap follow-up penyewa atau jadwalkan jemput unit.";
+                $staffData = [
+                    'type' => 'rental_expiry_staff_alert',
+                    'rental_id' => (string) $rental['rental_id'],
+                    'invoice_number' => (string) $invoice_no,
                     'click_action' => 'FLUTTER_NOTIFICATION_CLICK'
                 ];
-                
-                // Trigger FCM via MobileApi helper
-                MobileApi::send_push($fcmTokens, $title, $body, $data);
-                
-                // 5. UPDATE SENT STATUS
-                $db->table('ci_rentals')->where('rental_id', $rental['rental_id'])->update(['reminder_expiry_sent' => 1]);
-                
-                echo "✅ Reminder sent to <b>$customer_name</b> for invoice <b>#$invoice_no</b><br>";
-                $sent_count++;
-            } else {
-                // Mark as sent even if no tokens to avoid reprocessing
-                $db->table('ci_rentals')->where('rental_id', $rental['rental_id'])->update(['reminder_expiry_sent' => 1]);
-                echo "⚠️ No FCM tokens for <b>$customer_name</b> (#$invoice_no). Marked as skipped.<br>";
+                MobileApi::send_push($staffFcmTokens, $staffTitle, $staffBody, $staffData);
             }
+
+            // C. KIRIM PESAN WHATSAPP KE PENYEWA
+            $waSent = false;
+            $rawWa = $rental['whatsapp'] ?? '';
+            $cleanWa = preg_replace('/\D/', '', $rawWa);
+            if (!empty($cleanWa)) {
+                $waMsg = "Halo Kak *$customer_name* 👋\n\n"
+                    . "Kami dari *Istana Komputer* ingin menginformasikan bahwa masa sewa $unitCount unit laptop (No. Invoice: *$invoice_no*) akan berakhir *BESOK ($targetIndo)*.\n\n"
+                    . "Apakah Kakak ingin memperpanjang masa sewa atau dijadwalkan untuk penjemputan unit?\n\n"
+                    . "Balas *1* untuk *Perpanjang Sewa*\n"
+                    . "Balas *2* untuk *Penjemputan Unit / Pengembalian*\n\n"
+                    . "Terima kasih atas kepercayaannya menggunakan layanan Istana Komputer 🙏";
+
+                $waSent = $billingService->sendWa($cleanWa, $waMsg);
+            }
+
+            // D. UPDATE SENT STATUS
+            $db->table('ci_rentals')->where('rental_id', $rental['rental_id'])->update(['reminder_expiry_sent' => 1]);
+
+            $statusText = [];
+            if ($custSent) $statusText[] = "Push Pelanggan OK";
+            if (!empty($staffFcmTokens)) $statusText[] = "Push Staf APK OK";
+            if ($waSent) $statusText[] = "WA Pelanggan OK";
+            if (empty($statusText)) $statusText[] = "Ditandai selesai (tanpa token FCM/WA)";
+
+            echo "✅ Reminder sent to <b>$customer_name</b> (#$invoice_no): " . implode(', ', $statusText) . "<br>";
+            $sent_count++;
         }
         
         echo "<br><b>Finished.</b> Total reminders triggered: $sent_count\n";

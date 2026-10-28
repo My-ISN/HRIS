@@ -89,6 +89,13 @@ class SewaHabisReminder extends BaseController
                 $paksaJam,
                 static function (int $detik) { sleep($detik); }
             );
+
+            // Kirim Push Notification ke aplikasi Android (My-ISN) untuk setiap sewa yang siap / diproses
+            $pushResults = [];
+            foreach ($rencana['siap'] as $penerima) {
+                $pushResults[$penerima['rental_id']] = $this->kirimPushAndroid($penerima, $rencana['target_indo']);
+            }
+            $kirim['push_android'] = $pushResults;
         } elseif ($cobaKirim) {
             $kirim = ['terkirim' => 0, 'gagal' => 0, 'dilewati' => 0, 'rinci' => [],
                       'ditahan' => $rem->alasanTidakKirim($setelan, null, $paksaJam)];
@@ -346,5 +353,83 @@ class SewaHabisReminder extends BaseController
             ? (int) $user_info['user_id']
             : (int) ($user_info['company_id'] ?? 0);
         return [$user_info, $companyId];
+    }
+
+    /**
+     * Kirim Push Notification ke aplikasi Android (My-ISN):
+     * 1. Ke Pelanggan/Penyewa (jika akun terdaftar di My-ISN & memiliki FCM token)
+     * 2. Ke Tim Rental / Staff / Admin yang mengelola rental di My-ISN
+     */
+    private function kirimPushAndroid(array $penerima, string $targetIndo): array
+    {
+        $hasil = ['customer_sent' => 0, 'staff_sent' => 0, 'errors' => []];
+        $rentalId = (int) ($penerima['rental_id'] ?? 0);
+        $renterId = (int) ($penerima['renter_id'] ?? 0);
+        $invoiceNo = (string) ($penerima['invoice_number'] ?? '-');
+        $nama = (string) ($penerima['nama'] ?? 'Pelanggan');
+        $sapaan = (string) ($penerima['sapaan'] ?? 'Kak');
+        $jumlahUnit = (string) ($penerima['jumlah_unit'] ?? 'unit');
+
+        try {
+            $db = \Config\Database::connect();
+
+            // 1. Kirim Push Notification ke Pelanggan/Penyewa (jika ada token FCM)
+            if ($renterId > 0) {
+                $custTokens = $db->table('ci_user_fcm_tokens')
+                    ->where('user_id', $renterId)
+                    ->get()->getResultArray();
+
+                if (!empty($custTokens)) {
+                    $tokens = array_column($custTokens, 'fcm_token');
+                    $title = "Pengingat Masa Sewa Berakhir";
+                    $body = "Halo {$sapaan}, masa sewa unit rental Anda (#{$invoiceNo}) akan berakhir besok ({$targetIndo}). Silakan lakukan perpanjangan atau konfirmasi pengembalian.";
+                    $data = [
+                        'type' => 'rental_expiry_reminder',
+                        'rental_id' => (string) $rentalId,
+                        'invoice_number' => $invoiceNo,
+                        'click_action' => 'FLUTTER_NOTIFICATION_CLICK'
+                    ];
+
+                    \App\Controllers\MobileApi::send_push($tokens, $title, $body, $data);
+                    $hasil['customer_sent'] = count($tokens);
+                }
+            }
+
+            // 2. Kirim Push Notification ke Admin / Staf Rental di aplikasi Android My-ISN
+            // Ambil semua token staff & admin aktif yang terdaftar di ci_user_fcm_tokens
+            $staffTokens = $db->table('ci_user_fcm_tokens t')
+                ->select('t.fcm_token')
+                ->join('ci_erp_users u', 'u.user_id = t.user_id', 'inner')
+                ->whereIn('u.user_type', ['company', 'super_user', 'staff'])
+                ->where('u.is_active', 1)
+                ->get()->getResultArray();
+
+            if (!empty($staffTokens)) {
+                $tokens = array_unique(array_column($staffTokens, 'fcm_token'));
+                $title = "Sewa Berakhir Besok: #{$invoiceNo}";
+                $body = "Sewa oleh {$nama} ({$jumlahUnit}) akan berakhir besok ({$targetIndo}). Harap follow-up penyewa atau jadwalkan penjemputan unit.";
+                $data = [
+                    'type' => 'rental_expiry_staff_alert',
+                    'rental_id' => (string) $rentalId,
+                    'invoice_number' => $invoiceNo,
+                    'click_action' => 'FLUTTER_NOTIFICATION_CLICK'
+                ];
+
+                \App\Controllers\MobileApi::send_push($tokens, $title, $body, $data);
+                $hasil['staff_sent'] = count($tokens);
+            }
+
+            // Tandai reminder_expiry_sent = 1 pada ci_rentals
+            if ($rentalId > 0) {
+                $db->table('ci_rentals')
+                    ->where('rental_id', $rentalId)
+                    ->update(['reminder_expiry_sent' => 1]);
+            }
+        } catch (\Throwable $e) {
+            $hasil['errors'][] = $e->getMessage();
+            log_message('error', '[sewa_habis_h1] Gagal kirim push android: ' . $e->getMessage());
+        }
+
+        return $hasil;
     }
 }

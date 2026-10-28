@@ -248,7 +248,7 @@ class SewaHabisH1Reminder
     public function calon(string $targetDate): array
     {
         if (!$this->pdo) return [];
-        $sql = "SELECT r.rental_id, r.invoice_number, r.jenis_sewa, r.nama_pribadi, r.nama_perusahaan,
+        $sql = "SELECT r.rental_id, r.renter_id, r.invoice_number, r.jenis_sewa, r.nama_pribadi, r.nama_perusahaan,
                        r.nama_penanggung_jawab, r.jabatan, r.whatsapp, r.total_laptop, r.lama_sewa,
                        r.tanggal_kirim, r.tanggal_jemput, r.invoice_date, r.invoice_due_date,
                        r.status, r.status_approve, r.payment_status, r.status_deposit, r.created_at
@@ -270,7 +270,7 @@ class SewaHabisH1Reminder
     {
         if (!$this->pdo) return null;
         $st = $this->pdo->prepare(
-            "SELECT rental_id, invoice_number, jenis_sewa, nama_pribadi, nama_perusahaan,
+            "SELECT rental_id, renter_id, invoice_number, jenis_sewa, nama_pribadi, nama_perusahaan,
                     nama_penanggung_jawab, jabatan, whatsapp, total_laptop, lama_sewa,
                     tanggal_kirim, tanggal_jemput, invoice_date, invoice_due_date,
                     status, status_approve, payment_status, status_deposit, created_at
@@ -566,6 +566,7 @@ class SewaHabisH1Reminder
             $nomor = $this->normalisasiNomor($row['whatsapp'] ?? '');
             $dasar = [
                 'rental_id'      => (int) $row['rental_id'],
+                'renter_id'      => (int) ($row['renter_id'] ?? 0),
                 'invoice_number' => (string) ($row['invoice_number'] ?? '-'),
                 'nama'           => $this->namaUntukLog($row),
                 'sapaan'         => self::sapaan($row),
@@ -622,6 +623,7 @@ class SewaHabisH1Reminder
         return [
             'ada'            => true,
             'rental_id'      => $rentalId,
+            'renter_id'      => (int) ($row['renter_id'] ?? 0),
             'invoice_number' => (string) ($row['invoice_number'] ?? '-'),
             'nama'           => $this->namaUntukLog($row),
             'sapaan'         => self::sapaan($row),
