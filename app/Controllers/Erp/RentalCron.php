@@ -76,6 +76,7 @@ class RentalCron extends BaseController
                     $data = [
                         'type' => 'rental_expiry_reminder',
                         'rental_id' => (string) $rental['rental_id'],
+                        'target_id' => (string) $rental['rental_id'],
                         'invoice_number' => (string) $invoice_no,
                         'click_action' => 'FLUTTER_NOTIFICATION_CLICK'
                     ];
@@ -92,6 +93,7 @@ class RentalCron extends BaseController
                 $staffData = [
                     'type' => 'rental_expiry_staff_alert',
                     'rental_id' => (string) $rental['rental_id'],
+                    'target_id' => (string) $rental['rental_id'],
                     'invoice_number' => (string) $invoice_no,
                     'click_action' => 'FLUTTER_NOTIFICATION_CLICK'
                 ];
@@ -119,6 +121,139 @@ class RentalCron extends BaseController
             $statusText = [];
             if ($custSent) $statusText[] = "Push Pelanggan OK";
             if (!empty($staffFcmTokens)) $statusText[] = "Push Staf APK OK";
+            if ($waSent) $statusText[] = "WA Pelanggan OK";
+            if (empty($statusText)) $statusText[] = "Ditandai selesai (tanpa token FCM/WA)";
+
+            echo "✅ Reminder sent to <b>$customer_name</b> (#$invoice_no): " . implode(', ', $statusText) . "<br>";
+            $sent_count++;
+        }
+        
+        echo "<br><b>Finished.</b> Total reminders triggered: $sent_count\n";
+    }
+
+    /**
+     * URL: domain.com/erp/rentalcron/remind_expiry_today
+     * Task: Send push notification to Android APK & send WhatsApp reminder to renter whose rentals end TODAY (H-0).
+     */
+    public function remind_expiry_today()
+    {
+        // 1. SET TIMEZONE
+        date_default_timezone_set('Asia/Jakarta');
+        $db = \Config\Database::connect();
+        
+        $req = \Config\Services::request();
+        $force = (string) $req->getGet('force') === '1';
+        $filterRentalId = (int) $req->getGet('rental_id');
+        
+        // 2. DATE LOGIC: Today (H-0 reminder)
+        $today = date('Y-m-d');
+        $targetIndo = date('d M Y', strtotime($today));
+        
+        // 3. QUERY RENTALS ENDING TODAY
+        $builder = $db->table('ci_rentals r');
+        $builder->select('r.rental_id, r.renter_id, r.invoice_number, r.invoice_due_date, r.tanggal_jemput, r.nama_pribadi, r.nama_perusahaan, r.whatsapp, r.total_laptop, r.jenis_sewa, u.first_name, u.last_name');
+        $builder->join('ci_erp_users u', 'r.renter_id = u.user_id', 'left');
+        
+        if ($filterRentalId > 0) {
+            $builder->where('r.rental_id', $filterRentalId);
+        } else {
+            $builder->groupStart()
+                ->where('r.invoice_due_date', $today)
+                ->orWhere('DATE(r.tanggal_jemput)', $today)
+            ->groupEnd();
+            if (!$force) {
+                $builder->where('r.reminder_expiry_today_sent', 0);
+            }
+            $builder->whereNotIn('r.status', ['cancelled', 'completed', 'masalah']);
+        }
+        
+        $rentals = $builder->get()->getResultArray();
+        
+        if (empty($rentals)) {
+            echo "<h3>Rental Reminder Today Cron</h3>";
+            echo "No rentals ending today <b>$today</b> found for reminder.\n";
+            return;
+        }
+        
+        echo "<h3>Rental Reminder Today Cron</h3>";
+        echo "Processing " . count($rentals) . " rentals ending today $today...<br><br>";
+
+        // Pre-fetch all staff & admin FCM tokens for internal APK notification
+        $staffTokensRaw = $db->table('ci_user_fcm_tokens t')
+            ->select('t.fcm_token')
+            ->join('ci_erp_users u', 'u.user_id = t.user_id', 'inner')
+            ->whereIn('u.user_type', ['company', 'super_user', 'staff'])
+            ->where('u.is_active', 1)
+            ->get()->getResultArray();
+        $staffFcmTokens = !empty($staffTokensRaw) ? array_unique(array_column($staffTokensRaw, 'fcm_token')) : [];
+
+        $billingService = new \App\Libraries\RentalBillingService();
+        
+        $sent_count = 0;
+        foreach ($rentals as $rental) {
+            $user_id = (int) $rental['renter_id'];
+            $invoice_no = $rental['invoice_number'] ?: ('#' . $rental['rental_id']);
+            $customer_name = trim($rental['nama_pribadi'] ?: ($rental['nama_perusahaan'] ?: ($rental['first_name'] . ' ' . $rental['last_name'])));
+            if (empty($customer_name)) $customer_name = "Pelanggan";
+            $unitCount = max(1, (int) ($rental['total_laptop'] ?? 1));
+
+            // A. PUSH NOTIFIKASI KE APK ANDROID (PELANGGAN)
+            $custSent = false;
+            if ($user_id > 0) {
+                $tokens = $db->table('ci_user_fcm_tokens')->where('user_id', $user_id)->get()->getResultArray();
+                if (!empty($tokens)) {
+                    $fcmTokens = array_column($tokens, 'fcm_token');
+                    $title = "Masa Sewa Berakhir Hari Ini!";
+                    $body = "Halo $customer_name, masa sewa rental Anda (#$invoice_no) berakhir HARI INI ($targetIndo). Mohon segera konfirmasi perpanjangan atau penjemputan unit.";
+                    
+                    $data = [
+                        'type' => 'rental_expiry_today',
+                        'rental_id' => (string) $rental['rental_id'],
+                        'target_id' => (string) $rental['rental_id'],
+                        'invoice_number' => (string) $invoice_no,
+                        'click_action' => 'FLUTTER_NOTIFICATION_CLICK'
+                    ];
+                    
+                    MobileApi::send_push($fcmTokens, $title, $body, $data);
+                    $custSent = true;
+                }
+            }
+
+            // B. PUSH NOTIFIKASI KE APK ANDROID (TIM INTERNAL / ADMIN / STAFF)
+            if (!empty($staffFcmTokens)) {
+                $staffTitle = "⚠️ Sewa Berakhir Hari Ini: #$invoice_no";
+                $staffBody = "Sewa oleh $customer_name ($unitCount unit) berakhir HARI INI ($targetIndo). Harap follow-up penyewa atau jadwalkan jemput unit.";
+                $staffData = [
+                    'type' => 'rental_expiry_today',
+                    'rental_id' => (string) $rental['rental_id'],
+                    'target_id' => (string) $rental['rental_id'],
+                    'invoice_number' => (string) $invoice_no,
+                    'click_action' => 'FLUTTER_NOTIFICATION_CLICK'
+                ];
+                MobileApi::send_push($staffFcmTokens, $staffTitle, $staffBody, $staffData);
+            }
+
+            // C. KIRIM PESAN WHATSAPP KE PENYEWA
+            $waSent = false;
+            $rawWa = $rental['whatsapp'] ?? '';
+            $cleanWa = preg_replace('/\D/', '', $rawWa);
+            if (!empty($cleanWa)) {
+                $waMsg = "Halo Kak *$customer_name* 👋\n\n"
+                    . "Kami dari *Istana Komputer* ingin menginformasikan bahwa masa sewa $unitCount unit laptop (No. Invoice: *$invoice_no*) berakhir *HARI INI ($targetIndo)*.\n\n"
+                    . "Mohon kesediaannya untuk konfirmasi:\n"
+                    . "Balas *1* untuk *Perpanjang Sewa*\n"
+                    . "Balas *2* untuk *Penjemputan Unit / Pengembalian*\n\n"
+                    . "Terima kasih atas kepercayaannya menggunakan layanan Istana Komputer 🙏";
+
+                $waSent = $billingService->sendWa($cleanWa, $waMsg);
+            }
+
+            // D. UPDATE SENT STATUS
+            $db->table('ci_rentals')->where('rental_id', $rental['rental_id'])->update(['reminder_expiry_today_sent' => 1]);
+
+            $statusText = [];
+            if ($custSent) $statusText[] = "Push Pelanggan OK";
+            if (!empty($staffFcmTokens)) $statusText[] = "Push Staf APK OK (" . count($staffFcmTokens) . " perangkat)";
             if ($waSent) $statusText[] = "WA Pelanggan OK";
             if (empty($statusText)) $statusText[] = "Ditandai selesai (tanpa token FCM/WA)";
 
