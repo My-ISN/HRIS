@@ -28,9 +28,10 @@ class RentalBillingService
      *
      * @param array $billing baris ci_rental_billings
      * @param array $rental  minimal: renter_id, invoice_number, whatsapp, nama_pribadi, nama_perusahaan
+     * @param bool  $notify  kirim WhatsApp & push notifikasi (default: true)
      * @return array ['ok'=>bool, 'payment_url'=>?string, 'wa_sent'=>bool, 'message'=>string]
      */
-    public function issue(array $billing, array $rental): array
+    public function issue(array $billing, array $rental, bool $notify = true): array
     {
         if (($billing['status'] ?? '') === 'paid') {
             return ['ok' => false, 'payment_url' => $billing['payment_url'] ?? null, 'wa_sent' => false, 'message' => 'Tagihan sudah lunas.'];
@@ -47,14 +48,16 @@ class RentalBillingService
         $billing = $this->model->find($billingId);
 
         $waSent = false;
-        if (!empty($rental['whatsapp'])) {
+        if ($notify && !empty($rental['whatsapp'])) {
             $waSent = $this->sendWa($rental['whatsapp'], $this->buildMessage($billing, $rental));
             if ($waSent) {
                 $this->model->update($billingId, ['wa_sent_at' => date('Y-m-d H:i:s')]);
             }
         }
 
-        $this->push($billing, $rental);
+        if ($notify) {
+            $this->push($billing, $rental);
+        }
 
         return [
             'ok'          => true,

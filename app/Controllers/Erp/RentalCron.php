@@ -7,6 +7,9 @@ use App\Models\RentalModel;
 use App\Models\UsersModel;
 use App\Controllers\MobileApi;
 
+/**
+ * @property \CodeIgniter\HTTP\IncomingRequest $request
+ */
 class RentalCron extends BaseController
 {
     /**
@@ -266,6 +269,8 @@ class RentalCron extends BaseController
 
     /**
      * Utility for manual testing with specific rental ID
+     *
+     * @param int|string $id
      */
     public function test_remind_by_id($id)
     {
@@ -508,9 +513,10 @@ class RentalCron extends BaseController
     {
         date_default_timezone_set('Asia/Jakarta');
 
+        $req     = \Config\Services::request();
         $setelan = new \Config\OutboxCron();
         $kunci   = trim((string) $setelan->kunci);
-        $diminta = (string) $this->request->getGet('k');
+        $diminta = (string) $req->getGet('k');
 
         // Kunci belum dipasang di server -> TUTUP. Jangan pernah "terbuka tanpa kunci".
         if ($kunci === '') {
@@ -522,7 +528,7 @@ class RentalCron extends BaseController
             return $this->teks(403, "Ditolak.\n");
         }
 
-        $limit = (int) $this->request->getGet('limit');
+        $limit = (int) $req->getGet('limit');
         if ($limit < 1 || $limit > 50) {
             $limit = (int) $setelan->limit;
         }
@@ -530,8 +536,8 @@ class RentalCron extends BaseController
             $limit = 10;
         }
 
-        $kering  = (string) $this->request->getGet('kering') === '1';
-        $laporan = (string) $this->request->getGet('laporan') === '1';
+        $kering  = (string) $req->getGet('kering') === '1';
+        $laporan = (string) $req->getGet('laporan') === '1';
 
         $sebelum = \App\Libraries\WaOutbox::ringkas();
         $awal    = $sebelum === [] ? '(tidak terbaca)' : json_encode($sebelum);
