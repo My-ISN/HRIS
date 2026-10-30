@@ -150,7 +150,7 @@ if ($boleh_panel):
         <!-- Textarea Catatan -->
         <div class="form-group mb-0">
           <label id="modal_agent_approval_reason_label" for="modal_agent_approval_reason" style="font-size: 12.5px; font-weight: 600; color: #4b5563; margin-bottom: 6px;">Catatan Persetujuan (Opsional)</label>
-          <textarea id="modal_agent_approval_reason" class="form-control" rows="2" style="border-radius: 10px; font-size: 13px; border: 1px solid #d1d5db; resize: none;" placeholder="Contoh: Lanjut merge ke branch main"></textarea>
+          <textarea id="modal_agent_approval_reason" class="form-control" rows="2" style="border-radius: 10px; font-size: 13px; border: 1px solid #d1d5db; resize: none; contain: layout paint;" placeholder="Contoh: Lanjut merge ke branch main" spellcheck="false" autocomplete="off"></textarea>
         </div>
       </div>
 
