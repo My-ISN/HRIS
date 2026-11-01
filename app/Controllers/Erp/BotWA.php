@@ -440,6 +440,12 @@ if ($phone === '') {
     http_response_code(200); exit('OK');
 }
 
+// Pengaman tambahan: Jangan pernah memproses atau membalas chat dari nomor pribadi Owner (Pak Ridwan)
+if (strpos($phone, '895384314416') !== false) {
+    logIt("SKIP: pesan dari nomor pribadi Owner ($phone) tidak diproses bot.");
+    http_response_code(200); exit('OK');
+}
+
 // Ambil teks dari berbagai kemungkinan field JSON
 $text = '';
 if (isset($data['message']) && is_string($data['message'])) {
