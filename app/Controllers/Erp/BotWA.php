@@ -860,6 +860,16 @@ try {
     } catch (\Throwable $e) {}
 
     logIt("DB OK v3");
+
+    // ── LARANGAN KERAS: Nomor CRM Leads / Broadcast tidak boleh dibalas bot rental ──
+    if (isCrmOrBroadcastRecipient($pdo, $phone)) {
+        saveHistory($pdo, $phone, 'user', !empty($text) ? $text : ($type === 'image' ? '[Mengirim foto]' : '[Pesan masuk]'));
+        $nowStr = date('Y-m-d H:i:s');
+        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'crm_lead', 'paused', ?, ?) ON DUPLICATE KEY UPDATE paused_by='crm_lead', status='paused', updated_at=VALUES(updated_at)")
+            ->execute([$phone, $nowStr, $nowStr]);
+        logIt("BLOKIR/SKIP: nomor $phone terdaftar di CRM Leads / Broadcast. Dilarang keras dibalas oleh bot rental!");
+        http_response_code(200); exit('OK');
+    }
 } catch (Exception $e) {
     logIt("DB ERROR: ".$e->getMessage());
     http_response_code(200); exit('OK');
@@ -1236,9 +1246,9 @@ $stmtPaused = $pdo->prepare("SELECT id, status, created_at, paused_by FROM bot_p
 $stmtPaused->execute([$phone]);
 $pausedRow = $stmtPaused->fetch(PDO::FETCH_ASSOC);
 if ($pausedRow && $pausedRow['status'] === 'paused') {
-    // JIKA DI-STOP KARENA EMOSI/MARAH/KESAL (#5839): WAJIB 100% STOP BOT! Tidak ada auto-resume.
-    if (($pausedRow['paused_by'] ?? '') === 'angry') {
-        logIt("PHONE PAUSED (EMOSI / ANGRY 100% STOP): pesan dari $phone diabaikan total. Bot nonaktif sampai diaktifkan manual oleh admin.");
+    // JIKA DI-STOP KARENA EMOSI/MARAH/KESAL (#5839) ATAU CRM LEAD: WAJIB 100% STOP BOT! Tidak ada auto-resume.
+    if (($pausedRow['paused_by'] ?? '') === 'angry' || ($pausedRow['paused_by'] ?? '') === 'crm_lead') {
+        logIt("PHONE PAUSED ({$pausedRow['paused_by']} 100% STOP): pesan dari $phone diabaikan total. Bot nonaktif sampai diaktifkan manual oleh admin.");
         http_response_code(200); exit('OK');
     }
 
@@ -3478,7 +3488,54 @@ function waGatewayBaseUrl($urlTerkonfigurasi) {
     return $url;   // gagal membaca -> pakai setelan apa adanya (perilaku lama)
 }
 
+function isCrmOrBroadcastRecipient($pdo, string $phone): bool {
+    if (empty($phone)) return false;
+    $clean = preg_replace('/\D/', '', $phone);
+    if (strlen($clean) < 7) return false;
+    $len = strlen($clean);
+    $matchDigits = ($len >= 9) ? substr($clean, -9) : substr($clean, -7);
+    $tail = '%' . $matchDigits;
+
+    if (!$pdo instanceof PDO) {
+        try {
+            $pdo = connectDB();
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    try {
+        $sql = "
+            (SELECT lead_id AS id FROM ci_crm_leads WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(contact_number, ' ', ''), '-', ''), '+', ''), '(', ''), ')', '') LIKE :tail1 LIMIT 1)
+            UNION ALL
+            (SELECT lead_id AS id FROM ci_leads WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(contact_number, ' ', ''), '-', ''), '+', ''), '(', ''), ')', '') LIKE :tail2 LIMIT 1)
+            UNION ALL
+            (SELECT id FROM ci_broadcast_log WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', ''), '(', ''), ')', '') LIKE :tail3 LIMIT 1)
+            UNION ALL
+            (SELECT id FROM ci_wa_outbox WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', ''), '(', ''), ')', '') LIKE :tail4 LIMIT 1)
+            LIMIT 1
+        ";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([
+            ':tail1' => $tail,
+            ':tail2' => $tail,
+            ':tail3' => $tail,
+            ':tail4' => $tail,
+        ]);
+        return (bool) $stmt->fetchColumn();
+    } catch (\Throwable $e) {
+        logIt("ERROR isCrmOrBroadcastRecipient: " . $e->getMessage());
+        return false;
+    }
+}
+
 function sendWAGambar($phone, $urlGambar, $caption, $token, $url) {
+    // ── LARANGAN KERAS: Nomor CRM Leads / Broadcast tidak boleh dikirimi media oleh bot ──
+    if (isCrmOrBroadcastRecipient($GLOBALS['_bot_wa_pdo'] ?? null, (string)$phone)) {
+        logIt("SEND GAMBAR BLOCKED: phone=$phone terdaftar di CRM Leads / Broadcast (dilarang keras dibalas bot rental)");
+        return false;
+    }
+
     // Kirim GAMBAR lewat jembatan WA (/api/send-image). Dipakai untuk katalog:
     // dulu bot hanya mengirim link katalog, sekarang berkasnya ikut dikirim.
     // Jembatan membaca body sebagai form-urlencoded (bukan JSON) dan tidak
@@ -3515,6 +3572,14 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
     $groupId = GRUP_TIM_ISKOM_JID;
     $customerPhone = $GLOBALS['_bot_wa_customer_phone'] ?? '';
     $statePdo = $GLOBALS['_bot_wa_pdo'] ?? null;
+
+    // ── LARANGAN KERAS: Nomor CRM Leads / Broadcast tidak boleh dibalas bot rental ──
+    if (isCrmOrBroadcastRecipient($statePdo, (string)$phone)) {
+        logIt("SEND BLOCKED: phone=$phone terdaftar di CRM Leads / Broadcast (dilarang keras dibalas bot rental)");
+        $GLOBALS['_bot_wa_suppressed_send'] = ['phone' => $phone, 'content' => $msg];
+        return 0;
+    }
+
     if (!$allowBlockedConversation && $phone === $customerPhone && $phone !== '' && $statePdo instanceof PDO) {
         try {
             if (!WhatsAppConversationState::allowsAutoReply($statePdo, $phone)) {
