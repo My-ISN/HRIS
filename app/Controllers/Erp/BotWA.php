@@ -2790,10 +2790,10 @@ $system .= "\n\nPENTING TUKAR DOKUMEN JAMINAN: Jika pelanggan ingin mengganti/me
 // spek yang bisa diketahui dari tipe unit (ukuran layar, resolusi, RAM, SSD, prosesor).
 $system .= "\n\nPENTING SPESIFIKASI UNIT: Jika pelanggan menanyakan UKURAN LAYAR (berapa inci), resolusi, RAM, SSD/hardisk, atau prosesor, JAWAB LANGSUNG memakai data unit di daftar [LAPTOP] di atas (ada bagian Layar). Sebutkan tipe unitnya, mis. 'untuk Core i3 kami tipe Lenovo B490 dan G40-70, keduanya layar 14 inci'. DILARANG menjawab 'belum bisa dipastikan' atau 'nanti admin yang bantu cek' untuk ukuran layar/spesifikasi yang sudah tercatat di sistem. Bila tipe unitnya tidak ada di data kami, jawab memakai pengetahuan umum tentang tipe laptop tersebut (mis. cari spesifikasi 'Lenovo T460s') lalu sebutkan tipenya — jangan mengarang angka. Bila benar-benar tidak diketahui, baru sampaikan akan dipastikan admin.";
 
-// Aturan alamat pengembalian unit sewa (data resmi pemilik — jangan diubah)
-$system .= "\n\nATURAN ALAMAT PENGEMBALIAN UNIT & LARANGAN AMBIL DI TEMPAT BAGI PENYEWA BARU:";
-$system .= "\n- PENTING SOP PENYEWA BARU: Untuk penyewa baru (sewa awal), seluruh unit WAJIB diantar langsung oleh tim kurir ke alamat domisili untuk verifikasi fisik lokasi. Penyewa baru TIDAK BISA / DILARANG mengambil unit di toko/tempat. JANGAN PERNAH menawarkan atau menyuruh calon penyewa baru datang mengambil unit di toko.";
-$system .= "\n- Jika pelanggan menanyakan apakah bisa ambil di toko / ambil sendiri: Jawab sopan dan tegas bahwa untuk penyewa baru belum bisa ambil di tempat/toko, seluruh pesanan wajib diantar oleh kurir ke alamat domisili untuk verifikasi.";
+// Aturan pengambilan & pengantaran unit sewa (data resmi toko)
+$system .= "\n\nATURAN PENGAMBILAN & PENGANTARAN UNIT:";
+$system .= "\n- OPSI PENGAMBILAN: Pelanggan BISA memilih unit diantar oleh kurir (ada ongkir) ATAU ambil langsung ke toko kami di Gang Kumpi, Makasar, Jakarta Timur (Gratis ongkir / Rp0).";
+$system .= "\n- Jika pelanggan menanyakan apakah bisa ambil di toko / ambil sendiri: Jawab bahwa BISA ambil langsung ke toko kami (Gratis ongkir/Rp0). Lokasi toko: Jl. Bukti, Gang Kumpi 29 B, Makasar, Jakarta Timur. Syaratnya cukup membawa dokumen identitas asli saat serah terima unit.";
 $system .= "\n- Alamat di bawah ini HANYA diberikan jika pelanggan lama/aktif menanyakan ALAMAT PENGEMBALIAN unit setelah masa sewa selesai:";
 $system .= "\n- Nama: Istana Komputer";
 $system .= "\n- Alamat: Jl. Bukti, Gang Kumpi 29 B, RT 11/01, RT.11/RW.1, Makasar, Kec. Makasar, Kota Jakarta Timur, DKI Jakarta 13570";
@@ -5688,9 +5688,10 @@ function ongkirTeksDaftar($ongkirInfo, $jarakTeks) {
     $t = ongkirInfoTampil($ongkirInfo);
     if (!$t) return '';
     $baris = '';
+    $baris .= "\n• Ambil di toko: Gratis (Rp0)";
     if ($t['antar']  > 0) $baris .= "\n• Antar saja: Rp" . number_format($t['antar'], 0, ',', '.');
     if ($t['jemput'] > 0) $baris .= "\n• Antar & jemput: Rp" . number_format($t['jemput'], 0, ',', '.');
-    return "\n💰 *Estimasi Ongkir ({$jarakTeks}):*{$baris}\n_(biaya ongkir terpisah dari sewa)_\n";
+    return "\n💰 *Pilihan Pengambilan & Ongkir ({$jarakTeks}):*{$baris}\n_(biaya ongkir terpisah dari sewa)_\n";
 }
 
 /**
@@ -5995,9 +5996,8 @@ function responJarakJenisSewaInti($pdo, $phone, $jarak, $jenisPenyewa) {
         return "Siap kak! Lokasi kakak berjarak *{$jarakTeks}* dari Gang Kumpi, Makasar. Untuk jarak {$teks}, pengantaran berlaku dengan *minimal masa sewa 1 bulan* ya kak 😊{$ongkirMsg}\nApakah rencananya sewa 1 bulan atau lebih kak?";
     }
 
-    // Di luar batas layanan pribadi: terus terang "belum bisa kami layani".
-    // SOP penyewa baru: wajib pengantaran untuk verifikasi, tidak bisa ambil di toko.
-    return "Maaf ya kak, untuk lokasi dengan jarak *{$jarakTeks}* (di atas " . angkaKm($a['maks_pribadi']) . " km dari toko kami di Gang Kumpi, Makasar), saat ini di luar jangkauan operasional pengantaran kami sehingga belum bisa kami layani 🙏\n\nSesuai SOP, untuk penyewa baru seluruh unit wajib diantar langsung oleh kurir ke alamat domisili untuk verifikasi dan belum bisa ambil sendiri ke toko.";
+    // Di luar batas layanan pengantaran kurir: bisa ambil mandiri ke toko.
+    return "Maaf ya kak, untuk pengantaran ke lokasi dengan jarak *{$jarakTeks}* (di atas " . angkaKm($a['maks_pribadi']) . " km dari toko kami di Gang Kumpi, Makasar), saat ini di luar jangkauan kurir antar-jemput kami 🙏\n\nNamun kakak tetap bisa menyewa dengan memilih opsi *ambil langsung ke toko kami* di Gang Kumpi, Makasar, Jakarta Timur (Gratis biaya pengantaran/Rp0).";
 }
 
 
