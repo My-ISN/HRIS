@@ -126,21 +126,35 @@
 <div class="card kurir-filter-card">
   <div class="card-body py-3">
     <div class="row align-items-end">
-      <div class="col-lg-3 col-md-4 col-sm-6 mb-2 mb-md-0">
-        <label class="font-weight-bold" style="font-size: 12px; color: #4e5d78; margin-bottom: 4px;">Dari Tanggal</label>
-        <input type="date" id="filter_date_from" class="form-control" style="border-radius:8px;font-size:13px;height:38px;" value="<?= date('Y-m-01') ?>">
+      <div class="col-lg-4 col-md-6 col-sm-6 mb-2 mb-md-0">
+        <label class="font-weight-bold" style="font-size: 12px; color: #4e5d78; margin-bottom: 4px;">Pilih Bulan</label>
+        <select id="filter_bulan" class="form-control" style="border-radius:8px;font-size:13px;height:38px;">
+          <option value="all">Semua Bulan</option>
+          <?php
+          $bulan_indo = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+          ];
+          $current_ym = date('Y-m');
+          for ($i = 0; $i < 12; $i++) {
+            $ym = date('Y-m', strtotime("-$i month"));
+            $thn = date('Y', strtotime("-$i month"));
+            $bln = (int)date('m', strtotime("-$i month"));
+            $nama_bln = ($bulan_indo[$bln] ?? '') . ' ' . $thn;
+            $sel = ($ym === $current_ym) ? 'selected' : '';
+            echo "<option value=\"{$ym}\" {$sel}>{$nama_bln}</option>";
+          }
+          ?>
+        </select>
       </div>
-      <div class="col-lg-3 col-md-4 col-sm-6 mb-2 mb-md-0">
-        <label class="font-weight-bold" style="font-size: 12px; color: #4e5d78; margin-bottom: 4px;">Sampai Tanggal</label>
-        <input type="date" id="filter_date_to" class="form-control" style="border-radius:8px;font-size:13px;height:38px;" value="<?= date('Y-m-d') ?>">
-      </div>
-      <div class="col-lg-3 col-md-4 col-sm-6 mb-2 mb-md-0">
+      <div class="col-lg-4 col-md-6 col-sm-6 mb-2 mb-md-0">
         <label class="font-weight-bold" style="font-size: 12px; color: #4e5d78; margin-bottom: 4px;">Pilih Kurir</label>
         <select id="filter_kurir" class="form-control" style="border-radius:8px;font-size:13px;height:38px;">
           <option value="0">Semua Kurir</option>
         </select>
       </div>
-      <div class="col-lg-3 col-md-12 col-sm-6">
+      <div class="col-lg-4 col-md-12 col-sm-12">
         <button class="btn btn-primary btn-block" id="btn_filter" style="border-radius:8px;font-weight:600;height:38px;display:inline-flex;align-items:center;justify-content:center;">
           <i class="feather icon-filter mr-1"></i>Terapkan Filter
         </button>
