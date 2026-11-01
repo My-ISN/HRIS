@@ -264,8 +264,7 @@ $(document).ready(function() {
     ajax: {
       url: mainUrl + 'kurir/list',
       data: function(d) {
-        d.date_from = $('#filter_date_from').val();
-        d.date_to   = $('#filter_date_to').val();
+        d.bulan     = $('#filter_bulan').val();
         d.kurir_id  = $('#filter_kurir').val();
       }
     },
@@ -295,9 +294,8 @@ $(document).ready(function() {
   // ── Load Stats, Ranking, & Chart ─────────────────────────────────────────
   function loadStats() {
     var params = {
-      date_from: $('#filter_date_from').val(),
-      date_to:   $('#filter_date_to').val(),
-      kurir_id:  $('#filter_kurir').val(),
+      bulan:    $('#filter_bulan').val(),
+      kurir_id: $('#filter_kurir').val(),
     };
 
     $.getJSON(mainUrl + 'kurir/stats', params, function(d) {
@@ -394,7 +392,7 @@ $(document).ready(function() {
     loadStats();
   });
 
-  $('#filter_date_from, #filter_date_to, #filter_kurir').on('change', function() {
+  $('#filter_bulan, #filter_kurir').on('change', function() {
     tbl.ajax.reload();
     loadStats();
   });

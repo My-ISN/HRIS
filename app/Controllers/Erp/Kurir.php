@@ -119,9 +119,23 @@ class Kurir extends BaseController
         $length = (int)($req->getGet('length') ?? 25);
         $search = trim($req->getGet('search')['value'] ?? '');
 
+        $bulan    = $req->getGet('bulan');
         $dateFrom = $req->getGet('date_from') ?? '';
         $dateTo   = $req->getGet('date_to') ?? '';
         $kurirId  = (int)($req->getGet('kurir_id') ?? 0);
+
+        if (!empty($bulan)) {
+            if ($bulan === 'all') {
+                $dateFrom = '';
+                $dateTo   = '';
+            } else if (preg_match('/^\d{4}-\d{2}$/', $bulan)) {
+                $dateFrom = $bulan . '-01';
+                $dateTo   = date('Y-m-t', strtotime($dateFrom));
+            }
+        } else if (empty($dateFrom) && empty($dateTo)) {
+            $dateFrom = date('Y-m-01');
+            $dateTo   = date('Y-m-t');
+        }
 
         // Staff/kurir biasa cuma boleh lihat pengantaran miliknya sendiri
         $is_company_list = ($s['user_info']['user_type'] == 'company' || $s['user_info']['user_type'] == 'super_user');
@@ -248,9 +262,23 @@ class Kurir extends BaseController
         $db       = \Config\Database::connect();
         /** @var \CodeIgniter\HTTP\IncomingRequest $req */
         $req      = $this->request;
-        $dateFrom = $req->getGet('date_from') ?? date('Y-m-01');
-        $dateTo   = $req->getGet('date_to') ?? date('Y-m-d');
+        $bulan    = $req->getGet('bulan');
+        $dateFrom = $req->getGet('date_from') ?? '';
+        $dateTo   = $req->getGet('date_to') ?? '';
         $kurirId  = (int)($req->getGet('kurir_id') ?? 0);
+
+        if (!empty($bulan)) {
+            if ($bulan === 'all') {
+                $dateFrom = '';
+                $dateTo   = '';
+            } else if (preg_match('/^\d{4}-\d{2}$/', $bulan)) {
+                $dateFrom = $bulan . '-01';
+                $dateTo   = date('Y-m-t', strtotime($dateFrom));
+            }
+        } else if (empty($dateFrom) && empty($dateTo)) {
+            $dateFrom = date('Y-m-01');
+            $dateTo   = date('Y-m-t');
+        }
 
         // Staff/kurir biasa cuma boleh lihat statistik miliknya sendiri
         $is_company_stats = ($s['user_info']['user_type'] == 'company' || $s['user_info']['user_type'] == 'super_user');
@@ -259,9 +287,9 @@ class Kurir extends BaseController
         }
 
         $qb = $db->table('ci_kurir_delivery_logs kdl')
-            ->join('ci_rentals r', 'r.rental_id = kdl.rental_id', 'left')
-            ->where('kdl.tanggal >=', $dateFrom)
-            ->where('kdl.tanggal <=', $dateTo);
+            ->join('ci_rentals r', 'r.rental_id = kdl.rental_id', 'left');
+        if (!empty($dateFrom)) $qb->where('kdl.tanggal >=', $dateFrom);
+        if (!empty($dateTo))   $qb->where('kdl.tanggal <=', $dateTo);
         if ($kurirId > 0) $qb->where('kdl.kurir_id', $kurirId);
 
         $rows = (clone $qb)->select('kdl.ongkir, kdl.kurir_id, kdl.rental_id, kdl.tipe_aktivitas, r.status AS rental_status')->get()->getResultArray();
@@ -275,20 +303,20 @@ class Kurir extends BaseController
         $kurirStats = [];
         $qbKurir = $db->table('ci_kurir_delivery_logs kdl')
             ->select("CONCAT(COALESCE(u.first_name,''), ' ', COALESCE(u.last_name,'')) AS nama_kurir, SUM(kdl.ongkir) AS total_ongkir, COUNT(*) AS total_antar")
-            ->join('ci_erp_users u', 'u.user_id = kdl.kurir_id', 'left')
-            ->where('kdl.tanggal >=', $dateFrom)
-            ->where('kdl.tanggal <=', $dateTo)
-            ->groupBy('kdl.kurir_id')
+            ->join('ci_erp_users u', 'u.user_id = kdl.kurir_id', 'left');
+        if (!empty($dateFrom)) $qbKurir->where('kdl.tanggal >=', $dateFrom);
+        if (!empty($dateTo))   $qbKurir->where('kdl.tanggal <=', $dateTo);
+        $qbKurir->groupBy('kdl.kurir_id')
             ->orderBy('total_ongkir', 'DESC');
         if ($kurirId > 0) $qbKurir->where('kdl.kurir_id', $kurirId);
         $kurirStats = $qbKurir->get()->getResultArray();
 
         // Tren harian (untuk chart)
         $qbChart = $db->table('ci_kurir_delivery_logs kdl')
-            ->select("kdl.tanggal AS tgl, SUM(kdl.ongkir) AS total")
-            ->where('kdl.tanggal >=', $dateFrom)
-            ->where('kdl.tanggal <=', $dateTo)
-            ->groupBy('kdl.tanggal')
+            ->select("kdl.tanggal AS tgl, SUM(kdl.ongkir) AS total");
+        if (!empty($dateFrom)) $qbChart->where('kdl.tanggal >=', $dateFrom);
+        if (!empty($dateTo))   $qbChart->where('kdl.tanggal <=', $dateTo);
+        $qbChart->groupBy('kdl.tanggal')
             ->orderBy('tgl', 'ASC');
         if ($kurirId > 0) $qbChart->where('kdl.kurir_id', $kurirId);
         $chartData = $qbChart->get()->getResultArray();
