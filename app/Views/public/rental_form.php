@@ -1574,6 +1574,14 @@ input, select, textarea { border-radius: 8px !important; }
       </div>
 
       <div class="radio-group" id="shipping-radio-group">
+        <!-- 0. Ambil Sendiri di Toko -->
+        <div class="radio-item" id="shipping-opt-toko" onclick="selectShippingMode('toko')">
+          <div class="radio-dot"></div>
+          <div style="flex:1;">
+            <div class="radio-label">Ambil Sendiri di Toko <span style="font-size:11px;font-weight:bold;color:#28a745;">(Gratis / Rp0)</span></div>
+            <div class="radio-desc" style="color:#28a745;font-weight:700;">Rp 0 &bull; <span style="font-size:11.5px;font-weight:normal;color:var(--muted);">Jl. Bukit No 29 B, Kp. Makasar, Jaktim</span></div>
+          </div>
+        </div>
         <!-- 1. Antar Saja -->
         <div class="radio-item selected" id="shipping-opt-antar" onclick="selectShippingMode('antar')">
           <div class="radio-dot"></div>
@@ -2984,7 +2992,10 @@ function selectShippingMode(mode) {
 
   let cost = 0;
   let type = 'Antar Saja';
-  if (mode === 'antar') {
+  if (mode === 'toko') {
+    cost = 0;
+    type = 'Ambil Sendiri di Toko';
+  } else if (mode === 'antar') {
     cost = currentCostAntar;
     type = currentTierName + ' (Antar Saja)';
   } else if (mode === 'jemput') {
