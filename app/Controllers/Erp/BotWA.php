@@ -1746,21 +1746,30 @@ if ($type === 'image') {
     // Deteksi apakah gambar yang dikirim adalah BUKTI PEMBAYARAN / TRANSFER
     $imgTextLower = strtolower($imageExtractedText);
     $hasPaymentKeywords = (
+        strpos($imgTextLower, 'bukti_transfer') !== false ||
         strpos($imgTextLower, 'transfer berhasil') !== false ||
         strpos($imgTextLower, 'transaksi berhasil') !== false ||
         strpos($imgTextLower, 'berhasil ditransfer') !== false ||
+        strpos($imgTextLower, 'berhasil transfer') !== false ||
         strpos($imgTextLower, 'bukti transfer') !== false ||
         strpos($imgTextLower, 'struk transfer') !== false ||
         strpos($imgTextLower, 'm-bca') !== false ||
         strpos($imgTextLower, 'bca mobile') !== false ||
+        strpos($imgTextLower, 'mybca') !== false ||
         strpos($imgTextLower, 'livin') !== false ||
         strpos($imgTextLower, 'brimo') !== false ||
+        strpos($imgTextLower, 'bni mobile') !== false ||
+        strpos($imgTextLower, 'bsi mobile') !== false ||
+        strpos($imgTextLower, 'seabank') !== false ||
+        strpos($imgTextLower, 'bank jago') !== false ||
         strpos($imgTextLower, 'qris') !== false ||
         strpos($imgTextLower, 'rekening tujuan') !== false ||
         strpos($imgTextLower, 'nominal transfer') !== false ||
         strpos($imgTextLower, 'total transaksi') !== false ||
         strpos($imgTextLower, 'total bayar') !== false ||
         strpos($imgTextLower, 'status berhasil') !== false ||
+        strpos($imgTextLower, 'transaksi sukses') !== false ||
+        strpos($imgTextLower, 'pembayaran berhasil') !== false ||
         (strpos($imgTextLower, 'transfer') !== false && (strpos($imgTextLower, 'rp') !== false || strpos($imgTextLower, 'idr') !== false)) ||
         (strpos($imgTextLower, 'pembayaran') !== false && (strpos($imgTextLower, 'rp') !== false || strpos($imgTextLower, 'idr') !== false))
     );
@@ -1775,7 +1784,7 @@ if ($type === 'image') {
 if ($isDefiniteProofOfPayment || ($type === 'document' && ($isTransferQuery || empty($text))) || (!$type && $isTransferQuery && !$isAskingHowToTransfer)) {
     logIt("PAYMENT / TRANSFER PROOF HANDLER: bukti transfer valid diterima dari $phone (type=$type)");
 
-    $reply = "Oke siap, bukti pembayaran kami cek dulu ya 🙏 Mohon tunggu sebentar, admin kami akan segera konfirmasi.";
+    $reply = "Terima kasih kak! Bukti transfer/pembayarannya sudah kami terima 🙏\n\nSedang kami teruskan ke admin keuangan untuk dicek dan diverifikasi. Mohon ditunggu sebentar ya kak, admin kami akan segera konfirmasi di sini 😊";
 
     sendWA($phone, $reply, $token, $url);
     saveHistory($pdo, $phone, 'user', !empty($text) && $text !== '[GAMBAR_DIKIRIM]' ? $text : ($type === 'image' ? '[Mengirim bukti transfer/foto]' : '[Mengirim dokumen/bukti transfer]'));
@@ -1786,10 +1795,15 @@ if ($isDefiniteProofOfPayment || ($type === 'document' && ($isTransferQuery || e
     $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'payment_proof', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
         ->execute([$phone, $nowStrPay, $nowStrPay]);
 
-    // ── Notifikasi ke semua nomor admin beserta ringkasan teks OCR bukti transfer ──
-    $jenisBukti = $type === 'image' ? 'gambar/foto bukti transfer' : ($type === 'document' ? 'dokumen bukti' : 'pesan teks konfirmasi bayar');
-    $ocrSummary = !empty($imageExtractedText) ? "\n\n📄 *Hasil Baca Gambar (OCR):*\n" . mb_substr($imageExtractedText, 0, 300) : "";
-    $adminNotif = "🔔 *Bukti Pembayaran Masuk*\n\nDari: wa.me/{$phone}\nJenis: {$jenisBukti}{$ocrSummary}\n\nBot untuk nomor ini sudah di-pause otomatis. Silakan cek & konfirmasi manual di chat customer tsb, lalu ketik *play bot* di chat itu (dari nomor bisnis) kalau sudah selesai supaya bot aktif lagi.";
+    // ── Notifikasi ke semua nomor admin beserta ringkasan teks Vision/OCR bukti transfer ──
+    $jenisBukti = $type === 'image' ? 'Foto Bukti Transfer (Vision/OCR)' : ($type === 'document' ? 'Dokumen Bukti' : 'Pesan Teks Konfirmasi');
+    $ocrSummary = !empty($imageExtractedText) ? "\n\n📄 *Hasil Analisis Vision/OCR:*\n" . mb_substr($imageExtractedText, 0, 800) : "";
+    $adminNotif = "🔔 *BUKTI PEMBAYARAN MASUK*\n\n"
+                . "👤 *Pengirim:* wa.me/{$phone}\n"
+                . "📎 *Jenis:* {$jenisBukti}"
+                . "{$ocrSummary}\n\n"
+                . "⚠️ *Bot di-pause otomatis* untuk nomor ini agar tidak mengganggu pengecekan manual. Silakan verifikasi dana masuk di rekening/kasir, lalu balas customer. Jika sudah selesai, ketik *play bot* di chat tsb (dari nomor bisnis).";
+
     foreach ($ADMIN_PHONES as $adminPhone) {
         sendWA($adminPhone, $adminNotif, $token, $url);
     }
@@ -3246,8 +3260,28 @@ function transitionBotConversation(
 
 // ======= HELPER FUNCTIONS FOR BOT =======
 function botLoadConfig() {
-    if (!file_exists(CONFIG_FILE)) return array('bot_active' => true);
-    $cfg = json_decode(file_get_contents(CONFIG_FILE), true);
+    $cfg = [];
+    if (file_exists(CONFIG_FILE)) {
+        $decoded = json_decode(file_get_contents(CONFIG_FILE), true);
+        if (is_array($decoded)) {
+            $cfg = $decoded;
+        }
+    }
+    // Jika provider belum ada atau Gemini API key kosong di file fisik, sinkronkan dari database ci_bot_wa_config
+    if (empty($cfg['providers']['gemini']['api_key']) || empty($cfg['provider'])) {
+        try {
+            $db = \Config\Database::connect();
+            $row = $db->table('ci_bot_wa_config')->orderBy('id', 'ASC')->get()->getFirstRow('array');
+            if ($row && !empty($row['config_json'])) {
+                $dbCfg = json_decode($row['config_json'], true);
+                if (is_array($dbCfg)) {
+                    $cfg = array_replace_recursive($dbCfg, $cfg);
+                }
+            }
+        } catch (\Throwable $e) {
+            // Abaikan error koneksi database
+        }
+    }
     // Bila setelan lama masih menunjuk Wablas (layanan sudah dihentikan), arahkan
     // ke gateway WhatsApp sendiri supaya balasan bot tidak mati.
     if (is_array($cfg) && isset($cfg['wablas_url'])) {
@@ -6389,14 +6423,30 @@ function callOcrSpaceApi($base64Image) {
 
 // ── Google Gemini Multimodal Vision API ──
 function callGeminiVision($apiKey, $rawImageBytes, $mimeType = 'image/jpeg') {
-    $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" . urlencode($apiKey);
+    // Model yang aktif dan kompatibel dengan multimodal Google AI Studio
+    $models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
+    $prompt = "Kamu adalah sistem AI Vision & OCR profesional untuk toko komputer & IT (Istana Komputer).\n"
+            . "Tugasmu: Analisis gambar/dokumen ini dengan sangat teliti dan rinci.\n\n"
+            . "1. BUKTI TRANSFER / PEMBAYARAN BANK / E-WALLET / QRIS:\n"
+            . "Jika gambar adalah bukti transfer (BCA, Mandiri, BRI, BNI, BSI, CIMB, Jago, Seabank, Blu, QRIS, Dana, OVO, Gopay, ShopeePay, dll), ekstrak informasi berikut:\n"
+            . "- TIPE: BUKTI_TRANSFER\n"
+            . "- BANK/E-WALLET PENGIRIM: (nama bank/aplikasi pengirim)\n"
+            . "- BANK/E-WALLET TUJUAN: (nama bank tujuan atau QRIS)\n"
+            . "- NAMA PENGIRIM: (nama pemilik rekening asal jika ada)\n"
+            . "- NAMA PENERIMA: (nama tujuan transfer, misal ISTANA KOMPUTER / RIDWAN / dll)\n"
+            . "- NOMOR REKENING TUJUAN: (nomor rekening jika ada)\n"
+            . "- NOMINAL: (jumlah uang Rp yang ditransfer)\n"
+            . "- TANGGAL & WAKTU: (tanggal dan jam transaksi)\n"
+            . "- STATUS: (BERHASIL / SUKSES / PENDING / GAGAL)\n"
+            . "- NO REFERENSI / ID TRANSAKSI: (kode jurnal atau no referensi)\n\n"
+            . "2. BUKAN BUKTI TRANSFER (Spesifikasi Laptop, Struk/Nota, KTP/Dokumen, Foto Kerusakan/Error, Produk):\n"
+            . "- Transkripsikan semua teks, merk, spesifikasi teknis, atau keterangan penting yang terbaca pada gambar dengan jelas dan rapi.";
+
     $payload = [
         'contents' => [
             [
                 'parts' => [
-                    [
-                        'text' => "Baca dan transkripsikan seluruh teks yang ada pada gambar/dokumen/foto scan ini dengan sangat lengkap dan teliti. Jika ini adalah spesifikasi laptop, sebutkan processor, RAM, storage, dan layarnya. Jika ini dokumen/KTP, sebutkan informasi pentingnya. Jika ada tulisan lain, sertakan semuanya."
-                    ],
+                    ['text' => $prompt],
                     [
                         'inline_data' => [
                             'mime_type' => $mimeType,
@@ -6407,28 +6457,38 @@ function callGeminiVision($apiKey, $rawImageBytes, $mimeType = 'image/jpeg') {
             ]
         ],
         'generationConfig' => [
-            'temperature'     => 0.2,
-            'maxOutputTokens' => 800
+            'temperature'     => 0.1,
+            'maxOutputTokens' => 1000
         ]
     ];
+    $jsonPayload = json_encode($payload);
 
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => json_encode($payload),
-        CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => 20,
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_SSL_VERIFYHOST => 0
-    ]);
-    $res = curl_exec($ch);
-    $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    foreach ($models as $model) {
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . urlencode($apiKey);
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => $jsonPayload,
+            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 20,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => 0
+        ]);
+        $res = curl_exec($ch);
+        $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
 
-    if ($http === 200 && !empty($res)) {
-        $json = json_decode($res, true);
-        return trim($json['candidates'][0]['content']['parts'][0]['text'] ?? '');
+        if ($http === 200 && !empty($res)) {
+            $json = json_decode($res, true);
+            $outText = trim($json['candidates'][0]['content']['parts'][0]['text'] ?? '');
+            if (!empty($outText)) {
+                logIt("GEMINI VISION: Berhasil diproses dengan model $model");
+                return $outText;
+            }
+        } else {
+            logIt("GEMINI VISION WARNING: Model $model mengembalikan HTTP $http");
+        }
     }
     return '';
 }
