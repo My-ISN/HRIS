@@ -852,6 +852,27 @@ try {
         }
     }
 
+    // --- PENJAGA KIRIMAN GANDA SAAT ID PESAN BERBEDA ---
+    // WAHA bisa mengirim pesan yang sama dua kali dengan id berbeda (satu versi
+    // beralamat LID, satu versi nomor telepon). Penjaga berbasis id di atas tidak
+    // menangkapnya, sehingga bot menjawab dua kali dan pelanggan bertanya
+    // "kenapa duplicate" (bukti 2 Nov 2026 12:36-12:37 WIB, 6285155414840).
+    // Di sini pesan teks yang persis sama dari nomor sama dalam 120 detik diabaikan.
+    if (!$isGroup && $type === 'text' && mb_strlen(trim((string) $text)) >= 12) {
+        try {
+            $stmtDup = $pdo->prepare("SELECT COUNT(*) FROM bot_wa_history
+                WHERE phone = ? AND role = 'user' AND content = ?
+                  AND created_at >= NOW() - INTERVAL 120 SECOND");
+            $stmtDup->execute([$phone, trim((string) $text)]);
+            if ((int) $stmtDup->fetchColumn() >= 1) {
+                logIt("DUPLIKAT MASUK (id berbeda): pesan sama dari $phone dalam 120 detik — diabaikan");
+                http_response_code(200); exit('OK');
+            }
+        } catch (\Throwable $e) {
+            logIt("PENJAGA DUPLIKAT gagal dicek: " . $e->getMessage());
+        }
+    }
+
     // Jalankan migrasi kolom jika tabel lama (dengan reason) masih ada
     try {
         $stmtMigrate = $pdo->query("SHOW COLUMNS FROM bot_paused_phones LIKE 'reason'");
