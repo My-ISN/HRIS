@@ -2908,12 +2908,12 @@ foreach ($__batas as $__i => $__b) {
     if ($__i === 0) {
         $system .= "\n  • Jarak ≤ " . angkaKm($__b) . " km: Pengantaran tersedia TANPA minimal masa sewa.";
     } elseif ($__i === 1) {
-        $system .= "\n  • Jarak " . rentangOngkirTeks($__rentang[$__i] ?? []) . ": Berlaku MINIMAL masa sewa 2 minggu (jika sewa < 2 minggu pengantaran belum bisa dilayani; untuk sewa baru wajib pengantaran).";
+        $system .= "\n  • Jarak " . rentangOngkirTeks($__rentang[$__i] ?? []) . ": Berlaku MINIMAL masa sewa 2 minggu (jika sewa < 2 minggu pengantaran belum bisa dilayani; TAWARKAN ALTERNATIF ambil langsung di toko kami di Gang Kumpi, Makasar, Jakarta Timur — Gratis ongkir).";
     } else {
-        $system .= "\n  • Jarak " . rentangOngkirTeks($__rentang[$__i] ?? []) . ": Berlaku MINIMAL masa sewa 1 bulan (jika sewa < 1 bulan pengantaran belum bisa dilayani; untuk sewa baru wajib pengantaran).";
+        $system .= "\n  • Jarak " . rentangOngkirTeks($__rentang[$__i] ?? []) . ": Berlaku MINIMAL masa sewa 1 bulan (jika sewa < 1 bulan pengantaran belum bisa dilayani; TAWARKAN ALTERNATIF ambil langsung di toko kami di Gang Kumpi, Makasar, Jakarta Timur — Gratis ongkir).";
     }
 }
-$system .= "\n  • Jarak > " . angkaKm($__ambang['maks_pribadi']) . " km: Untuk sewa PRIBADI pengantaran *belum bisa kami layani* karena di luar jangkauan operasional pengantaran kami. Sampaikan permohonan maaf terus terang dan JANGAN PERNAH menawarkan ambil langsung di toko (karena untuk penyewa baru WAJIB pengantaran dan TIDAK BISA ambil di tempat). JANGAN menjanjikan pengantaran 'dicek/dikonfirmasi/dikoordinasikan ke tim admin' dan jangan mem-pause nomor. Untuk sewa PERUSAHAAN / KANTOR pengantaran masih dilayani sampai " . angkaKm($__ambang['maks_perusahaan']) . " km; untuk jarak yang tarifnya belum ada di daftar [ONGKOS_KIRIM], sampaikan bahwa tarifnya akan dikonfirmasi admin TANPA menyebut angka apa pun.";
+$system .= "\n  • Jarak > " . angkaKm($__ambang['maks_pribadi']) . " km: Untuk sewa PRIBADI pengantaran *belum bisa kami layani* karena di luar jangkauan operasional pengantaran kami. Sampaikan permohonan maaf terus terang dan TAWARKAN opsi ambil langsung di toko kami di Gang Kumpi, Makasar, Jakarta Timur (Gratis ongkir/Rp0). JANGAN menjanjikan pengantaran 'dicek/dikonfirmasi/dikoordinasikan ke tim admin' dan jangan mem-pause nomor. Untuk sewa PERUSAHAAN / KANTOR pengantaran masih dilayani sampai " . angkaKm($__ambang['maks_perusahaan']) . " km; untuk jarak yang tarifnya belum ada di daftar [ONGKOS_KIRIM], sampaikan bahwa tarifnya akan dikonfirmasi admin TANPA menyebut angka apa pun.";
 $system .= "\n  • JANGAN PERNAH menyebut tarif bernilai 0 / tarif kosong ke pelanggan (tidak boleh menulis 'Rp0'). Baris tarif bernilai 0 berarti belum diisi: cukup sampaikan tarifnya akan dikonfirmasi admin.";
 $system .= "\n  • Pembulatan jarak untuk memilih tier: jarak dibulatkan KE BAWAH ke bilangan bulat km lebih dulu (20,9 km dihitung 20 km = tier 1-20 km; 21,0-21,9 km = tier 21-28 km; 35,9 km masih tier 29-35 km; mulai 36 km barulah di luar jangkauan). Angka jarak yang disebut ke pelanggan tetap 1 desimal (mis. 20,9 km).";
 $system .= "\n  • Jangan menerapkan syarat minimal masa sewa di luar ketentuan di atas (menu Biaya Kirim yang menentukan, bukan tebakan).";
@@ -4397,8 +4397,8 @@ function buildFullKnowledge($pdo) {
                 $__teks = rentangOngkirTeks($__ambangKb['rentang'][$__i] ?? []);
                 if ($__teks === '') continue;
                 $__ketentuan .= ($__i === 1)
-                    ? "5. Untuk lokasi dengan jarak {$__teks}, berlaku MINIMAL MASA SEWA 2 MINGGU (jika masa sewa kurang dari 2 minggu pengantaran belum bisa dilayani; untuk penyewa baru wajib pengantaran).\n"
-                    : "6. Untuk lokasi dengan jarak {$__teks}, berlaku MINIMAL MASA SEWA 1 BULAN (jika masa sewa kurang dari 1 bulan pengantaran belum bisa dilayani; untuk penyewa baru wajib pengantaran).\n";
+                    ? "5. Untuk lokasi dengan jarak {$__teks}, berlaku MINIMAL MASA SEWA 2 MINGGU (jika masa sewa kurang dari 2 minggu pengantaran belum bisa dilayani; tawarkan ALTERNATIF ambil langsung di toko kami di Gang Kumpi, Makasar, Jakarta Timur — Gratis ongkir).\n"
+                    : "6. Untuk lokasi dengan jarak {$__teks}, berlaku MINIMAL MASA SEWA 1 BULAN (jika masa sewa kurang dari 1 bulan pengantaran belum bisa dilayani; tawarkan ALTERNATIF ambil langsung di toko kami di Gang Kumpi, Makasar, Jakarta Timur — Gratis ongkir).\n";
             }
 
             $ongkirKnowledge .= "KETENTUAN PENGANTARAN LAPTOP (FINAL & WAJIB DIIKUTI):\n"
@@ -4408,7 +4408,7 @@ function buildFullKnowledge($pdo) {
                 . "3b. Pembulatan jarak untuk memilih tier ongkir: jarak dibulatkan KE BAWAH ke bilangan bulat km lebih dulu (20,9 km dihitung 20 km = tier 1-20 km; 21,0-21,9 km = tier 21-28 km; 35,9 km masih tier 29-35 km; mulai 36 km barulah di luar jangkauan). Jarak yang disebut/dituliskan ke pelanggan tetap 1 desimal (mis. 20,9 km).\n"
                 . "4. Biaya pengantaran/ongkir dihitung terpisah dari biaya sewa laptop (mengikuti tabel tarif resmi [ONGKOS_KIRIM] di atas). Tarif yang bernilai 0 / tidak ada di tabel TIDAK BOLEH dikutip ke pelanggan.\n"
                 . $__ketentuan
-                . "7. Untuk lokasi dengan jarak lebih dari " . angkaKm($__ambangKb['maks_pribadi']) . " km: pengantaran sewa PRIBADI *belum bisa kami layani* karena di luar jangkauan operasional pengantaran kami — sampaikan terus terang permohonan maaf dan JANGAN PERNAH menawarkan ambil langsung di toko (SOP penyewa baru: wajib pengantaran kurir untuk verifikasi domisili, tidak bisa ambil di tempat). JANGAN mengatakan pengantaran 'bisa dicek / dikonfirmasi / dikoordinasikan ke tim admin'. Untuk sewa PERUSAHAAN / KANTOR pengantaran masih dilayani sampai " . angkaKm($__ambangKb['maks_perusahaan']) . " km; untuk rentang yang belum ada tarifnya di [ONGKOS_KIRIM], sampaikan bahwa tarifnya akan dikonfirmasi admin TANPA menyebut angka apa pun.\n"
+                . "7. Untuk lokasi dengan jarak lebih dari " . angkaKm($__ambangKb['maks_pribadi']) . " km: pengantaran sewa PRIBADI *belum bisa kami layani* karena di luar jangkauan operasional pengantaran kami — sampaikan terus terang permohonan maaf dan TAWARKAN opsi ambil langsung di toko kami di Gang Kumpi, Makasar, Jakarta Timur (Gratis ongkir/Rp0). JANGAN mengatakan pengantaran 'bisa dicek / dikonfirmasi / dikoordinasikan ke tim admin'. Untuk sewa PERUSAHAAN / KANTOR pengantaran masih dilayani sampai " . angkaKm($__ambangKb['maks_perusahaan']) . " km; untuk rentang yang belum ada tarifnya di [ONGKOS_KIRIM], sampaikan bahwa tarifnya akan dikonfirmasi admin TANPA menyebut angka apa pun.\n"
                 . "8. JANGAN PERNAH menulis tarif bernilai 0 ('Rp0') dalam balasan. Tarif 0 berarti belum diisi di menu Biaya Kirim: sampaikan tarifnya akan dikonfirmasi admin.\n"
                 . "9. 'Antar saja' adalah pengiriman satu arah ke lokasi saat mulai sewa.\n"
                 . "10. 'Antar & jemput' adalah pengiriman bolak-balik (diantar saat sewa mulai dan dijemput saat masa sewa selesai).\n";
@@ -4869,15 +4869,15 @@ function locationToText($loc) {
     if ($jarakTier <= ($batas[0] ?? 20.0)) {
         $statusAntar = "BISA diantar (jarak $jarakTeks dari Gang Kumpi, Makasar, tanpa minimal masa sewa)" . $ongkirTeks;
     } elseif (isset($batas[1]) && $jarakTier <= $batas[1]) {
-        $statusAntar = "BISA diantar DENGAN KETENTUAN MINIMAL SEWA 2 MINGGU (jarak $jarakTeks dari Gang Kumpi, Makasar, jika sewa < 2 minggu belum bisa dilayani karena syarat minimal sewa 2 minggu; penyewa baru wajib pengantaran dan tidak bisa ambil di tempat)" . $ongkirTeks;
+        $statusAntar = "BISA diantar DENGAN KETENTUAN MINIMAL SEWA 2 MINGGU (jarak $jarakTeks dari Gang Kumpi, Makasar, jika sewa < 2 minggu belum bisa dilayani karena syarat minimal sewa 2 minggu; tawarkan ambil langsung di toko (gratis ongkir) atau sewa minimal 2 minggu)" . $ongkirTeks;
     } elseif ($jarakTier <= $ambang['maks_pribadi']) {
-        $statusAntar = "BISA diantar DENGAN KETENTUAN MINIMAL SEWA 1 BULAN (jarak $jarakTeks dari Gang Kumpi, Makasar, jika sewa < 1 bulan belum bisa dilayani karena syarat minimal sewa 1 bulan; penyewa baru wajib pengantaran dan tidak bisa ambil di tempat)" . $ongkirTeks;
+        $statusAntar = "BISA diantar DENGAN KETENTUAN MINIMAL SEWA 1 BULAN (jarak $jarakTeks dari Gang Kumpi, Makasar, jika sewa < 1 bulan belum bisa dilayani karena syarat minimal sewa 1 bulan; tawarkan ambil langsung di toko (gratis ongkir) atau sewa minimal 1 bulan)" . $ongkirTeks;
     } else {
         // Sengaja TIDAK memakai kata jenis sewa (lihat catatan di atas labelya):
         // "sewa rumah tangga" = penyewa perorangan, "sewa badan usaha" = penyewa
         // instansi. Kalimatnya wajib "belum bisa kami layani" — jangan menjanjikan
         // pengecekan/koordinasi tim admin.
-        $statusAntar = "Jarak $jarakTeks > " . angkaKm($ambang['maks_pribadi']) . " km dari Gang Kumpi, Makasar: pengantaran untuk sewa rumah tangga/pribadi *belum bisa kami layani* karena di luar jangkauan operasional pengantaran kami — sampaikan permohonan maaf terus terang dan JANGAN tawarkan ambil langsung di toko (karena penyewa baru wajib pengantaran dan tidak bisa ambil di tempat/toko); JANGAN menjanjikan pengecekan, konfirmasi, atau koordinasi tim admin. Untuk sewa badan usaha, pengantaran masih dilayani sampai " . angkaKm($ambang['maks_perusahaan']) . " km; untuk rentang yang tarifnya belum ada di daftar [ONGKOS_KIRIM], sampaikan bahwa tarifnya akan dikonfirmasi admin tanpa menyebut angka apa pun." . $ongkirTeks;
+        $statusAntar = "Jarak $jarakTeks > " . angkaKm($ambang['maks_pribadi']) . " km dari Gang Kumpi, Makasar: pengantaran untuk sewa rumah tangga/pribadi *belum bisa kami layani* karena di luar jangkauan operasional pengantaran kami — sampaikan permohonan maaf terus terang dan TAWARKAN opsi ambil langsung di toko kami (Gratis ongkir/Rp0); JANGAN menjanjikan pengecekan, konfirmasi, atau koordinasi tim admin. Untuk sewa badan usaha, pengantaran masih dilayani sampai " . angkaKm($ambang['maks_perusahaan']) . " km; untuk rentang yang tarifnya belum ada di daftar [ONGKOS_KIRIM], sampaikan bahwa tarifnya akan dikonfirmasi admin tanpa menyebut angka apa pun." . $ongkirTeks;
     }
 
     return "[Lokasi: $detail] Koordinat: {$loc['lat']}, {$loc['lng']} | Maps: $mapsUrl | Jarak dari toko: $jarakTeks | Status antar: $statusAntar";
@@ -5741,9 +5741,9 @@ function ketentuanSewaJarak($pdo, $jarak) {
         }
         $teks = rentangOngkirTeks($a['rentang'][$i] ?? []);
         if ($i === 1) {
-            return "Untuk lokasi jarak {$teks}, berlaku *minimal masa sewa 2 minggu* ya kak 😊";
+            return "Untuk lokasi jarak {$teks}, berlaku *minimal masa sewa 2 minggu* ya kak 😊\n_(kalau durasinya lebih pendek, laptopnya bisa diambil langsung di toko kami — Gratis ongkir)_";
         }
-        return "Untuk lokasi jarak {$teks}, berlaku *minimal masa sewa 1 bulan* ya kak 😊";
+        return "Untuk lokasi jarak {$teks}, berlaku *minimal masa sewa 1 bulan* ya kak 😊\n_(kalau durasinya lebih pendek, laptopnya bisa diambil langsung di toko kami — Gratis ongkir)_";
     }
     return '';
 }
@@ -5808,7 +5808,7 @@ function responJarakJenisBelumDiketahuiInti($pdo, $jarak) {
     if ($jarakTier > $a['maks_perusahaan']) {
         return [
             'tanya_jenis' => false,
-            'reply' => $kepala . "\n\nUntuk jarak di atas " . angkaKm($a['maks_perusahaan']) . " km, pengantaran *belum bisa kami layani* karena di luar jangkauan operasional pengantaran kami ya kak 🙏\n\nSesuai SOP, untuk penyewa baru seluruh unit wajib diantar oleh tim kurir ke alamat domisili untuk verifikasi, sehingga saat ini belum bisa ambil langsung di tempat.",
+            'reply' => $kepala . "\n\nUntuk jarak di atas " . angkaKm($a['maks_perusahaan']) . " km, pengantaran *belum bisa kami layani* karena di luar jangkauan operasional pengantaran kami ya kak 🙏\n\nNamun kakak tetap bisa menyewa dengan memilih opsi *ambil langsung ke toko kami* di Gang Kumpi, Makasar, Jakarta Timur (Gratis biaya pengantaran/Rp0).",
         ];
     }
 
@@ -5991,9 +5991,9 @@ function responJarakJenisSewaInti($pdo, $phone, $jarak, $jenisPenyewa) {
         }
         $teks = rentangOngkirTeks($a['rentang'][$i] ?? []);
         if ($i === 1) {
-            return "Siap kak! Lokasi kakak berjarak *{$jarakTeks}* dari Gang Kumpi, Makasar. Untuk jarak {$teks}, pengantaran berlaku dengan *minimal masa sewa 2 minggu* ya kak 😊{$ongkirMsg}\nApakah rencananya sewa 2 minggu atau lebih kak?";
+            return "Siap kak! Lokasi kakak berjarak *{$jarakTeks}* dari Gang Kumpi, Makasar. Untuk jarak {$teks}, pengantaran berlaku dengan *minimal masa sewa 2 minggu* ya kak 😊{$ongkirMsg}\nKalau rencananya sewa lebih pendek dari 2 minggu, laptopnya tetap bisa kakak *ambil langsung di toko kami* di Gang Kumpi, Makasar, Jakarta Timur (Gratis ongkir).\nMau sewa 2 minggu atau lebih, atau ambil di toko kak?";
         }
-        return "Siap kak! Lokasi kakak berjarak *{$jarakTeks}* dari Gang Kumpi, Makasar. Untuk jarak {$teks}, pengantaran berlaku dengan *minimal masa sewa 1 bulan* ya kak 😊{$ongkirMsg}\nApakah rencananya sewa 1 bulan atau lebih kak?";
+        return "Siap kak! Lokasi kakak berjarak *{$jarakTeks}* dari Gang Kumpi, Makasar. Untuk jarak {$teks}, pengantaran berlaku dengan *minimal masa sewa 1 bulan* ya kak 😊{$ongkirMsg}\nKalau rencananya sewa lebih pendek dari 1 bulan, laptopnya tetap bisa kakak *ambil langsung di toko kami* di Gang Kumpi, Makasar, Jakarta Timur (Gratis ongkir).\nMau sewa 1 bulan atau lebih, atau ambil di toko kak?";
     }
 
     // Di luar batas layanan pengantaran kurir: bisa ambil mandiri ke toko.
