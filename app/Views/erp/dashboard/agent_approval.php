@@ -357,6 +357,28 @@ if ($boleh_panel):
       }
     }
 
+    // Owner (2 Nov 2026): approval TERBARU harus tampil paling atas. Dulu urutannya
+    // mengikuti kelompok (tugas dulu, tiket belakang), jadi ACC yang baru masuk bisa
+    // tenggelam di bawah ratusan tiket lama. Sekarang isi tiap kelompok diurutkan
+    // terbaru-dulu, lalu kelompok yang punya approval terbaru dinaikkan ke atas.
+    function waktuItem(item) {
+      var teks = String((item && item.created_at) || '').trim();
+      // Tanggal saja (mis. "2026-11-02") dibaca sebagai tengah malam waktu lokal,
+      // bukan UTC, supaya sebanding dengan "2026-11-02 06:40:42".
+      if (/^\d{4}-\d{2}-\d{2}$/.test(teks)) { teks = teks + 'T00:00:00'; }
+      else { teks = teks.replace(' ', 'T'); }
+      var t = Date.parse(teks);
+      return isNaN(t) ? 0 : t;
+    }
+    function urutTerbaru(daftar) {
+      return daftar.slice().sort(function (a, b) { return waktuItem(b) - waktuItem(a); });
+    }
+
+    punya_owner   = urutTerbaru(punya_owner);
+    punya_hendry  = urutTerbaru(punya_hendry);
+    tanpa_pemilik = urutTerbaru(tanpa_pemilik);
+    tiket         = urutTerbaru(tiket);
+
     var hitung_owner  = (typeof res.owner_count === 'number') ? res.owner_count : punya_owner.length;
     var hitung_hendry = (typeof res.hendry_count === 'number') ? res.hendry_count : punya_hendry.length;
     var hitung_tiket  = (typeof res.pending_count === 'number') ? res.pending_count : tiket.length;
@@ -381,19 +403,32 @@ if ($boleh_panel):
 
     var html = '';
 
-    html += kelompok('Perlu keputusan Bapak', 'Menunggu ACC Owner', punya_owner, 'tugas',
-      'Tidak ada tugas yang menunggu keputusan Bapak saat ini.', 'owner');
-
-    html += kelompok('Teknis — Pak Hendry', 'Ditangani Divisi IT / teknis', punya_hendry, 'tugas',
-      'Tidak ada tugas teknis yang menunggu saat ini.', 'hendry');
+    // Susun kelompok lalu urutkan: kelompok dengan approval terbaru tampil paling atas.
+    var bagian = [
+      { judul: 'Perlu keputusan Bapak', ket: 'Menunggu ACC Owner', data: punya_owner, jenis: 'tugas',
+        kosong: 'Tidak ada tugas yang menunggu keputusan Bapak saat ini.', kunci: 'owner' },
+      { judul: 'Teknis — Pak Hendry', ket: 'Ditangani Divisi IT / teknis', data: punya_hendry, jenis: 'tugas',
+        kosong: 'Tidak ada tugas teknis yang menunggu saat ini.', kunci: 'hendry' }
+    ];
 
     if (tanpa_pemilik.length > 0) {
-      html += kelompok('Belum berlabel pemilik', 'Antrean tanpa penanda pemilik dari server', tanpa_pemilik, 'tugas',
-        'Tidak ada.', 'tanpa');
+      bagian.push({ judul: 'Belum berlabel pemilik', ket: 'Antrean tanpa penanda pemilik dari server',
+        data: tanpa_pemilik, jenis: 'tugas', kosong: 'Tidak ada.', kunci: 'tanpa' });
     }
 
-    html += kelompok('Tiket (persetujuan agen)', 'Tiket agen AI yang menunggu ACC', tiket, 'tiket',
-      'Tidak ada tiket yang menunggu ACC saat ini.', 'tiket');
+    bagian.push({ judul: 'Tiket (persetujuan agen)', ket: 'Tiket agen AI yang menunggu ACC', data: tiket,
+      jenis: 'tiket', kosong: 'Tidak ada tiket yang menunggu ACC saat ini.', kunci: 'tiket' });
+
+    bagian.sort(function (a, b) {
+      var wa = a.data.length ? waktuItem(a.data[0]) : -1;
+      var wb = b.data.length ? waktuItem(b.data[0]) : -1;
+      return wb - wa;
+    });
+
+    for (var g = 0; g < bagian.length; g++) {
+      html += kelompok(bagian[g].judul, bagian[g].ket, bagian[g].data, bagian[g].jenis,
+        bagian[g].kosong, bagian[g].kunci);
+    }
 
     muatan.innerHTML = html;
   }
