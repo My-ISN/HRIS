@@ -137,6 +137,12 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
               ->join('ci_rentals r', 'kdl.rental_id = r.rental_id', 'left')
               ->where('kdl.kurir_id', $user_id)
               ->like('kdl.tanggal', $ongkir_month, 'after')
+              // Penyewa yang ambil sendiri di toko tidak menerima pengantaran:
+              // biaya kirimnya tidak boleh dihitung sebagai pendapatan kurir.
+              ->groupStart()
+                  ->where('r.tipe_pengiriman IS NULL', null, false)
+                  ->orNotLike('r.tipe_pengiriman', 'Ambil Sendiri')
+              ->groupEnd()
               ->orderBy('kdl.tanggal', 'ASC')
               ->get()->getResultArray();
           if (!empty($log_rows)) {
@@ -161,6 +167,11 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
                   ->orWhere('status', 'COMPLETED')
               ->groupEnd()
               ->like('invoice_date', $ongkir_month, 'after')
+              // Ambil sendiri di toko = tanpa pengantaran = tanpa ongkir untuk kurir.
+              ->groupStart()
+                  ->where('tipe_pengiriman IS NULL', null, false)
+                  ->orNotLike('tipe_pengiriman', 'Ambil Sendiri')
+              ->groupEnd()
               ->get()->getResultArray();
               
           foreach ($rentals_rows as $or) {

@@ -403,6 +403,11 @@ class Payroll extends BaseController {
 								->orWhere('status', 'COMPLETED')
 							->groupEnd()
 							->like('invoice_date', $ongkir_month, 'after')
+							// Ambil sendiri di toko = tanpa pengantaran, jadi tanpa ongkir kurir.
+							->groupStart()
+								->where('tipe_pengiriman IS NULL', null, false)
+								->orNotLike('tipe_pengiriman', 'Ambil Sendiri')
+							->groupEnd()
 							->get()->getResultArray();
 						foreach ($ongkir_rows as $or) {
 							$total_ongkir += (int)($or['biaya_kirim'] ?? 0);
@@ -1470,6 +1475,11 @@ class Payroll extends BaseController {
                         ->orWhere('status', 'COMPLETED')
                     ->groupEnd()
                     ->like('invoice_date', $ongkir_month, 'after')
+                    // Ambil sendiri di toko = tanpa pengantaran, jadi tanpa ongkir kurir.
+                    ->groupStart()
+                        ->where('tipe_pengiriman IS NULL', null, false)
+                        ->orNotLike('tipe_pengiriman', 'Ambil Sendiri')
+                    ->groupEnd()
                     ->get()->getResultArray();
                     
                 foreach ($ongkir_rows as $or) {

@@ -2682,7 +2682,17 @@ class RentPlanController extends BaseMobileController
             }
 
             // 5b. Catat log pengantaran kurir senilai Rp 25.000 (Task #5721)
-            if ($kurirId > 0) {
+            // Penyewa yang memilih AMBIL SENDIRI DI TOKO tidak menerima pengantaran,
+            // jadi biaya kirim TIDAK boleh masuk ke kurir (arahan Owner 2 Nov 2026).
+            $ambilDiToko = stripos((string) ($rental['tipe_pengiriman'] ?? ''), 'ambil sendiri') !== false;
+            if ($ambilDiToko) {
+                $db->table('ci_kurir_delivery_logs')
+                    ->where('rental_id', $rental['rental_id'])
+                    ->where('tipe_aktivitas', 'pengantaran')
+                    ->update(['ongkir' => 0]);
+                log_message('info', "Ongkir kurir dilewati: rental {$rental['rental_id']} ambil sendiri di toko");
+            }
+            if ($kurirId > 0 && !$ambilDiToko) {
                 $checkLog = $db->table('ci_kurir_delivery_logs')
                     ->where('rental_id', $rental['rental_id'])
                     ->where('tipe_aktivitas', 'pengantaran')
