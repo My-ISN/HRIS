@@ -1406,9 +1406,56 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                     $clean_wa = preg_replace('/[^0-9]/', '', $rental['whatsapp']);
                                                     if (substr($clean_wa, 0, 1) === '0') $clean_wa = '62' . substr($clean_wa, 1);
                                                     ?>
-                                                    <a href="https://wa.me/<?= $clean_wa ?>" target="_blank" class="btn btn-xs btn-success waves-effect" style="border-radius:6px; font-size:11px; font-weight:600; padding:2px 8px;">
-                                                        <i class="fab fa-whatsapp mr-1"></i><?= esc($rental['whatsapp']) ?>
-                                                    </a>
+                                                    <span class="d-inline-flex align-items-center" style="gap:6px; flex-wrap:wrap;">
+                                                        <span id="wa-number-rental" onclick="copyWaRental()" title="Klik untuk menyalin nomor"
+                                                              style="font-family:monospace; font-size:12.5px; font-weight:700; color:#0f172a; cursor:pointer; user-select:all; padding:2px 8px; border:1px solid #e2e8f0; border-radius:6px; background:#f8fafc;"
+                                                              role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();copyWaRental();}"><?= esc($rental['whatsapp']) ?></span>
+                                                        <button type="button" id="btn-copy-wa-rental" class="btn btn-xs btn-outline-secondary" onclick="copyWaRental()" title="Salin nomor WhatsApp" style="border-radius:6px; padding:3px 8px;">
+                                                            <i class="feather icon-copy" style="font-size:11px;"></i>
+                                                        </button>
+                                                        <a href="https://wa.me/<?= $clean_wa ?>" target="_blank" class="btn btn-xs btn-success waves-effect" style="border-radius:6px; font-size:11px; font-weight:600; padding:3px 8px;">
+                                                            <i class="fab fa-whatsapp mr-1"></i>Chat
+                                                        </a>
+                                                    </span>
+                                                    <script>
+                                                    if (typeof window.copyWaRental !== 'function') {
+                                                        window.copyWaRental = function () {
+                                                            var el = document.getElementById('wa-number-rental');
+                                                            if (!el) return;
+                                                            var text = el.textContent.trim();
+                                                            var done = function () {
+                                                                var b = document.getElementById('btn-copy-wa-rental');
+                                                                if (!b) return;
+                                                                var old = b.innerHTML;
+                                                                b.innerHTML = '<i class="feather icon-check" style="font-size:11px;"></i>';
+                                                                b.classList.remove('btn-outline-secondary');
+                                                                b.classList.add('btn-success');
+                                                                b.title = 'Nomor disalin';
+                                                                setTimeout(function () {
+                                                                    b.innerHTML = old;
+                                                                    b.classList.add('btn-outline-secondary');
+                                                                    b.classList.remove('btn-success');
+                                                                    b.title = 'Salin nomor WhatsApp';
+                                                                }, 1500);
+                                                            };
+                                                            var fallback = function () {
+                                                                var r = document.createRange();
+                                                                r.selectNodeContents(el);
+                                                                var s = window.getSelection();
+                                                                s.removeAllRanges();
+                                                                s.addRange(r);
+                                                                try { document.execCommand('copy'); } catch (e) {}
+                                                                s.removeAllRanges();
+                                                                done();
+                                                            };
+                                                            if (navigator.clipboard && window.isSecureContext) {
+                                                                navigator.clipboard.writeText(text).then(done, fallback);
+                                                            } else {
+                                                                fallback();
+                                                            }
+                                                        };
+                                                    }
+                                                    </script>
                                                 <?php else: ?>
                                                     <span class="text-muted font-weight-normal">-</span>
                                                 <?php endif; ?>
