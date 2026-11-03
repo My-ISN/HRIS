@@ -11,6 +11,31 @@ use App\Models\RentalBillingModel;
  */
 class RentalBillingService
 {
+    /**
+     * Rekening pembayaran resmi (arahan Owner 2 Nov 2026): pembayaran tagihan sewa
+     * TIDAK lagi lewat Payment Gateway Flip, tetapi TRANSFER BANK ke rekening perusahaan.
+     * Ubah di sini bila rekening berganti.
+     */
+    public const BANK = [
+        'bank'  => 'BSI (Bank Syariah Indonesia)',
+        'nomor' => '7338189294',
+        'nama'  => 'PT. ISKOM SARANA NUSANTARA',
+    ];
+
+    /** Teks instruksi transfer (dipakai di WhatsApp, invoice, dan halaman tagihan). */
+    public static function bankText(bool $html = false): string
+    {
+        $b = self::BANK;
+        if ($html) {
+            return 'Transfer ke <strong>' . esc($b['bank']) . '</strong><br>'
+                 . 'No. Rekening: <strong>' . esc($b['nomor']) . '</strong><br>'
+                 . 'Atas Nama: <strong>' . esc($b['nama']) . '</strong>';
+        }
+        return "Transfer ke {$b['bank']}\n"
+             . "No. Rekening: {$b['nomor']}\n"
+             . "Atas Nama: {$b['nama']}";
+    }
+
     private RentalBillingModel $model;
 
     public function __construct()
@@ -63,7 +88,7 @@ class RentalBillingService
             'ok'          => true,
             'payment_url' => $url,
             'wa_sent'     => $waSent,
-            'message'     => $url ? 'Tagihan terbit.' : 'Tagihan terbit, tetapi link Flip gagal dibuat.',
+            'message'     => 'Tagihan terbit. Instruksi transfer bank dikirim ke penyewa.',
         ];
     }
 
@@ -107,34 +132,9 @@ class RentalBillingService
             return null;
         }
 
-        try {
-            $flip  = new \App\Libraries\FlipService();
-            $title = 'Sewa ' . ($rental['invoice_number'] ?? '') . ' Bulan ' . $billing['period_no'] . '/' . $billing['period_total'];
-            $bill  = $flip->createBill($title, (float) $billing['amount'], [
-                'name'  => $this->clientName($rental),
-                'phone' => $rental['whatsapp'] ?? '',
-            ]);
-
-            log_message('info', 'RentalBilling FLIP_BILL: ' . json_encode($bill));
-
-            $url    = $bill->link_url ?? $bill->payment_url ?? null;
-            $billId = $bill->link_id ?? $bill->id ?? null;
-            if (empty($url) || empty($billId)) {
-                return null;
-            }
-            if (!preg_match('~^(?:f|ht)tps?://~i', $url)) {
-                $url = 'https://' . $url;
-            }
-
-            $this->model->update((int) $billing['billing_id'], [
-                'flip_bill_id' => (string) $billId,
-                'payment_url'  => $url,
-            ]);
-            return $url;
-        } catch (\Throwable $e) {
-            log_message('error', 'RentalBilling ensureLink: ' . $e->getMessage());
-            return null;
-        }
+        // Sejak 2 Nov 2026 pembayaran lewat TRANSFER BANK (lihat self::BANK), bukan Flip.
+        // Tidak ada link bayar yang dibuat; instruksi transfer dikirim lewat pesan/WA.
+        return null;
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -162,12 +162,10 @@ class RentalBillingService
         $msg .= '💰 *Nominal:* Rp ' . number_format((float) $billing['amount'], 0, ',', '.') . "\n";
         $msg .= '⏰ *Jatuh tempo:* ' . $fmt($billing['due_date']) . "\n\n";
 
-        if (!empty($billing['payment_url'])) {
-            $msg .= "🔗 *Link Bayar:*\n" . $billing['payment_url'] . "\n\n";
-            $msg .= "Silakan klik link di atas untuk menyelesaikan pembayaran. Terima kasih 🙏";
-        } else {
-            $msg .= "Silakan hubungi kami untuk detail pembayaran. Terima kasih 🙏";
-        }
+        // Instruksi pembayaran: TRANSFER BANK (bukan lagi link Flip), arahan Owner 2 Nov 2026.
+        $msg .= "🏦 *Pembayaran:*\n" . self::bankText() . "\n\n";
+        $msg .= "Mohon transfer sesuai nominal di atas lalu kirim bukti transfernya ke chat ini ya kak 🙏\n";
+        $msg .= "Terima kasih.";
         return $msg;
     }
 

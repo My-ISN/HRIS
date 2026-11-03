@@ -155,17 +155,10 @@ $clientName = function ($id) use (&$nameCache, $UsersModel) {
               <?php else: ?>
                 <span class="badge badge-danger">Un Paid</span>
                 <?php if ($late): ?><span class="badge badge-warning">Terlambat</span><?php endif; ?>
-                <button type="button" class="btn btn-primary btn-sm ml-1"
-                        title="Bayar via Flip (transfer / QRIS)"
-                        data-rental-id="<?= (int) $inv['rental_id'] ?>"
-                        data-billing-id="<?= (int) $inv['billing_id'] ?>"
-                        data-invoice="<?= esc($inv['number']) ?>"
-                        data-nama="<?= esc($nama) ?>"
-                        data-total="<?= (float) $inv['total'] ?>"
-                        data-whatsapp="<?= esc($inv['whatsapp']) ?>"
-                        onclick="openFlipModal(this)">
-                  <i class="feather icon-credit-card"></i> Bayar via Flip
-                </button>
+                <span class="d-inline-block ml-1" style="font-size:11.5px; line-height:1.35; color:#0f172a; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:4px 8px; white-space:normal;">
+                  <strong>Transfer <?= esc(\App\Libraries\RentalBillingService::BANK['bank']) ?></strong><br>
+                  <?= esc(\App\Libraries\RentalBillingService::BANK['nomor']) ?> &middot; <?= esc(\App\Libraries\RentalBillingService::BANK['nama']) ?>
+                </span>
               <?php endif; ?>
             </td>
             <td>
