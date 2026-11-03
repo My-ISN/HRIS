@@ -15,6 +15,23 @@ $RentalModel = new RentalModel();
 // Inisialisasi couriers_map (dikirim dari controller, fallback ke array kosong)
 $couriers_map = $couriers_map ?? [];
 
+// Rental yang punya >= 2 invoice (multi-periode/mis. perpanjangan): dipakai untuk label
+// "Sudah bayar" pada daftar sewa (arahan Owner 2 Nov 2026 — hanya untuk yang punya 2 invoice
+// DAN statusnya masih 'new'). Rental lain tetap menampilkan sisa hari / jumlah hari telat.
+$multiBillingIds = [];
+try {
+    $dbMb = \Config\Database::connect();
+    foreach ($dbMb->table('ci_rental_billings')
+                 ->select('rental_id, COUNT(*) AS jml')
+                 ->groupBy('rental_id')
+                 ->having('jml >=', 2)
+                 ->get()->getResultArray() as $mb) {
+        $multiBillingIds[(int) $mb['rental_id']] = (int) $mb['jml'];
+    }
+} catch (\Throwable $e) {
+    $multiBillingIds = [];
+}
+
 $session    = \Config\Services::session();
 $usession   = $session->get('sup_username');
 // Permission check berdasarkan role
@@ -1819,7 +1836,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                 $days    = $diff->invert ? -$diff->days : $diff->days;
                 if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); $sisa_color = $days <= 3 ? 'danger' : ($days <= 7 ? 'warning' : 'secondary'); }
                 elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; }
-                else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; } if (in_array(strtolower((string)($r['status_pembayaran'] ?? 'belum')), ['sudah','lunas','paid'], true)) { $sisaket = 'Sudah bayar | ' . $dueDate->format('d/m/Y'); $sisa_color = 'success'; }
+                else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; } if ((isset($multiBillingIds[(int) ($r['rental_id'] ?? 0)]) && strtolower((string) ($r['status'] ?? '')) === 'new')) { $sisaket = 'Sudah bayar | ' . $dueDate->format('d/m/Y'); $sisa_color = 'success'; }
                 $boxColor = '#333'; $boxBg = '#f8f9fa'; $boxIcon = '';
                 $bayar   = $r['status_pembayaran'] ?? 'belum';
                 $rak     = (int)($r['rak'] ?? 0);
@@ -2064,7 +2081,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     $days_first    = $diff_first->invert ? -$diff_first->days : $diff_first->days;
                     if ($days_first > 0) { $sisaket_first = $days_first . ' hari'; $sisa_color_first = $days_first <= 3 ? 'danger' : ($days_first <= 7 ? 'warning' : 'secondary'); }
                     elseif ($days_first === 0) { $sisaket_first = 'Hari ini'; $sisa_color_first = 'danger'; }
-                    else { $sisaket_first = abs($days_first).' hari telat'; $sisa_color_first = 'danger'; } if (in_array(strtolower((string)($first_item['status_pembayaran'] ?? 'belum')), ['sudah','lunas','paid'], true)) { $sisaket_first = 'Sudah bayar | ' . $dueDate_first->format('d/m/Y'); $sisa_color_first = 'success'; }
+                    else { $sisaket_first = abs($days_first).' hari telat'; $sisa_color_first = 'danger'; } if ((isset($multiBillingIds[(int) ($first_item['rental_id'] ?? 0)]) && strtolower((string) ($first_item['status'] ?? '')) === 'new')) { $sisaket_first = 'Sudah bayar | ' . $dueDate_first->format('d/m/Y'); $sisa_color_first = 'success'; }
                   ?>
                   <span class="badge badge-<?= $sisa_color_first ?>" style="font-size:10px;">
                     <?= $sisaket_first ?>
@@ -2082,7 +2099,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                        $days    = $diff->invert ? -$diff->days : $diff->days;
                        if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); $sisa_color = $days <= 3 ? 'danger' : ($days <= 7 ? 'warning' : 'secondary'); }
                        elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; }
-                       else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; } if (in_array(strtolower((string)($r_g['status_pembayaran'] ?? 'belum')), ['sudah','lunas','paid'], true)) { $sisaket = 'Sudah bayar | ' . $dueDate->format('d/m/Y'); $sisa_color = 'success'; }
+                       else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; } if ((isset($multiBillingIds[(int) ($r_g['rental_id'] ?? 0)]) && strtolower((string) ($r_g['status'] ?? '')) === 'new')) { $sisaket = 'Sudah bayar | ' . $dueDate->format('d/m/Y'); $sisa_color = 'success'; }
                     ?>
                       <div class="group-item-row" style="gap:7px; justify-content: flex-start; align-items: center;">
                         <span class="badge badge-<?= $sisa_color ?>" style="font-size:10.5px;">
@@ -2363,7 +2380,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                 $days_x    = $diff_x->invert ? -$diff_x->days : $diff_x->days;
                 if ($days_x > 0) { $sisa_x='+'.$days_x.' hari | ' . $dueDate_x->format('d/m/Y'); $sisa_color_x = $days_x <= 3 ? 'danger' : ($days_x <= 7 ? 'warning' : 'secondary'); }
                 elseif ($days_x === 0) { $sisa_x='Hari ini | ' . $dueDate_x->format('d/m/Y'); $sisa_color_x = 'danger'; }
-                else { $sisa_x=abs($days_x).' hari telat | ' . $dueDate_x->format('d/m/Y'); $sisa_color_x = 'danger'; } if (in_array(strtolower((string)($r['status_pembayaran'] ?? 'belum')), ['sudah','lunas','paid'], true)) { $sisa_x = 'Sudah bayar | ' . $dueDate_x->format('d/m/Y'); $sisa_color_x = 'success'; }
+                else { $sisa_x=abs($days_x).' hari telat | ' . $dueDate_x->format('d/m/Y'); $sisa_color_x = 'danger'; } if ((isset($multiBillingIds[(int) ($r['rental_id'] ?? 0)]) && strtolower((string) ($r['status'] ?? '')) === 'new')) { $sisa_x = 'Sudah bayar | ' . $dueDate_x->format('d/m/Y'); $sisa_color_x = 'success'; }
                 $bayar_x   = $r['status_pembayaran'] ?? 'belum';
                 $denda_x   = $r['status_denda']      ?? 'no';
                 $approve_x = $r['status_approve']    ?? '';
@@ -2554,7 +2571,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     $days_first    = $diff_first->invert ? -$diff_first->days : $diff_first->days;
                     if ($days_first > 0) { $sisaket_first = $days_first . ' hari'; $sisa_color_first = $days_first <= 3 ? 'danger' : ($days_first <= 7 ? 'warning' : 'secondary'); }
                     elseif ($days_first === 0) { $sisaket_first = 'Hari ini'; $sisa_color_first = 'danger'; }
-                    else { $sisaket_first = abs($days_first).' hari telat'; $sisa_color_first = 'danger'; } if (in_array(strtolower((string)($first_item['status_pembayaran'] ?? 'belum')), ['sudah','lunas','paid'], true)) { $sisaket_first = 'Sudah bayar | ' . $dueDate_first->format('d/m/Y'); $sisa_color_first = 'success'; }
+                    else { $sisaket_first = abs($days_first).' hari telat'; $sisa_color_first = 'danger'; } if ((isset($multiBillingIds[(int) ($first_item['rental_id'] ?? 0)]) && strtolower((string) ($first_item['status'] ?? '')) === 'new')) { $sisaket_first = 'Sudah bayar | ' . $dueDate_first->format('d/m/Y'); $sisa_color_first = 'success'; }
                   ?>
                   <span class="badge badge-<?= $sisa_color_first ?>" style="font-size:10px;">
                     <?= $sisaket_first ?>
@@ -2572,7 +2589,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                       $days    = $diff->invert ? -$diff->days : $diff->days;
                       if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); $sisa_color = $days <= 3 ? 'danger' : ($days <= 7 ? 'warning' : 'secondary'); }
                       elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; }
-                      else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; } if (in_array(strtolower((string)($r_g['status_pembayaran'] ?? 'belum')), ['sudah','lunas','paid'], true)) { $sisaket = 'Sudah bayar | ' . $dueDate->format('d/m/Y'); $sisa_color = 'success'; }
+                      else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; } if ((isset($multiBillingIds[(int) ($r_g['rental_id'] ?? 0)]) && strtolower((string) ($r_g['status'] ?? '')) === 'new')) { $sisaket = 'Sudah bayar | ' . $dueDate->format('d/m/Y'); $sisa_color = 'success'; }
                     ?>
                       <div class="group-item-row" style="gap:7px; justify-content: flex-start; align-items: center;">
                         <span class="badge badge-<?= $sisa_color ?>" style="font-size:10.5px;">
@@ -2838,7 +2855,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                 $days    = $diff->invert ? -$diff->days : $diff->days;
                 if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); }
                 elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); }
-                else { $sisaket = 'Telat '.abs($days).' hari | ' . $dueDate->format('d/m/Y'); } if (in_array(strtolower((string)($r['status_pembayaran'] ?? 'belum')), ['sudah','lunas','paid'], true)) { $sisaket = 'Sudah bayar | ' . $dueDate->format('d/m/Y'); }
+                else { $sisaket = 'Telat '.abs($days).' hari | ' . $dueDate->format('d/m/Y'); } if ((isset($multiBillingIds[(int) ($r['rental_id'] ?? 0)]) && strtolower((string) ($r['status'] ?? '')) === 'new')) { $sisaket = 'Sudah bayar | ' . $dueDate->format('d/m/Y'); }
                 $sisa_color = $days > 7 ? 'secondary' : ($days > 3 ? 'warning' : 'danger');
                 $boxColor = '#333'; $boxBg = '#f8f9fa';
                 $bayar   = $r['status_pembayaran'] ?? 'belum';
@@ -3035,7 +3052,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     $days_first    = $diff_first->invert ? -$diff_first->days : $diff_first->days;
                     if ($days_first > 0) { $sisaket_first = $days_first . ' hari'; }
                     elseif ($days_first === 0) { $sisaket_first = 'Hari ini'; }
-                    else { $sisaket_first = abs($days_first).' hari telat'; } if (in_array(strtolower((string)($first_item['status_pembayaran'] ?? 'belum')), ['sudah','lunas','paid'], true)) { $sisaket_first = 'Sudah bayar | ' . $dueDate_first->format('d/m/Y'); }
+                    else { $sisaket_first = abs($days_first).' hari telat'; } if ((isset($multiBillingIds[(int) ($first_item['rental_id'] ?? 0)]) && strtolower((string) ($first_item['status'] ?? '')) === 'new')) { $sisaket_first = 'Sudah bayar | ' . $dueDate_first->format('d/m/Y'); }
                     $sisa_color_first = $days_first > 7 ? 'secondary' : ($days_first > 3 ? 'warning' : 'danger');
                   ?>
                   <span class="badge badge-<?= $sisa_color_first ?>" style="font-size:10px;">
@@ -3054,7 +3071,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                       $days    = $diff->invert ? -$diff->days : $diff->days;
                       if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); }
                       elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); }
-                      else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); } if (in_array(strtolower((string)($r_g['status_pembayaran'] ?? 'belum')), ['sudah','lunas','paid'], true)) { $sisaket = 'Sudah bayar | ' . $dueDate->format('d/m/Y'); }
+                      else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); } if ((isset($multiBillingIds[(int) ($r_g['rental_id'] ?? 0)]) && strtolower((string) ($r_g['status'] ?? '')) === 'new')) { $sisaket = 'Sudah bayar | ' . $dueDate->format('d/m/Y'); }
                       $sisa_color = $days > 7 ? 'secondary' : ($days > 3 ? 'warning' : 'danger');
                     ?>
                       <div class="group-item-row" style="gap:7px; justify-content: flex-start; align-items: center;">
@@ -3335,7 +3352,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                 $days    = $diff->invert ? -$diff->days : $diff->days;
                 if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); }
                 elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); }
-                else { $sisaket = 'Telat '.abs($days).' hari | ' . $dueDate->format('d/m/Y'); } if (in_array(strtolower((string)($r['status_pembayaran'] ?? 'belum')), ['sudah','lunas','paid'], true)) { $sisaket = 'Sudah bayar | ' . $dueDate->format('d/m/Y'); }
+                else { $sisaket = 'Telat '.abs($days).' hari | ' . $dueDate->format('d/m/Y'); } if ((isset($multiBillingIds[(int) ($r['rental_id'] ?? 0)]) && strtolower((string) ($r['status'] ?? '')) === 'new')) { $sisaket = 'Sudah bayar | ' . $dueDate->format('d/m/Y'); }
                 $sisa_color = $days > 7 ? 'secondary' : ($days > 3 ? 'warning' : 'danger');
                 $boxColor = '#333'; $boxBg = '#f8f9fa';
                 $bayar   = $r['status_pembayaran'] ?? 'belum';
@@ -3544,7 +3561,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     $days_first    = $diff_first->invert ? -$diff_first->days : $diff_first->days;
                     if ($days_first > 0) { $sisaket_first = $days_first . ' hari'; }
                     elseif ($days_first === 0) { $sisaket_first = 'Hari ini'; }
-                    else { $sisaket_first = abs($days_first).' hari telat'; } if (in_array(strtolower((string)($first_item['status_pembayaran'] ?? 'belum')), ['sudah','lunas','paid'], true)) { $sisaket_first = 'Sudah bayar | ' . $dueDate_first->format('d/m/Y'); }
+                    else { $sisaket_first = abs($days_first).' hari telat'; } if ((isset($multiBillingIds[(int) ($first_item['rental_id'] ?? 0)]) && strtolower((string) ($first_item['status'] ?? '')) === 'new')) { $sisaket_first = 'Sudah bayar | ' . $dueDate_first->format('d/m/Y'); }
                     $sisa_color_first = $days_first > 7 ? 'secondary' : ($days_first > 3 ? 'warning' : 'danger');
                   ?>
                   <span class="badge badge-<?= $sisa_color_first ?>" style="font-size:10px;">
@@ -3563,7 +3580,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                       $days    = $diff->invert ? -$diff->days : $diff->days;
                       if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); }
                       elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); }
-                      else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); } if (in_array(strtolower((string)($r_g['status_pembayaran'] ?? 'belum')), ['sudah','lunas','paid'], true)) { $sisaket = 'Sudah bayar | ' . $dueDate->format('d/m/Y'); }
+                      else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); } if ((isset($multiBillingIds[(int) ($r_g['rental_id'] ?? 0)]) && strtolower((string) ($r_g['status'] ?? '')) === 'new')) { $sisaket = 'Sudah bayar | ' . $dueDate->format('d/m/Y'); }
                       $sisa_color = $days > 7 ? 'secondary' : ($days > 3 ? 'warning' : 'danger');
                     ?>
                       <div class="group-item-row" style="gap:7px; justify-content: flex-start; align-items: center;">
