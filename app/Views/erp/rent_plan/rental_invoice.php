@@ -376,10 +376,12 @@ body {
                     Terima kasih, pembayaran Anda telah kami terima dan transaksi sewa ini telah selesai.
                 <?php else: ?>
                     Mohon lakukan pembayaran sebelum tanggal jatuh tempo agar layanan sewa Anda tetap berjalan lancar.
-                    Pembayaran dapat dilakukan secara online dan aman melalui <strong>Payment Gateway Flip</strong>
-                    (Virtual Account, QRIS, maupun E-Wallet). Tautan pembayaran dapat diakses melalui halaman
-                    Invoice Payments pada akun Anda. Jika ada pertanyaan seputar tagihan ini, silakan hubungi kami
-                    melalui kontak yang tertera di atas.
+                    Pembayaran dilakukan dengan <strong>transfer bank</strong> ke rekening resmi kami:<br>
+                    <strong>Bank: <?= esc(\App\Libraries\RentalBillingService::BANK['bank']) ?></strong><br>
+                    No. Rekening: <strong><?= esc(\App\Libraries\RentalBillingService::BANK['nomor']) ?></strong><br>
+                    Atas Nama: <strong><?= esc(\App\Libraries\RentalBillingService::BANK['nama']) ?></strong><br>
+                    Mohon kirimkan bukti transfer ke admin kami. Jika ada pertanyaan seputar tagihan ini,
+                    silakan hubungi kami melalui kontak yang tertera di atas.
                 <?php endif; ?>
             </p>
         </div>

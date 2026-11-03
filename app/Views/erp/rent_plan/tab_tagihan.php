@@ -102,7 +102,7 @@ $rp     = fn($n) => 'Rp ' . number_format((float) $n, 0, ',', '.');
                 <i class="fab fa-whatsapp"></i> <?= $b['status'] === 'scheduled' ? 'Terbitkan' : 'Kirim Ulang' ?>
               </button>
               <?php if ($isIssued): ?>
-                <button type="button" class="btn btn-sm btn-outline-primary tg-send" data-id="<?= (int) $b['billing_id'] ?>" data-new="1" title="Buat link Flip baru lalu kirim">
+                <button type="button" class="btn btn-sm btn-outline-primary tg-send" data-id="<?= (int) $b['billing_id'] ?>" data-new="1" title="Kirim ulang instruksi transfer bank ke penyewa">
                   <i class="fas fa-link"></i> Link Baru
                 </button>
               <?php endif; ?>
@@ -123,8 +123,8 @@ $rp     = fn($n) => 'Rp ' . number_format((float) $n, 0, ',', '.');
 
   <small class="text-muted d-block mt-3">
     <?php $__bs = \App\Libraries\RentalBillingConfig::get(); ?>
-    Tagihan bulan ke-2 dan seterusnya terbit otomatis setiap tanggal <?= (int) $__bs['billing_day'] ?> pukul <?= esc($__bs['billing_time']) ?> WIB dan jatuh tempo tanggal <?= (int) $__bs['due_day'] ?> (link bayar Flip + WhatsApp + notifikasi aplikasi). Jadwal dapat diubah di menu Pengaturan Tagihan.
-    Pembayaran lewat link Flip otomatis mengubah status menjadi Lunas.
+    Tagihan bulan ke-2 dan seterusnya terbit otomatis setiap tanggal <?= (int) $__bs['billing_day'] ?> pukul <?= esc($__bs['billing_time']) ?> WIB dan jatuh tempo tanggal <?= (int) $__bs['due_day'] ?> (instruksi transfer bank + WhatsApp + notifikasi aplikasi). Jadwal dapat diubah di menu Pengaturan Tagihan.
+    Pembayaran dilakukan dengan transfer bank ke rekening resmi ISKOM; status Lunas dicatat admin setelah bukti transfer diterima.
   </small>
 </div>
 
