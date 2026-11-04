@@ -2739,6 +2739,25 @@ $system .= "\n\n" . implode("\n", [
     "- Jangan pakai bullet point atau list kalau tidak perlu."
 ]);
 
+// ── ANTI "MINTA SHARE LOKASI ULANG" (bug 4 Nov 2026, pelanggan Dito/6285953828211) ──
+// Pelanggan sudah share lokasi, tetapi bot masih bertanya "boleh dishare lokasinya kak".
+// Di sini lokasi terakhir dari riwayat disuntik ke prompt + larangan tegas menanyakannya lagi.
+try {
+    $stLokTerakhir = $pdo->prepare("SELECT content FROM bot_wa_history
+        WHERE phone = ? AND role = 'user' AND content LIKE '[Lokasi:%'
+        ORDER BY id DESC LIMIT 1");
+    $stLokTerakhir->execute([$phone]);
+    $lokasiTerakhir = (string) ($stLokTerakhir->fetchColumn() ?: '');
+    if ($lokasiTerakhir !== '') {
+        $system .= "\n\nPENTING — LOKASI SUDAH PERNAH DISHARE di percakapan ini: " . mb_substr($lokasiTerakhir, 0, 220)
+            . "\nJANGAN minta pelanggan share lokasi lagi, jangan tanya 'boleh share lokasinya', dan jangan minta"
+            . " alamat lagi kalau sudah ada. Pakai lokasi itu; bila perlu konfirmasi cukup tanya 'Apakah tetap di"
+            . " lokasi tersebut kak?' dan sebut gedung/daerahnya.";
+    }
+} catch (\Throwable $e) {
+    logIt('CEK LOKASI TERAKHIR gagal: ' . $e->getMessage());
+}
+
 // Instruksi penting: cara jawab pertanyaan data pelanggan
 if ($customer && isset($customer['invoice_number'])) {
     $system .= "\n\nPENTING: Pelanggan ini SUDAH terdaftar dan memiliki sewa/rental aktif. JANGAN PERNAH menyuruh pelanggan ini mengisi form pendaftaran sewa lagi (https://istanakomputer.com/HRIS/rental-public) atau memposisikan/memperlakukannya sebagai pelanggan baru untuk urusan apa pun (seperti tukar dokumen jaminan, perpanjangan sewa, tanya status, dll). Layani langsung permintaan mereka karena data mereka sudah tercatat di sistem.";
