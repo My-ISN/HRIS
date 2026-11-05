@@ -3498,6 +3498,10 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     '<div class="d-flex align-items-baseline justify-content-between mb-1" style="font-size:13px;color:#475569;">' +
                                         '<span>Tarif Dasar (Rp ' + price.toLocaleString('id-ID') + ' / hari / unit):</span>' +
                                         '<span class="font-weight-bold text-dark">Rp ' + subtotal.toLocaleString('id-ID') + '</span>' +
+                                    '</div>' +
+                                    '<div class="d-flex align-items-baseline justify-content-between mb-1" style="font-size:13px;color:#059669;">' +
+                                        '<span>Biaya Admin (Perpanjangan Bersambung):</span>' +
+                                        '<span class="font-weight-bold text-success">Rp 0 (Gratis)</span>' +
                                     '</div>';
 
                                 if (price <= 0) {

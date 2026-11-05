@@ -1854,7 +1854,8 @@
         $accessoriesTotal *= $totalHari;
 
         // Total Biaya = (harga_harian x qty x hari) + ongkir + aksesoris + biaya admin
-        $adminFee = get_rental_admin_fee($rental['company_id'] ?? null);
+        $isExtension = !empty($rental['notes']) && (stripos($rental['notes'], 'Extension of') !== false || stripos($rental['notes'], 'Perpanjangan') !== false);
+        $adminFee = $isExtension ? 0 : get_rental_admin_fee($rental['company_id'] ?? null);
         $pureRentalTotal = ($unitPrice * $qty * $totalHari) + $accessoriesTotal;
         $totalPrice = $pureRentalTotal + (int)($rental['biaya_kirim'] ?? 0) + $adminFee;
 
@@ -4384,7 +4385,8 @@
                 }
             }
 
-            $biayaAdmin = get_rental_admin_fee($rental['company_id'] ?? null);
+            $isExtension = !empty($rental['notes']) && (stripos($rental['notes'], 'Extension of') !== false || stripos($rental['notes'], 'Perpanjangan') !== false);
+            $biayaAdmin = $isExtension ? 0 : get_rental_admin_fee($rental['company_id'] ?? null);
             // Pisahkan biaya admin dari total harga sewa jika terikut di totalPrice
             $hargaSewaMurni = $totalPrice;
             if ($biayaAdmin > 0 && ($hargaSewaMurni % 10000 === $biayaAdmin || $hargaSewaMurni % 10000 === 7000)) {
