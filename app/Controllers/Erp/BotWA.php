@@ -440,10 +440,12 @@ if ($phone === '') {
     http_response_code(200); exit('OK');
 }
 
-// Pengaman tambahan: Jangan pernah memproses atau membalas chat dari nomor pribadi Owner (Pak Ridwan)
+// Nomor pribadi Owner (Pak Ridwan) DILAYANI seperti pelanggan biasa.
+// Dulu blok ini membuat pesan Owner tidak pernah dibalas (Owner, 5 Nov 2026:
+// "saya chat ke 08121084 knp ngga di bls"). Chat pribadi Owner dengan orang lain
+// sudah dicegah di jembatan WA (sesi p_1_wa_1 diabaikan).
 if (strpos($phone, '895384314416') !== false) {
-    logIt("SKIP: pesan dari nomor pribadi Owner ($phone) tidak diproses bot.");
-    http_response_code(200); exit('OK');
+    logIt("PESAN OWNER: $phone diproses seperti pelanggan biasa (penjaga lama dimatikan 5 Nov 2026).");
 }
 
 // Ambil teks dari berbagai kemungkinan field JSON
@@ -3538,6 +3540,17 @@ function isCrmOrBroadcastRecipient($pdo, string $phone): bool {
     if (empty($phone)) return false;
     $clean = preg_replace('/\D/', '', $phone);
     if (strlen($clean) < 7) return false;
+
+    // PENGECUALIAN NOMOR INTERNAL/OWNER (perintah Owner, 5 Nov 2026):
+    // nomor pribadi Owner pernah dipakai untuk uji broadcast & follow-up, jadi
+    // tercatat di ci_leads / ci_broadcast_log / ci_wa_outbox dan ikut terblokir —
+    // akibatnya Owner tidak pernah dibalas bot.
+    $pengecualian = array('95384314416');   // 0895-3843-14416 (Owner)
+    foreach ($pengecualian as $bebas) {
+        if (substr($clean, -strlen($bebas)) === $bebas) {
+            return false;
+        }
+    }
     $len = strlen($clean);
     $matchDigits = ($len >= 9) ? substr($clean, -9) : substr($clean, -7);
     $tail = '%' . $matchDigits;
