@@ -3549,6 +3549,26 @@ function waGatewayBaseUrl($urlTerkonfigurasi) {
 function botKirimCompanyProfileKeLead($pdo, string $phone, string $text): bool {
     $pesan = "Izin share ya kak berikut company profile kami https://drive.google.com/file/d/1o9uo_mpdwQg1xbUKwierFevNpyWtmY9o/view?usp=sharing , terimakasih";
 
+    // ATURAN KERAS (Owner, 5 Nov 2026): HANYA nomor yang terdaftar di ci_crm_leads
+    // (lead CRM) yang boleh menerima company profile. Nomor broadcast/follow-up saja
+    // TIDAK boleh — blokir keras tetap berlaku untuk mereka.
+    if ($pdo instanceof PDO) {
+        try {
+            $suf = substr(preg_replace('/\D/', '', $phone), -9);
+            $stLead = $pdo->prepare("SELECT lead_id FROM ci_crm_leads WHERE RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(contact_number, ' ', ''), '-', ''), '+', ''), '(', ''), ')', ''), 9) = ? LIMIT 1");
+            $stLead->execute([$suf]);
+            if (!$stLead->fetchColumn()) {
+                logIt("CRM LEAD: $phone BUKAN lead CRM (hanya broadcast) — company profile tidak dikirim");
+                return false;
+            }
+        } catch (\Throwable $e) {
+            logIt("CRM LEAD: gagal verifikasi lead CRM: " . $e->getMessage());
+            return false;
+        }
+    } else {
+        return false;
+    }
+
     $t = mb_strtolower(trim($text));
     if ($t === '') return false;
     $minta = preg_match('/company\s*profile|profil\s*(perusahaan|kami)|profile\s*perusahaan|detail|detil|harga|price|penawaran|pricelist|price\s*list|brosur|katalog|info\s*lengkap|brp|berapa/i', $t);
