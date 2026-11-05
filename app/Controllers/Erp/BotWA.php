@@ -889,12 +889,19 @@ try {
     logIt("DB OK v3");
 
     // ── LARANGAN KERAS: Nomor CRM Leads / Broadcast tidak boleh dibalas bot rental ──
+    // PENGECUALIAN TERBATAS (perintah Owner, 5 Nov 2026): lead CRM/broadcast yang
+    // MEMINTA detail / company profile / harga tetap boleh menerima SATU balasan
+    // berisi company profile resmi. Selain itu blokir keras tetap berlaku.
     if (isCrmOrBroadcastRecipient($pdo, $phone)) {
         saveHistory($pdo, $phone, 'user', !empty($text) ? $text : ($type === 'image' ? '[Mengirim foto]' : '[Pesan masuk]'));
         $nowStr = date('Y-m-d H:i:s');
         $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'crm_lead', 'paused', ?, ?) ON DUPLICATE KEY UPDATE paused_by='crm_lead', status='paused', updated_at=VALUES(updated_at)")
             ->execute([$phone, $nowStr, $nowStr]);
         logIt("BLOKIR/SKIP: nomor $phone terdaftar di CRM Leads / Broadcast. Dilarang keras dibalas oleh bot rental!");
+
+        if (botKirimCompanyProfileKeLead($pdo, $phone, (string)($text ?? ''))) {
+            http_response_code(200); exit('OK');
+        }
         http_response_code(200); exit('OK');
     }
 } catch (Exception $e) {
@@ -3534,6 +3541,43 @@ function waGatewayBaseUrl($urlTerkonfigurasi) {
     return $url;   // gagal membaca -> pakai setelan apa adanya (perilaku lama)
 }
 
+/**
+ * Balasan KHUSUS untuk nomor CRM Leads / Broadcast (Owner, 5 Nov 2026).
+ * Lead hasil broadcast yang meminta detail / company profile / harga cukup diberi
+ * company profile resmi SATU KALI per 24 jam; selebihnya blokir keras tetap berlaku.
+ */
+function botKirimCompanyProfileKeLead($pdo, string $phone, string $text): bool {
+    $pesan = "Izin share ya kak berikut company profile kami https://drive.google.com/file/d/1o9uo_mpdwQg1xbUKwierFevNpyWtmY9o/view?usp=sharing , terimakasih";
+
+    $t = mb_strtolower(trim($text));
+    if ($t === '') return false;
+    $minta = preg_match('/company\s*profile|profil\s*(perusahaan|kami)|profile\s*perusahaan|detail|detil|harga|price|penawaran|pricelist|price\s*list|brosur|katalog|info\s*lengkap|brp|berapa/i', $t);
+    if (!$minta) return false;
+
+    if ($pdo instanceof PDO) {
+        try {
+            $st = $pdo->prepare("SELECT COUNT(*) FROM bot_wa_history WHERE phone = ? AND role = 'assistant' AND content LIKE '%company profile kami%' AND created_at >= NOW() - INTERVAL 24 HOUR");
+            $st->execute([$phone]);
+            if ((int)$st->fetchColumn() > 0) {
+                logIt("CRM LEAD: company profile sudah dikirim <24 jam ke $phone — tidak diulang");
+                return false;
+            }
+        } catch (\Throwable $e) {
+            logIt("CRM LEAD: gagal cek riwayat company profile: " . $e->getMessage());
+        }
+    }
+
+    $cfg = botLoadConfig();
+    $ok  = sendWA($phone, $pesan, $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/'), null, null, false, true);
+    if ($ok) {
+        saveHistory($pdo, $phone, 'assistant', $pesan);
+        logIt("CRM LEAD: company profile dikirim ke $phone");
+        return true;
+    }
+    logIt("CRM LEAD: GAGAL kirim company profile ke $phone");
+    return false;
+}
+
 function isCrmOrBroadcastRecipient($pdo, string $phone): bool {
     if (empty($phone)) return false;
     $clean = preg_replace('/\D/', '', $phone);
@@ -3611,7 +3655,7 @@ function sendWAGambar($phone, $urlGambar, $caption, $token, $url) {
     return $http >= 200 && $http < 300;
 }
 
-function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allowBlockedConversation = false) {
+function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allowBlockedConversation = false, $izinkanCrmLead = false) {
     // Semua balasan bot lewat sini — jadi cukup satu tambalan di pintu ini.
     $url = waGatewayBaseUrl($url);
     $GLOBALS['_bot_wa_suppressed_send'] = null;
@@ -3620,7 +3664,8 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
     $statePdo = $GLOBALS['_bot_wa_pdo'] ?? null;
 
     // ── LARANGAN KERAS: Nomor CRM Leads / Broadcast tidak boleh dibalas bot rental ──
-    if (isCrmOrBroadcastRecipient($statePdo, (string)$phone)) {
+    // $izinkanCrmLead hanya dipakai untuk balasan company profile resmi (Owner, 5 Nov 2026).
+    if (!$izinkanCrmLead && isCrmOrBroadcastRecipient($statePdo, (string)$phone)) {
         logIt("SEND BLOCKED: phone=$phone terdaftar di CRM Leads / Broadcast (dilarang keras dibalas bot rental)");
         $GLOBALS['_bot_wa_suppressed_send'] = ['phone' => $phone, 'content' => $msg];
         return 0;
