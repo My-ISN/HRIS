@@ -3568,7 +3568,19 @@ function botKirimCompanyProfileKeLead($pdo, string $phone, string $text): bool {
     }
 
     $cfg = botLoadConfig();
-    $ok  = sendWA($phone, $pesan, $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/'), null, null, false, true);
+    $url = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
+    $tok = $cfg['wablas_token'] ?? '';
+
+    // Kalau lead menanyakan iPad/tablet, jawab dulu: yang tersedia hanya laptop.
+    if (preg_match('/ipad|tablet|i\s*pad/i', $t)) {
+        $awalan = "Hanya laptop kak saat ini ya \u{1F64F} (belum ada iPad/tablet)";
+        if (sendWA($phone, $awalan, $tok, $url, null, null, false, true)) {
+            saveHistory($pdo, $phone, 'assistant', $awalan);
+            logIt("CRM LEAD: jawaban 'hanya laptop' dikirim ke $phone");
+        }
+    }
+
+    $ok  = sendWA($phone, $pesan, $tok, $url, null, null, false, true);
     if ($ok) {
         saveHistory($pdo, $phone, 'assistant', $pesan);
         logIt("CRM LEAD: company profile dikirim ke $phone");
