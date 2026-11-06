@@ -435,6 +435,9 @@ $type     = strtolower($data['messageType'] ?? '');
 // membukanya lalu menjawab memakai riwayat lengkap, jadi data yang sudah
 // diberikan pelanggan tidak ditanyakan ulang.
 if (($_GET['resume'] ?? '') === '1') {
+    // Jalur ini hanya dipicu cron/admin (dijaga secret): izinkan balasan walau nomor
+    // tercatat di CRM/broadcast, karena manusia sudah memerintahkan jawaban.
+    $GLOBALS['_bot_wa_izinkan_crm'] = true;
     try {
         $pdo->prepare("UPDATE bot_paused_phones SET status='play', updated_at=? WHERE phone=?")
             ->execute([date('Y-m-d H:i:s'), $phone]);
@@ -3756,7 +3759,7 @@ function isCrmOrBroadcastRecipient($pdo, string $phone): bool {
 
 function sendWAGambar($phone, $urlGambar, $caption, $token, $url) {
     // ── LARANGAN KERAS: Nomor CRM Leads / Broadcast tidak boleh dikirimi media oleh bot ──
-    if (isCrmOrBroadcastRecipient($GLOBALS['_bot_wa_pdo'] ?? null, (string)$phone)) {
+    if (empty($GLOBALS['_bot_wa_izinkan_crm']) && isCrmOrBroadcastRecipient($GLOBALS['_bot_wa_pdo'] ?? null, (string)$phone)) {
         logIt("SEND GAMBAR BLOCKED: phone=$phone terdaftar di CRM Leads / Broadcast (dilarang keras dibalas bot rental)");
         return false;
     }
@@ -3799,7 +3802,10 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
     $statePdo = $GLOBALS['_bot_wa_pdo'] ?? null;
 
     // ── LARANGAN KERAS: Nomor CRM Leads / Broadcast tidak boleh dibalas bot rental ──
-    if (isCrmOrBroadcastRecipient($statePdo, (string)$phone)) {
+    // Pengecualian: admin sengaja mengaktifkan ('*' dari HP) atau bot memutar pesan
+    // tertinggal lewat jalur resume — keduanya sudah diperintahkan manusia.
+    $izinkanCrm = !empty($GLOBALS['_bot_wa_izinkan_crm']);
+    if (!$izinkanCrm && isCrmOrBroadcastRecipient($statePdo, (string)$phone)) {
         logIt("SEND BLOCKED: phone=$phone terdaftar di CRM Leads / Broadcast (dilarang keras dibalas bot rental)");
         $GLOBALS['_bot_wa_suppressed_send'] = ['phone' => $phone, 'content' => $msg];
         return 0;
