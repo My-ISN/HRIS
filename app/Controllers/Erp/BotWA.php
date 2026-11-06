@@ -2341,7 +2341,17 @@ if ($isAdminRequest && !$isGroupDilayani) {
 // ── Handle permintaan install aplikasi ─────────────────────────────────────
 // Cek dulu apakah sedang menunggu jawaban nama app dari pesan sebelumnya
 $pendingInstall = expGetPending($pdo, $phone, 'install_app');
-if ($pendingInstall !== null && isset($pendingInstall['waiting'])) {
+// Gambar (mis. screenshot spek laptop) atau pertanyaan teknis BUKAN jawaban nama
+// aplikasi. Dulu penjaga ini menelan pesan apa pun sehingga bot menjawab
+// "aplikasi apa yang mau diinstall" padahal pelanggan mengirim foto spesifikasi.
+$bukanJawabanApp = ($type === 'image'
+    || $type === 'document'
+    || preg_match('/\b(spek|spesifikasi|spec|ram|ssd|prosesor|processor|cpu|gpu|vga|layar|windows)\b/i', (string) $text));
+if ($pendingInstall !== null && isset($pendingInstall['waiting']) && $bukanJawabanApp) {
+    expClearPending($pdo, $phone, 'install_app');
+    logIt("INSTALL pending: dilewati (pesan gambar/spesifikasi, bukan nama aplikasi)");
+}
+if ($pendingInstall !== null && isset($pendingInstall['waiting']) && !$bukanJawabanApp) {
     $detectedApp     = detectAllowedApp($text, daftarAplikasiDiizinkan());
     $disallowedApp   = detectDisallowedApp($text);
 
@@ -2363,7 +2373,7 @@ if ($pendingInstall !== null && isset($pendingInstall['waiting'])) {
 }
 
 // Deteksi permintaan install baru
-if (isInstallQuery($text) && !$isLocation) {
+if (isInstallQuery($text) && !$isLocation && $type !== 'image' && $type !== 'document') {
     $detectedApp   = detectAllowedApp($text, daftarAplikasiDiizinkan());
     $disallowedApp = detectDisallowedApp($text);
 
