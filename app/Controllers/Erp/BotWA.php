@@ -443,11 +443,26 @@ if (($_GET['resume'] ?? '') === '1') {
     // Saat menjawab pesan tertinggal, gerbang handoff/pengantaran TIDAK boleh menelan
     // pesan lagi — tujuan resume justru memberi jawaban, bukan menunda ke admin.
     $GLOBALS['_bot_wa_paksa_jawab'] = true;
-    // Pesan seperti "Min"/"admin" tidak punya isi; ubah jadi permintaan jawaban
-    // supaya AI menjawab pertanyaan terakhir pelanggan dari riwayat.
-    $isiResume = trim((string) ($data['message'] ?? ''));
-    if (preg_match('/^(min+|admin|mimin|min knp.*|halo min|hallo min)$/i', $isiResume)) {
-        $data['message'] = 'Tolong jawab pertanyaan saya sebelumnya ya kak';
+    // Pilih pertanyaan NYATA terakhir (lewati "min", "halo", tanda baca) dan minta
+    // AI menjawab langsung — bukan menyambungkan ke admin lagi.
+    try {
+        $qRiwayat = $pdo->prepare("SELECT content FROM bot_wa_history WHERE phone = ? AND role = 'user' ORDER BY id DESC LIMIT 12");
+        $qRiwayat->execute([$phone]);
+        $pertanyaan = '';
+        foreach ($qRiwayat->fetchAll(\PDO::FETCH_COLUMN) as $isiLama) {
+            $bersih = trim((string) $isiLama);
+            $kecil = strtolower(preg_replace('/[^a-z ]/i', '', $bersih));
+            if ($bersih === '' || mb_strlen($bersih) < 8) { continue; }
+            if (preg_match('/^(min+|admin|mimin|halo|hallo|pagi|siang|malam|sore|tes|ok|oke|siap)$/', trim($kecil))) { continue; }
+            if (stripos($bersih, '[Lokasi:') !== false) { continue; }
+            $pertanyaan = $bersih;
+            break;
+        }
+        if ($pertanyaan !== '') {
+            $data['message'] = "[PERMINTAAN ADMIN: jawab langsung pertanyaan pelanggan ini tanpa menyambungkan ke admin lagi] " . $pertanyaan;
+        }
+    } catch (\Throwable $e) {
+        logIt("AUTO-RESUME: gagal memilih pertanyaan terakhir: " . $e->getMessage());
     }
     try {
         $pdo->prepare("UPDATE bot_paused_phones SET status='play', updated_at=? WHERE phone=?")
