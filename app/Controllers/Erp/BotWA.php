@@ -3187,6 +3187,44 @@ if ($reply) {
 
 logIt("Reply: ".substr($reply, 0, 100));
 
+// ── PENJAGA "JANGAN TANYA LOKASI DUA KALI" ──────────────────────────────────
+// Pelanggan yang sudah pernah membagikan lokasi tidak boleh diminta alamat lagi:
+// itu membuat percakapan berputar dan calon pembeli kabur. Perintah Owner
+// 6 Nov 2026 ("harus cek dulu udah ada share lokasi ngga").
+try {
+    $sudahAdaLokasi = false;
+    $polaLokasi = '/(share|kirim|bagikan|info|minta|sebutkan).{0,25}(lokasi|alamat|domisili)|alamat lengkap|domisili kakak|daerah mana|lokasi kakak di/i';
+    if (!empty($phone) && preg_match($polaLokasi, (string) $reply)) {
+        $cekLok = $pdo->prepare("SELECT content FROM bot_wa_history WHERE phone = ? ORDER BY id DESC LIMIT 30");
+        $cekLok->execute([$phone]);
+        foreach ($cekLok->fetchAll(\PDO::FETCH_COLUMN) as $isiLama) {
+            if (stripos((string) $isiLama, '[Lokasi:') !== false
+                || stripos((string) $isiLama, 'Koordinat:') !== false
+                || preg_match('/##\s*-?\d+\.\d+#/', (string) $isiLama)) {
+                $sudahAdaLokasi = true;
+                break;
+            }
+        }
+    }
+    if ($sudahAdaLokasi) {
+        $potong = preg_split('/(?<=[.?!])\s+/u', (string) $reply);
+        $sisa = array();
+        foreach ($potong as $kalimat) {
+            if (!preg_match($polaLokasi, $kalimat)) {
+                $sisa[] = $kalimat;
+            }
+        }
+        $replyBaru = trim(implode(' ', $sisa));
+        if (mb_strlen($replyBaru) < 20) {
+            $replyBaru = 'Siap kak 🙏';
+        }
+        $reply = $replyBaru . "\n\nLokasi kakak sudah kami catat ya, tidak perlu kirim ulang 🙏";
+        logIt('GUARD LOKASI: permintaan alamat dihapus (pelanggan sudah share lokasi sebelumnya)');
+    }
+} catch (\Throwable $e) {
+    logIt('GUARD LOKASI error: ' . $e->getMessage());
+}
+
 // ── "Kami sambungkan ke admin" harus BENAR-BENAR sampai ke admin ────────
 // Kejadian nyata (11 Okt 19:56 WIB): bot menulis "sambungkan ke admin" tiga
 // kali, pelanggan menulis "mana admin" dua kali, dan TIDAK ADA admin yang
