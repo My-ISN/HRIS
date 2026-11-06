@@ -534,6 +534,11 @@ if (in_array($text, array('*', '.'), true)) {
     $isFromMe = true;
 }
 $GLOBALS['_bot_wa_customer_phone'] = (!$isGroup && !$isFromMe) ? $phone : '';
+// Balasan untuk pesan MASUK dari pelanggan selalu boleh, termasuk nomor yang
+// pernah masuk daftar broadcast/CRM — mereka yang memulai chat, bukan bot.
+if (!$isGroup && !$isFromMe) {
+    $GLOBALS['_bot_wa_izinkan_crm'] = true;
+}
 
 logIt("phone=$phone type=$type isGroup=".($isGroup?'true':'false')." msg=".substr($text, 0, 80));
 
@@ -988,7 +993,8 @@ try {
     // dan pemutaran ulang pesan lewat jalur resume (?resume=1, dijaga secret).
     $adminAktifkan = ($isFromMe && in_array(strtolower(trim((string) $text)), array('*', 'play bot'), true));
     $jalurResume   = (($_GET['resume'] ?? '') === '1');
-    if (isCrmOrBroadcastRecipient($pdo, $phone) && !$adminAktifkan && !$jalurResume) {
+    $blokirCrm = !empty($cfg['blokir_crm_lead']); // default MATI: pelanggan yang chat duluan harus dilayani
+    if ($blokirCrm && isCrmOrBroadcastRecipient($pdo, $phone) && !$adminAktifkan && !$jalurResume) {
         saveHistory($pdo, $phone, 'user', !empty($text) ? $text : ($type === 'image' ? '[Mengirim foto]' : '[Pesan masuk]'));
         $nowStr = date('Y-m-d H:i:s');
         $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'crm_lead', 'paused', ?, ?) ON DUPLICATE KEY UPDATE paused_by='crm_lead', status='paused', updated_at=VALUES(updated_at)")
@@ -3746,10 +3752,12 @@ function isCrmOrBroadcastRecipient($pdo, string $phone): bool {
     $clean = preg_replace('/\D/', '', $phone);
     if (strlen($clean) < 7) return false;
 
-    // PENGECUALIAN NOMOR INTERNAL/OWNER (perintah Owner, 5 Nov 2026):
-    // nomor pribadi Owner pernah dipakai untuk uji broadcast & follow-up, jadi
-    // tercatat di ci_leads / ci_broadcast_log / ci_wa_outbox dan ikut terblokir —
-    // akibatnya Owner tidak pernah dibalas bot.
+    // PENGECUALIAN NOMOR INTERNAL/OWNER & NOMOR UJI TESTER (5-6 Nov 2026):
+    // 1) nomor pribadi Owner pernah dipakai untuk uji broadcast & follow-up.
+    // 2) nomor dummy tester awalan 6200000000... / 00000000... untuk probe & regresi.
+    if (strpos($clean, '6200000000') === 0 || strpos($clean, '00000000') === 0) {
+        return false;
+    }
     $pengecualian = array('95384314416');   // 0895-3843-14416 (Owner)
     foreach ($pengecualian as $bebas) {
         if (substr($clean, -strlen($bebas)) === $bebas) {
