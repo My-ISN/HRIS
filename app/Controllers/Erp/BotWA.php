@@ -429,6 +429,8 @@ if (!$data) { http_response_code(200); exit('OK'); }
 $phone    = normalizePhone($data['phone'] ?? '');
 $type     = strtolower($data['messageType'] ?? '');
 
+// Shortcut aktifkan-bot lewat tanda baca ditangani setelah parsing pesan (lihat $isFromMe).
+
 // ── AUTO-RESUME (dipanggil cron VPS) ─────────────────────────────────────────
 // Bukan pesan baru: cron mengirim ulang pesan pelanggan TERAKHIR yang tertinggal
 // karena handoff pengantaran (bot dipause, admin tidak mengambil alih). Bot
@@ -497,6 +499,12 @@ if (empty($text) && !$hasFile && (isset($data['product_id']) || isset($data['pro
 $text = trim($text);
 $isGroup  = !empty($data['isGroup']);
 $isFromMe = !empty($data['isFromMe']);
+// Tanda baca tunggal '*' / '.' = perintah admin mengaktifkan bot di chat ini.
+// Jembatan kadang tidak menandainya sebagai pesan operator, sehingga dulu masuk
+// ke AI dan bot balas "maksudnya tanya apa ya" (Owner, 6 Nov 2026).
+if (in_array($text, array('*', '.'), true)) {
+    $isFromMe = true;
+}
 $GLOBALS['_bot_wa_customer_phone'] = (!$isGroup && !$isFromMe) ? $phone : '';
 
 logIt("phone=$phone type=$type isGroup=".($isGroup?'true':'false')." msg=".substr($text, 0, 80));
@@ -605,7 +613,7 @@ if (!empty($data['dariOperator'])) {
                 logIt("OPERATOR SHORTCUT #: bot di-pause 1 jam untuk nomor $phone");
             }
             // Shortcut admin: * atau 'play' / 'play bot' untuk unpause bot nomor ini
-            else if ($cmdLower === '*' || $cmdLower === 'play' || $cmdLower === 'play bot') {
+            else if (in_array($cmdLower, array('*', '.', 'play', 'play bot'), true)) {
                 $pdoOp->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'play', ?, ?) ON DUPLICATE KEY UPDATE status='play', updated_at=VALUES(updated_at)")
                     ->execute([$phone, $nowStr, $nowStr]);
                 transitionBotConversation($pdoOp, $phone, 'ACTIVE', 'NORMAL', 1.0, 'Diaktifkan kembali oleh admin via HP', null, false, true);
@@ -1018,7 +1026,7 @@ if ($isFromMe) {
         saveHistory($pdo, $phone, 'assistant', '#');
         http_response_code(200); exit('OK');
     }
-    if (trim($text) === '*') {
+    if (in_array(trim($text), array('*', '.'), true)) {
         $nowStr = date('Y-m-d H:i:s');
         $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'play', ?, ?) ON DUPLICATE KEY UPDATE status='play', updated_at=VALUES(updated_at)")
             ->execute([$phone, $nowStr, $nowStr]);
@@ -1136,7 +1144,7 @@ if ($isAdmin && $type === 'text') {
         logIt("ADMIN SHORTCUT #: pause untuk $phone");
         http_response_code(200); exit('OK');
     }
-    if (trim($text) === '*') {
+    if (in_array(trim($text), array('*', '.'), true)) {
         $nowStr = date('Y-m-d H:i:s');
         $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'play', ?, ?) ON DUPLICATE KEY UPDATE status='play', updated_at=VALUES(updated_at)")
             ->execute([$phone, $nowStr, $nowStr]);
