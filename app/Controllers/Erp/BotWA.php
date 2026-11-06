@@ -2420,7 +2420,15 @@ $retrievalKeywords = ['ambil', 'jemput', 'kembalikan', 'kembali', 'selesai'];
 $isRetrievalQuery = false;
 $textLower = strtolower($text);
 
-if (
+// "antar jemput" adalah LAYANAN PENGIRIMAN untuk order baru — bukan permintaan
+// penjemputan unit yang sedang disewa. Tanpa pengecualian ini, calon pembeli yang
+// bertanya "bisa antar jemput?" langsung dibalas "oke, kami info ke kurir dulu"
+// padahal belum ada order (Owner, 6 Nov 2026).
+$bukanAntarJemput = (strpos($textLower, 'antar jemput') === false
+    && strpos($textLower, 'antar-jemput') === false
+    && strpos($textLower, 'antar dan jemput') === false);
+
+if ($bukanAntarJemput && (
     (strpos($textLower, 'ambil') !== false && (strpos($textLower, 'laptop') !== false || strpos($textLower, 'unit') !== false || strpos($textLower, 'sewa') !== false)) ||
     (strpos($textLower, 'jemput') !== false && (strpos($textLower, 'laptop') !== false || strpos($textLower, 'unit') !== false || strpos($textLower, 'sewa') !== false)) ||
     strpos($textLower, 'selesai sewa') !== false ||
@@ -2434,7 +2442,7 @@ if (
     strpos($textLower, 'mau dijemput') !== false ||
     strpos($textLower, 'tolong diambil') !== false ||
     strpos($textLower, 'tolong dijemput') !== false
-) {
+)) {
     if (
         strpos($textLower, 'ambil sendiri') === false &&
         strpos($textLower, 'ambil langsung') === false &&
@@ -2446,7 +2454,19 @@ if (
     }
 }
 
-if ($isRetrievalQuery && !$isLocation) {
+// Penjaga kedua: penjemputan unit hanya masuk akal kalau nomor ini memang punya
+// riwayat sewa. Kalau belum pernah sewa, jangan buang peluang closing dengan
+// balasan "info ke kurir" — biarkan AI yang menjawab.
+$punyaSewa = true;
+try {
+    $cekSewa = $pdo->prepare("SELECT 1 FROM ci_rentals WHERE REPLACE(REPLACE(REPLACE(whatsapp,' ',''),'-',''),'+','') LIKE ? LIMIT 1");
+    $cekSewa->execute(['%' . substr(preg_replace('/\D/', '', (string) $phone), -9)]);
+    $punyaSewa = (bool) $cekSewa->fetchColumn();
+} catch (\Throwable $e) {
+    logIt("CEK SEWA gagal (jalur retrieval dibiarkan): " . $e->getMessage());
+}
+
+if ($isRetrievalQuery && !$isLocation && $punyaSewa) {
     $replyMsg = "Oke kak, kami info ke kurir dulu ya. Nanti mereka yang hubungi kakak langsung.";
     
     $nowStr = date('Y-m-d H:i:s');
