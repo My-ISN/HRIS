@@ -607,6 +607,43 @@ if (!empty($data['dariOperator'])) {
                     ->execute([$phone, $nowStr, $nowStr]);
                 transitionBotConversation($pdoOp, $phone, 'ACTIVE', 'NORMAL', 1.0, 'Diaktifkan kembali oleh admin via HP', null, false, true);
                 logIt("OPERATOR SHORTCUT *: bot diaktifkan kembali untuk nomor $phone");
+
+                // Perintah Owner 6 Nov 2026: '*' harus LANGSUNG dijawab bot, bukan cuma
+                // membuka pause. Bot memutar pesan terakhir pelanggan lewat jalur resume
+                // (?resume=1) sehingga jawabannya mempertimbangkan seluruh riwayat chat.
+                try {
+                    $qLastOp = $pdoOp->prepare("SELECT content FROM bot_wa_history WHERE phone = ? AND role = 'user' ORDER BY id DESC LIMIT 1");
+                    $qLastOp->execute([$phone]);
+                    $pesanOp = trim((string) $qLastOp->fetchColumn());
+                    if ($pesanOp !== '') {
+                        $selfUrlOp = 'https://istanakomputer.com/HRIS/webhook-wa?secret=' . urlencode(WEBHOOK_SECRET) . '&resume=1';
+                        $payloadOp = json_encode(array(
+                            'id'          => 'op-play-' . $phone . '-' . time(),
+                            'phone'       => $phone,
+                            'messageType' => 'text',
+                            'message'     => $pesanOp,
+                            'pushName'    => 'Pelanggan',
+                            'isGroup'     => false,
+                        ));
+                        $chOp = curl_init($selfUrlOp);
+                        curl_setopt_array($chOp, array(
+                            CURLOPT_POST           => true,
+                            CURLOPT_POSTFIELDS     => $payloadOp,
+                            CURLOPT_RETURNTRANSFER => true,
+                            CURLOPT_TIMEOUT        => 120,
+                            CURLOPT_CONNECTTIMEOUT => 10,
+                            CURLOPT_HTTPHEADER     => array('Content-Type: application/json'),
+                        ));
+                        curl_exec($chOp);
+                        $kodeOp = curl_getinfo($chOp, CURLINFO_HTTP_CODE);
+                        curl_close($chOp);
+                        logIt("OPERATOR SHORTCUT *: jawab-otomatis dipicu (HTTP $kodeOp) untuk pesan terakhir: " . mb_substr($pesanOp, 0, 80));
+                    } else {
+                        logIt("OPERATOR SHORTCUT *: tidak ada pesan pelanggan untuk dijawab");
+                    }
+                } catch (\Throwable $e) {
+                    logIt("OPERATOR SHORTCUT * auto-reply gagal: " . $e->getMessage());
+                }
             }
         } else {
             logIt("OPERATOR: tulisan admin di grup tidak dimasukkan ke riwayat pribadi ($phone)");
