@@ -449,14 +449,18 @@ if (($_GET['resume'] ?? '') === '1') {
         $qRiwayat = $pdo->prepare("SELECT content FROM bot_wa_history WHERE phone = ? AND role = 'user' ORDER BY id DESC LIMIT 12");
         $qRiwayat->execute([$phone]);
         $pertanyaan = '';
+        $kumpulan = array();
         foreach ($qRiwayat->fetchAll(\PDO::FETCH_COLUMN) as $isiLama) {
             $bersih = trim((string) $isiLama);
             $kecil = strtolower(preg_replace('/[^a-z ]/i', '', $bersih));
             if ($bersih === '' || mb_strlen($bersih) < 8) { continue; }
             if (preg_match('/^(min+|admin|mimin|halo|hallo|pagi|siang|malam|sore|tes|ok|oke|siap)$/', trim($kecil))) { continue; }
             if (stripos($bersih, '[Lokasi:') !== false) { continue; }
-            $pertanyaan = $bersih;
-            break;
+            $kumpulan[] = $bersih;
+            if (count($kumpulan) >= 3) { break; }
+        }
+        if ($kumpulan) {
+            $pertanyaan = implode(' || ', array_reverse($kumpulan));
         }
         if ($pertanyaan !== '') {
             $data['message'] = "[PERMINTAAN ADMIN: jawab langsung pertanyaan pelanggan ini tanpa menyambungkan ke admin lagi] " . $pertanyaan;
