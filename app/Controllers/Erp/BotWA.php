@@ -440,6 +440,15 @@ if (($_GET['resume'] ?? '') === '1') {
     // Jalur ini hanya dipicu cron/admin (dijaga secret): izinkan balasan walau nomor
     // tercatat di CRM/broadcast, karena manusia sudah memerintahkan jawaban.
     $GLOBALS['_bot_wa_izinkan_crm'] = true;
+    // Saat menjawab pesan tertinggal, gerbang handoff/pengantaran TIDAK boleh menelan
+    // pesan lagi — tujuan resume justru memberi jawaban, bukan menunda ke admin.
+    $GLOBALS['_bot_wa_paksa_jawab'] = true;
+    // Pesan seperti "Min"/"admin" tidak punya isi; ubah jadi permintaan jawaban
+    // supaya AI menjawab pertanyaan terakhir pelanggan dari riwayat.
+    $isiResume = trim((string) ($data['message'] ?? ''));
+    if (preg_match('/^(min+|admin|mimin|min knp.*|halo min|hallo min)$/i', $isiResume)) {
+        $data['message'] = 'Tolong jawab pertanyaan saya sebelumnya ya kak';
+    }
     try {
         $pdo->prepare("UPDATE bot_paused_phones SET status='play', updated_at=? WHERE phone=?")
             ->execute([date('Y-m-d H:i:s'), $phone]);
@@ -2025,7 +2034,7 @@ if (!$isAdmin && !$isGroupDilayani && !$isLocation && BotHandoffAntrean::isNego(
 //
 // Gerbang AKHIR (tepat sebelum AI) tetap ada untuk sisa pesan pengantaran;
 // keduanya memakai fungsi yang sama supaya kata-kata & antreannya tidak beda.
-if (!$isAdmin && !$isGroupDilayani && !$isLocation) {
+if (!$isAdmin && !$isGroupDilayani && !$isLocation && empty($GLOBALS['_bot_wa_paksa_jawab'])) {
     $sebabJadwalDini = BotHandoffAntrean::alasanJadwalPengantaran((string) $text);
 
     if ($sebabJadwalDini !== null) {
@@ -2418,7 +2427,7 @@ if (!$isAdminRequest) {
     }
 }
 
-if ($isAdminRequest && !$isGroupDilayani) {
+if ($isAdminRequest && !$isGroupDilayani && empty($GLOBALS['_bot_wa_paksa_jawab'])) {
     // Pause bot untuk nomor ini selama 1 jam
     $nowStr = date('Y-m-d H:i:s');
     $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
@@ -2795,7 +2804,7 @@ if (isLaptopQuery($text) && !$isLocation && !$isPerpanjang && !$alreadySentCatal
 //     sisa pesan pengantaran (mis. "alamat kirimnya di mana?"). Semua gerbang
 //     lama (lokasi, ambil-jemput saat sewa selesai, katalog, cek data, minta
 //     admin) tetap menang lebih dulu — aturan lama tidak dicabut.
-if (!$isAdmin && !$isGroupDilayani) {
+if (!$isAdmin && !$isGroupDilayani && empty($GLOBALS['_bot_wa_paksa_jawab'])) {
     $sebabPengantaran = BotHandoffAntrean::alasanPengantaran((string) $text);
 
     if ($sebabPengantaran !== null) {
