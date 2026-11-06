@@ -908,7 +908,11 @@ try {
     logIt("DB OK v3");
 
     // ── LARANGAN KERAS: Nomor CRM Leads / Broadcast tidak boleh dibalas bot rental ──
-    if (isCrmOrBroadcastRecipient($pdo, $phone)) {
+    // Pengecualian: admin sengaja mengaktifkan bot untuk nomor ini ('*' / 'play bot')
+    // dan pemutaran ulang pesan lewat jalur resume (?resume=1, dijaga secret).
+    $adminAktifkan = ($isFromMe && in_array(strtolower(trim((string) $text)), array('*', 'play bot'), true));
+    $jalurResume   = (($_GET['resume'] ?? '') === '1');
+    if (isCrmOrBroadcastRecipient($pdo, $phone) && !$adminAktifkan && !$jalurResume) {
         saveHistory($pdo, $phone, 'user', !empty($text) ? $text : ($type === 'image' ? '[Mengirim foto]' : '[Pesan masuk]'));
         $nowStr = date('Y-m-d H:i:s');
         $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'crm_lead', 'paused', ?, ?) ON DUPLICATE KEY UPDATE paused_by='crm_lead', status='paused', updated_at=VALUES(updated_at)")
@@ -979,7 +983,47 @@ if ($isFromMe) {
         $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'play', ?, ?) ON DUPLICATE KEY UPDATE status='play', updated_at=VALUES(updated_at)")
             ->execute([$phone, $nowStr, $nowStr]);
         logIt("ADMIN SHORTCUT *: bot diaktifkan untuk nomor $phone");
-        saveHistory($pdo, $phone, 'assistant', '*');
+
+        // Setelah diaktifkan, bot WAJIB langsung menjawab: pelajari seluruh riwayat
+        // lalu balas pesan pelanggan terakhir yang belum ditanggapi. Tanpa ini '*'
+        // hanya membuka pause dan pelanggan tetap tidak dapat balasan (Owner, 6 Nov 2026).
+        try {
+            $qLast = $pdo->prepare("SELECT content FROM bot_wa_history WHERE phone = ? AND role = 'user' ORDER BY id DESC LIMIT 1");
+            $qLast->execute([$phone]);
+            $pesanTerakhir = trim((string) $qLast->fetchColumn());
+            if ($pesanTerakhir !== '') {
+                // lepas lock sebelum memanggil diri sendiri agar tidak menunggu 25 detik
+                try { $pdo->query("SELECT RELEASE_LOCK(" . $pdo->quote($lockName) . ")"); } catch (\Throwable $e) {}
+                $selfUrl = 'https://istanakomputer.com/HRIS/webhook-wa?secret=' . urlencode(WEBHOOK_SECRET) . '&resume=1';
+                $payload = json_encode(array(
+                    'id'          => 'play-' . $phone . '-' . time(),
+                    'phone'       => $phone,
+                    'messageType' => 'text',
+                    'message'     => $pesanTerakhir,
+                    'pushName'    => 'Pelanggan',
+                    'isGroup'     => false,
+                ));
+                $chSelf = curl_init($selfUrl);
+                curl_setopt_array($chSelf, array(
+                    CURLOPT_POST           => true,
+                    CURLOPT_POSTFIELDS     => $payload,
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_TIMEOUT        => 120,
+                    CURLOPT_CONNECTTIMEOUT => 10,
+                    CURLOPT_HTTPHEADER     => array('Content-Type: application/json'),
+                ));
+                $balikSelf = curl_exec($chSelf);
+                $kodeSelf  = curl_getinfo($chSelf, CURLINFO_HTTP_CODE);
+                curl_close($chSelf);
+                logIt("ADMIN SHORTCUT *: jawab-otomatis dipicu (HTTP $kodeSelf) untuk pesan terakhir: " . mb_substr($pesanTerakhir, 0, 80));
+            } else {
+                logIt("ADMIN SHORTCUT *: tidak ada pesan pelanggan untuk dijawab");
+            }
+        } catch (\Throwable $e) {
+            logIt("ADMIN SHORTCUT * auto-reply gagal: " . $e->getMessage());
+        }
+
+        saveHistory($pdo, $phone, 'assistant', '#DIAKTIFKAN');
         http_response_code(200); exit('OK');
     }
     if ($cmdLower === 'pause bot') {
