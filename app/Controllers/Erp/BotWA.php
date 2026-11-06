@@ -429,6 +429,23 @@ if (!$data) { http_response_code(200); exit('OK'); }
 $phone    = normalizePhone($data['phone'] ?? '');
 $type     = strtolower($data['messageType'] ?? '');
 
+// ── AUTO-RESUME (dipanggil cron VPS) ─────────────────────────────────────────
+// Bukan pesan baru: cron mengirim ulang pesan pelanggan TERAKHIR yang tertinggal
+// karena handoff pengantaran (bot dipause, admin tidak mengambil alih). Bot
+// membukanya lalu menjawab memakai riwayat lengkap, jadi data yang sudah
+// diberikan pelanggan tidak ditanyakan ulang.
+if (($_GET['resume'] ?? '') === '1') {
+    try {
+        $pdo->prepare("UPDATE bot_paused_phones SET status='play', updated_at=? WHERE phone=?")
+            ->execute([date('Y-m-d H:i:s'), $phone]);
+    } catch (\Throwable $e) {
+        logIt("AUTO-RESUME: gagal membuka pause $phone: " . $e->getMessage());
+    }
+    // id unik supaya penjaga duplikat tidak menolak pesan yang diputar ulang
+    $data['id'] = 'resume-' . $phone . '-' . time() . '-' . rand(100, 999);
+    logIt("AUTO-RESUME: pesan tertinggal dari $phone diproses ulang (pause handoff dibuka)");
+}
+
 // Nomor yang tidak menyisakan satu digit pun tidak mungkin dibalas. Ini terjadi
 // pada kiriman yang diteruskan gateway dengan pengirim bukan nomor telepon
 // (mis. "status@broadcast" / "status"), sehingga normalizePhone() menghasilkan
