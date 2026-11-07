@@ -1006,6 +1006,35 @@ try {
         logIt("BLOKIR/SKIP: nomor $phone terdaftar di CRM Leads / Broadcast. Dilarang keras dibalas oleh bot rental!");
         http_response_code(200); exit('OK');
     }
+
+    // ── ABAIKAN PESAN OTOMATIS (autoresponder / jam kerja kantor) ─────────────
+    // Nomor kantor sering menjawab otomatis ("Terima kasih telah menghubungi …",
+    // "Kami sedang tidak ada saat ini …", "Kantor kami buka pukul …"). Dulu bot
+    // membalas balasan otomatis itu dengan skrip sewa (kasus PT Upaya Riksa Patra,
+    // 7 Nov 2026). Pesan seperti ini bukan manusia, jadi cukup dicatat lalu berhenti.
+    if (!$isFromMe && !$isGroup && !empty($text)) {
+        $teksCek = strtolower(preg_replace('/\s+/', ' ', (string) $text));
+        $polaAuto = array(
+            'terima kasih telah menghubungi',
+            'terima kasih atas pesan anda',
+            'kami sedang tidak ada saat ini',
+            'akan merespons secepat mungkin',
+            'kantor kami buka pukul',
+            'pesan anda telah kami terima',
+            'balasan otomatis',
+            'auto-reply', 'auto reply', 'autoreply',
+            'this is an automated',
+            'we will get back to you',
+            'out of office',
+        );
+        foreach ($polaAuto as $pola) {
+            if (strpos($teksCek, $pola) !== false) {
+                saveHistory($pdo, $phone, 'user', $text);
+                logIt("AUTO-REPLY diabaikan: phone=$phone pola=\"$pola\"");
+                http_response_code(200); exit('OK');
+            }
+        }
+    }
 } catch (Exception $e) {
     logIt("DB ERROR: ".$e->getMessage());
     http_response_code(200); exit('OK');
