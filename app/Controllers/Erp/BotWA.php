@@ -993,7 +993,11 @@ try {
     // dan pemutaran ulang pesan lewat jalur resume (?resume=1, dijaga secret).
     $adminAktifkan = ($isFromMe && in_array(strtolower(trim((string) $text)), array('*', 'play bot'), true));
     $jalurResume   = (($_GET['resume'] ?? '') === '1');
-    $blokirCrm = !empty($cfg['blokir_crm_lead']); // default MATI: pelanggan yang chat duluan harus dilayani
+    // Default AKTIF (arahan Owner 7 Nov 2026): nomor yang terdaftar di CRM Leads /
+    // Broadcast tidak boleh dibalas bot rental. Dulu kuncinya kosong di bot_config.json
+    // sehingga `!empty()` selalu false dan lead outreach ikut dibalas skrip sewa
+    // (kasus PT Upaya Riksa Patra). Matikan hanya dengan blokir_crm_lead=false eksplisit.
+    $blokirCrm = array_key_exists('blokir_crm_lead', (array) $cfg) ? !empty($cfg['blokir_crm_lead']) : true;
     if ($blokirCrm && isCrmOrBroadcastRecipient($pdo, $phone) && !$adminAktifkan && !$jalurResume) {
         saveHistory($pdo, $phone, 'user', !empty($text) ? $text : ($type === 'image' ? '[Mengirim foto]' : '[Pesan masuk]'));
         $nowStr = date('Y-m-d H:i:s');
