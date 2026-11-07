@@ -3542,6 +3542,37 @@ function ensureBotConversationStateTable(PDO $pdo) {
     WhatsAppConversationState::ensureSchema($pdo);
 }
 
+/**
+ * Pastikan PDO bot masih hidup; kalau sudah diputus server, bangun ulang.
+ *
+ * Sebab nyata 7 Nov 2026 14:05 (pelanggan 6282118887584): MySQL Hostinger
+ * memutus koneksi menganggur ("MySQL server has gone away", 2006) selama
+ * panggilan AI. Verifikasi state di sendWA() lalu melempar galat, bot
+ * fail-closed dan balasan yang SUDAH disusun tidak pernah terkirim —
+ * pelanggan menunggu tanpa jawaban. Sejak itu koneksi di-ping/dibangun ulang
+ * sebelum gerbang verifikasi, bukan langsung menyerah.
+ */
+function pdoBotSegar(?PDO $pdo = null, bool $paksa = false): ?PDO
+{
+    if (!$paksa && $pdo instanceof PDO) {
+        try {
+            $pdo->query('SELECT 1');
+            return $pdo;
+        } catch (\Throwable $e) {
+            logIt('PDO ping gagal (' . $e->getMessage() . ') -> sambung ulang');
+        }
+    }
+    try {
+        $baru = connectDB();
+        $GLOBALS['_bot_wa_pdo'] = $baru;
+        logIt('PDO disambung ulang untuk jalur kirim');
+        return $baru;
+    } catch (\Throwable $e) {
+        logIt('PDO sambung ulang GAGAL: ' . $e->getMessage());
+        return null;
+    }
+}
+
 function getBotConversationState(PDO $pdo, string $phone): array {
     return WhatsAppConversationState::get($pdo, $phone);
 }
@@ -3889,20 +3920,40 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
     }
 
     if (!$allowBlockedConversation && $phone === $customerPhone && $phone !== '' && $statePdo instanceof PDO) {
-        try {
-            if (!WhatsAppConversationState::allowsAutoReply($statePdo, $phone)) {
-                $state = getBotConversationState($statePdo, $phone);
-                logIt("SEND BLOCKED: phone=$phone state={$state['state']}");
-                $GLOBALS['_bot_wa_suppressed_send'] = ['phone' => $phone, 'content' => $msg];
-                return 0;
+        // Sambungan bisa sudah diputus Hostinger selama panggilan AI (2006/2013).
+        // Tanpa langkah ini, verifikasi state gagal -> balasan dibuang diam-diam.
+        $statePdo = pdoBotSegar($statePdo);
+        $terverifikasi    = false;
+        $alasanVerifikasi = '';
+        for ($coba = 1; $coba <= 2 && $statePdo instanceof PDO; $coba++) {
+            try {
+                if (!WhatsAppConversationState::allowsAutoReply($statePdo, $phone)) {
+                    $state = getBotConversationState($statePdo, $phone);
+                    logIt("SEND BLOCKED: phone=$phone state={$state['state']}");
+                    $GLOBALS['_bot_wa_suppressed_send'] = ['phone' => $phone, 'content' => $msg];
+                    return 0;
+                }
+                if (!WhatsAppConversationState::acquireReplySlot($statePdo, $phone)) {
+                    logIt("SEND THROTTLED: customer sent a burst of messages, phone=$phone");
+                    $GLOBALS['_bot_wa_suppressed_send'] = ['phone' => $phone, 'content' => $msg];
+                    return 0;
+                }
+                $terverifikasi = true;
+                break;
+            } catch (\Throwable $e) {
+                $alasanVerifikasi = $e->getMessage();
+                logIt("SEND VERIFIKASI GAGAL (percobaan $coba/2) phone=$phone: " . $alasanVerifikasi);
+                if ($coba === 1) {
+                    $statePdo = pdoBotSegar($statePdo, true);
+                    usleep(200000);
+                }
             }
-            if (!WhatsAppConversationState::acquireReplySlot($statePdo, $phone)) {
-                logIt("SEND THROTTLED: customer sent a burst of messages, phone=$phone");
-                $GLOBALS['_bot_wa_suppressed_send'] = ['phone' => $phone, 'content' => $msg];
-                return 0;
-            }
-        } catch (\Throwable $e) {
-            logIt("SEND BLOCKED: unable to verify conversation state for $phone: " . $e->getMessage());
+        }
+        if (!$terverifikasi) {
+            // Jangan buang balasan: titipkan ke antrean yang punya pengirim ulang
+            // (`ci_wa_outbox` -> `php spark wa:outbox`), supaya pelanggan tetap dibalas.
+            $idAntre = antrekanBalasanGagal($phone, $msg, 0, 'verifikasi-state');
+            logIt("SEND DIALIHKAN KE ANTREAN: verifikasi state gagal total untuk $phone (" . $alasanVerifikasi . ') -> ci_wa_outbox id=' . $idAntre);
             $GLOBALS['_bot_wa_suppressed_send'] = ['phone' => $phone, 'content' => $msg];
             return 0;
         }
