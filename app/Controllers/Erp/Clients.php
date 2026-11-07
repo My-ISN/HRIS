@@ -357,9 +357,25 @@ class Clients extends BaseController {
                       </div>';
             // ----------------------------------------
             
-            $combhr = $edit . $delete;
-            if (function_exists('staff_role_resource') && 
-                (in_array('client3', staff_role_resource()) || in_array('client4', staff_role_resource()) || $user_info['user_type'] == 'company')) {
+            // Tombol "Lihat Tampilan Klien" (intip akun) — hanya Super Admin/Owner,
+            // jalur yang sama dengan tombol di detail Rent Plan (erp/impersonate/<id>).
+            // Dibuka di tab baru supaya daftar client tetap terbuka.
+            $preview = '';
+            $bolehIntip = (($user_info['user_type'] ?? '') === 'company')
+                || in_array((int) ($user_info['user_role_id'] ?? 0), [1, 42], true)
+                || in_array((int) $user_info['user_id'], [2, 152], true);
+            if ($bolehIntip) {
+                $preview = '<span data-toggle="tooltip" data-placement="top" title="Lihat tampilan klien (masuk sebagai akun ini)">'
+                    . '<a href="' . site_url('erp/impersonate/' . (int) $r['user_id']) . '" target="_blank" rel="noopener"'
+                    . ' class="btn icon-btn btn-sm btn-light-info waves-effect waves-light">'
+                    . '<i class="feather icon-eye"></i>'
+                    . '</a>'
+                    . '</span>';
+            }
+
+            $combhr = $preview . $edit . $delete;
+            if ($preview !== '' || (function_exists('staff_role_resource') && 
+                (in_array('client3', staff_role_resource()) || in_array('client4', staff_role_resource()) || $user_info['user_type'] == 'company'))) {
                 $links = $uname . '<div class="overlay-edit">' . $combhr . '</div>';
             } else {
                 $links = $uname;
