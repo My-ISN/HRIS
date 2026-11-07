@@ -1402,11 +1402,10 @@ class RentPlanController extends BaseMobileController
             } while ($exists);
 
             // 3. Calculate New Dates
-            // Default to start from current due date if in future, else from today
-            $current_due_date = new \DateTime($original['invoice_due_date']);
-            $today = new \DateTime();
-
-            $startDate = ($current_due_date > $today) ? $current_due_date : $today;
+            // Perpanjangan SELALU mulai dari tanggal selesai periode sebelumnya (arahan Owner
+            // 7 Nov 2026). Jangan pakai hari ini: kalau penyewa telat memperpanjang, hari
+            // keterlambatan tidak boleh hilang / jadi masa sewa gratis.
+            $startDate = new \DateTime($original['invoice_due_date']);
             $invoiceDate = $startDate->format('Y-m-d');
             $invoiceDueDate = date('Y-m-d', strtotime($invoiceDate . ' + ' . $extend_days . ' days'));
 
