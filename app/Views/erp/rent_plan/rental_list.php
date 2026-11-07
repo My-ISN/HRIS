@@ -201,16 +201,18 @@ if ($_uinf['user_type'] == 'customer') {
   $confirmed = $mkCount('confirmed');
   $completed = $mkCount('completed');
   
-  // New Stats (Staff/Customer)
+  // New Stats (Staff/Customer) — periode berjalan (default bulan ini)
   $db = \Config\Database::connect();
+  $income_start = !empty($start_date) ? date('Y-m-d', strtotime($start_date)) : date('Y-m-01');
+  $income_end   = !empty($end_date) ? date('Y-m-d', strtotime($end_date)) : date('Y-m-t');
   $income_query = $db->table('ci_invoices i')
     ->selectSum('i.grand_total')
     ->join('ci_rentals r', 'i.rental_id = r.rental_id')
     ->where('i.client_id', $usession['sup_user_id'])
     ->where('i.rental_id >', 0)
-    ->where('i.status', 1);
-  if (!empty($start_date)) $income_query->where('r.invoice_date >=', $start_date);
-  if (!empty($end_date)) $income_query->where('r.invoice_date <=', $end_date);
+    ->where('i.status', 1)
+    ->where('r.invoice_date >=', $income_start)
+    ->where('r.invoice_date <=', $income_end . ' 23:59:59');
   $income_row = $income_query->get()->getRow();
   $income = $income_row ? $income_row->grand_total : 0;
   
@@ -223,7 +225,10 @@ if ($_uinf['user_type'] == 'customer') {
   $laptop_row = $laptop_query->get()->getRow();
   $jumlah_laptop = $laptop_row ? $laptop_row->total_laptop : 0;
   
-  $no_paid_query = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status_pembayaran', 'belum');
+  // Belum Bayar = tagihan yang masih berjalan (new/confirmed) & belum dibayar
+  $no_paid_query = $RentalModel->where('renter_id', $usession['sup_user_id'])
+    ->whereIn('status', ['new', 'confirmed'])
+    ->where('status_pembayaran', 'belum');
   if (!empty($start_date)) $no_paid_query->where('invoice_date >=', $start_date);
   if (!empty($end_date)) $no_paid_query->where('invoice_date <=', $end_date);
   $no_paid = $no_paid_query->countAllResults();
@@ -294,48 +299,33 @@ if ($_uinf['user_type'] == 'customer') {
   $confirmed     = $mkCountCompany('confirmed');
   $completed     = $mkCountCompany('completed');
   
-  // New Stats (Company)
+  // ── Pendapatan (Income): periode berjalan (default bulan ini), NET ongkir ──
+  // Sebelumnya angka kartu = SUM ci_invoices seluruh masa sementara rincian Pribadi/PT
+  // dihitung bulan ini → total tidak nyambung dengan rinciannya. Sekarang satu sumber angka.
   $db = \Config\Database::connect();
-  $income_query = $db->table('ci_invoices i')
-    ->selectSum('i.grand_total')
-    ->join('ci_rentals r', 'i.rental_id = r.rental_id')
-    ->where('i.rental_id >', 0)
-    ->where('i.status', 1);
-  if (!empty($start_date)) $income_query->where('r.invoice_date >=', $start_date);
-  if (!empty($end_date)) $income_query->where('r.invoice_date <=', $end_date);
-  $income_row = $income_query->get()->getRow();
-  $income = $income_row ? $income_row->grand_total : 0;
-
-  // Monthly Net Income for Pribadi (177) and Perusahaan (178)
   $company_id = $user_info['user_type'] === 'staff' ? $user_info['company_id'] : $usession['sup_user_id'];
-  $start_of_month = date('Y-m-01');
-  $end_of_month   = date('Y-m-t');
+  $income_start = !empty($start_date) ? date('Y-m-d', strtotime($start_date)) : date('Y-m-01');
+  $income_end   = !empty($end_date) ? date('Y-m-d', strtotime($end_date)) : date('Y-m-t');
 
-  $pribadi_row = $db->query(
-    "SELECT COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total
-     FROM ci_finance_transactions t
-     LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
-     WHERE t.company_id = ?
-       AND t.transaction_type = 'income'
-       AND t.entity_category_id = 177
-       AND t.transaction_date >= ?
-       AND t.transaction_date <= ?",
-    [$company_id, $start_of_month, $end_of_month]
-  )->getRow();
-  $net_pribadi = $pribadi_row ? (float)$pribadi_row->total : 0;
+  $netIncomeByCat = function ($cat_id) use ($db, $company_id, $income_start, $income_end) {
+    $row = $db->query(
+      "SELECT COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total
+       FROM ci_finance_transactions t
+       LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
+       WHERE t.company_id = ?
+         AND t.transaction_type = 'income'
+         AND t.entity_category_id = ?
+         AND t.transaction_date >= ?
+         AND t.transaction_date <= ?",
+      [$company_id, $cat_id, $income_start, $income_end . ' 23:59:59']
+    )->getRow();
+    return $row ? (float)$row->total : 0;
+  };
 
-  $perusahaan_row = $db->query(
-    "SELECT COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total
-     FROM ci_finance_transactions t
-     LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
-     WHERE t.company_id = ?
-       AND t.transaction_type = 'income'
-       AND t.entity_category_id = 178
-       AND t.transaction_date >= ?
-       AND t.transaction_date <= ?",
-    [$company_id, $start_of_month, $end_of_month]
-  )->getRow();
-  $net_perusahaan = $perusahaan_row ? (float)$perusahaan_row->total : 0;
+  // Net Income Pribadi (177) dan Perusahaan (178) untuk periode berjalan
+  $net_pribadi    = $netIncomeByCat(177);
+  $net_perusahaan = $netIncomeByCat(178);
+  $income         = $net_pribadi + $net_perusahaan;
   
   $client_pribadi = $mkCountCompany('new', 'pribadi');
   $client_perusahaan = $mkCountCompany('new', 'perusahaan');
@@ -346,7 +336,9 @@ if ($_uinf['user_type'] == 'customer') {
   $laptop_row = $laptop_query->get()->getRow();
   $jumlah_laptop = $laptop_row ? (int)$laptop_row->total_laptop : 0;
   
-  $no_paid_query = $RentalModel->where('status_pembayaran', 'belum');
+  // Belum Bayar = tagihan yang masih berjalan (new/confirmed) & belum dibayar
+  $no_paid_query = $RentalModel->whereIn('status', ['new', 'confirmed'])
+    ->where('status_pembayaran', 'belum');
   if (!empty($start_date)) $no_paid_query->where('invoice_date >=', $start_date);
   if (!empty($end_date)) $no_paid_query->where('invoice_date <=', $end_date);
   $no_paid = $no_paid_query->countAllResults();
@@ -608,7 +600,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
       <div class="card-body p-3 d-flex flex-column justify-content-between">
         <div>
           <div class="d-flex align-items-center justify-content-between mb-2">
-            <span class="text-muted font-weight-bold" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Pendapatan (Income)</span>
+            <span class="text-muted font-weight-bold" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Pendapatan (Income)<?= (empty($start_date) && empty($end_date)) ? ' — ' . date('M Y') : ' — Periode Filter' ?></span>
             <div style="width: 34px; height: 34px; border-radius: 8px; background: #ecfdf5; border: 1px solid #d1fae5; display: flex; align-items: center; justify-content: center; color: #059669; font-size: 14px;">
               <i class="fas fa-money-bill-wave"></i>
             </div>
@@ -746,7 +738,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
         </div>
         <div style="border-top: 1px solid #f1f5f9; margin-top: 10px; padding-top: 8px;" class="d-flex justify-content-between align-items-center">
           <div style="font-size: 11px; color: #64748b;">
-            <i class="fas fa-warehouse mr-1 text-secondary"></i>Total Laptop: <strong style="color:#334155;"><?= $jumlah_laptop ?></strong>
+            <i class="fas fa-warehouse mr-1 text-secondary"></i>Total Unit (akumulasi): <strong style="color:#334155;"><?= $jumlah_laptop ?></strong>
           </div>
           <div style="font-size: 11px; color: #64748b;">
             <i class="fas fa-clock mr-1 text-warning"></i>Pending: <strong style="color:#334155;"><?= $pending_client ?></strong>
