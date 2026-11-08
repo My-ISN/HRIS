@@ -94,12 +94,22 @@ if ($usession) {
 	</script>
 <?php } ?>
 <script>
-	$('.date').bootstrapMaterialDatePicker({
-		weekStart: 0,
-		time: false,
-		clearButton: false,
-		format: '<?= js_set_date_format(); ?>',
-		lang: '<?= $xin_com_system['datepicker_locale']; ?>'
+	// Init datepicker per elemen: elemen boleh minta tombol pintasan "Hari ini"
+	// lewat atribut data-nowbutton="1" (+ opsional data-nowtext="...").
+	$('.date').each(function() {
+		var __opt = {
+			weekStart: 0,
+			time: false,
+			clearButton: false,
+			format: '<?= js_set_date_format(); ?>',
+			lang: '<?= $xin_com_system['datepicker_locale']; ?>'
+		};
+		var __el = $(this);
+		if (__el.data('nowbutton')) {
+			__opt.nowButton = true;
+			__opt.nowText = __el.data('nowtext') || 'Hari ini';
+		}
+		__el.bootstrapMaterialDatePicker(__opt);
 	});
 	$('.timepicker').bootstrapMaterialDatePicker({
 		date: false,
