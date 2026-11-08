@@ -3674,10 +3674,10 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                             <div class="form-group">
                                                 <label for="extend_invoice_date">Tanggal Mulai Perpanjangan <span class="text-danger">*</span></label>
                                                 <div class="input-group">
-                                                    <input class="form-control date" placeholder="Tanggal Mulai Sewa" name="invoice_date" type="text" value="<?= esc($rental['invoice_due_date']) ?>" id="extend_invoice_date" required>
+                                                    <input class="form-control date" placeholder="Tanggal Mulai Sewa" name="invoice_date" type="text" value="<?= esc($rental['invoice_due_date']) ?>" id="extend_invoice_date" data-nowbutton="1" data-nowtext="Hari ini" required>
                                                     <div class="input-group-append"><span class="input-group-text"><i class="feather icon-calendar"></i></span></div>
                                                 </div>
-                                                <small class="text-muted" style="font-size: 11px;">Default mengikuti tanggal jatuh tempo sewa sebelumnya.</small>
+                                                <small class="text-muted" style="font-size: 11px;">Default mengikuti tanggal jatuh tempo sewa sebelumnya. Klik "Hari ini" di kalender untuk memakai tanggal hari ini.</small>
                                             </div>
                                         </div>
 
