@@ -2542,6 +2542,7 @@ if ($pendingInstall !== null && isset($pendingInstall['waiting']) && !$bukanJawa
     } else {
         $replyMsg = "Maaf kak, kami belum kenal nama aplikasinya nih 😅\n\nAplikasi yang kami bisa install:\n• *Microsoft Office* (Word, Excel, PowerPoint)\n• *Browser* (Chrome, Firefox, Edge)\n• *Zoom Meeting*\n\nKakak butuh salah satu dari itu, atau ada kebutuhan lain kak?";
         logIt("INSTALL pending: app not recognized from reply");
+        expClearPending($pdo, $phone, 'install_app'); // fix 2026-11-12: cegah loop template sama 3x (kasus 6282173117651 'SEB')
     }
     sendWA($phone, $replyMsg, $token, $url);
     saveHistory($pdo, $phone, 'assistant', $replyMsg);
