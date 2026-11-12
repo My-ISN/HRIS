@@ -2262,23 +2262,23 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
                                         <!-- Baris 2: Qty, Lama Sewa, Mulai Sewa, Selesai Sewa -->
                                         <div class="row">
-                                            <div class="col-md-2">
+                                            <div class="col-4 col-md-2">
                                                 <div class="form-group">
                                                     <label>Quantity <span class="text-danger">*</span></label>
                                                     <input type="number" name="total_laptop" class="form-control" value="<?= esc($rental['total_laptop']) ?>" min="1" required oninput="calcEditTotal()">
                                                 </div>
                                             </div>
-                                            <div class="col-md-3">
+                                            <div class="col-8 col-md-4">
                                                 <div class="form-group">
                                                     <label>Lama Sewa <span class="text-danger">*</span></label>
                                                     <div class="input-group">
                                                         <div class="input-group-prepend">
-                                                            <select id="edit_satuan-sewa" class="form-control" style="max-width:92px;">
+                                                            <select id="edit_satuan-sewa" class="form-control" style="flex:0 0 78px;width:78px;max-width:none;padding-left:6px;padding-right:2px;">
                                                                 <option value="hari" selected>Hari</option>
                                                                 <option value="bulan">Bulan</option>
                                                             </select>
                                                         </div>
-                                                        <input type="number" name="lama_sewa_edit" id="lama_sewa_edit" class="form-control" value="<?= esc($totalHari ?? $rental['lama_sewa'] ?? '') ?>" min="1" required oninput="syncDueDateFromLama()">
+                                                        <input type="number" name="lama_sewa_edit" id="lama_sewa_edit" class="form-control font-weight-bold" value="<?= esc($totalHari ?? $rental['lama_sewa'] ?? '') ?>" min="1" required oninput="syncDueDateFromLama()" style="min-width:56px;padding-left:8px;padding-right:2px;text-align:center;">
                                                         <select id="edit_lama-bulan" name="lama_bulan" class="form-control" style="display:none;" disabled>
                                                             <?php for ($m = 1; $m <= 12; $m++): ?>
                                                                 <option value="<?= $m ?>"><?= $m ?> bulan</option>
@@ -2288,7 +2288,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                     <small class="text-muted d-block mt-1" id="edit-lama-sewa-hint"></small>
                                                 </div>
                                             </div>
-                                            <div class="col-md-3">
+                                            <div class="col-6 col-md-3">
                                                 <div class="form-group">
                                                     <label>Mulai Sewa <span class="text-danger">*</span></label>
                                                     <div class="input-group">
@@ -2297,7 +2297,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                     </div>
                                                 </div>
                                             </div>
-                                            <div class="col-md-4">
+                                            <div class="col-6 col-md-3">
                                                 <div class="form-group">
                                                     <label>Tanggal Selesai <span class="text-danger">*</span></label>
                                                     <div class="input-group">
