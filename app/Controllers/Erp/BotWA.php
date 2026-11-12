@@ -998,7 +998,23 @@ try {
     // sehingga `!empty()` selalu false dan lead outreach ikut dibalas skrip sewa
     // (kasus PT Upaya Riksa Patra). Matikan hanya dengan blokir_crm_lead=false eksplisit.
     $blokirCrm = array_key_exists('blokir_crm_lead', (array) $cfg) ? !empty($cfg['blokir_crm_lead']) : true;
-    if ($blokirCrm && isCrmOrBroadcastRecipient($pdo, $phone) && !$adminAktifkan && !$jalurResume) {
+    // Pengecualian TETAP: bila admin sudah pernah menekan '*' / 'play bot' untuk nomor
+    // ini, bot_paused_phones berstatus 'play' (paused_by='admin'). Dulu pengecualian
+    // hanya berlaku pada pesan admin itu sendiri, sehingga pesan pelanggan berikutnya
+    // tetap diblokir dan admin harus menekan '.'/'*' berulang kali (kasus 6285974627101,
+    // 12 Nov 2026). Sekarang status 'play' milik admin = nomor dibebaskan dari gerbang CRM.
+    $adminBebaskanCrm = false;
+    try {
+        $stmtBebas = $pdo->prepare("SELECT status, paused_by FROM bot_paused_phones WHERE phone = ? LIMIT 1");
+        $stmtBebas->execute([$phone]);
+        $rowBebas = $stmtBebas->fetch(PDO::FETCH_ASSOC);
+        if ($rowBebas
+            && strtolower((string) $rowBebas['status']) === 'play'
+            && (string) ($rowBebas['paused_by'] ?? '') === 'admin') {
+            $adminBebaskanCrm = true;
+        }
+    } catch (\Throwable $e) {}
+    if ($blokirCrm && !$adminBebaskanCrm && isCrmOrBroadcastRecipient($pdo, $phone) && !$adminAktifkan && !$jalurResume) {
         saveHistory($pdo, $phone, 'user', !empty($text) ? $text : ($type === 'image' ? '[Mengirim foto]' : '[Pesan masuk]'));
         $nowStr = date('Y-m-d H:i:s');
         $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'crm_lead', 'paused', ?, ?) ON DUPLICATE KEY UPDATE paused_by='crm_lead', status='paused', updated_at=VALUES(updated_at)")
