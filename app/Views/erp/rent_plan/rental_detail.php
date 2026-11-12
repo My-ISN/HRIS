@@ -1558,8 +1558,14 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                 </div>
                                                 <div class="ov-row" style="min-height: 40px;">
                                                     <span class="ov-label">Biaya Administrasi</span>
-                                                    <span class="ov-value">Rp 7.000</span>
+                                                    <span class="ov-value">Rp <?= number_format((int)($adminFee ?? 7000), 0, ',', '.') ?></span>
                                                 </div>
+                                                <?php if (!empty($invoiceDiscount)): ?>
+                                                <div class="ov-row" style="min-height: 40px;">
+                                                    <span class="ov-label">Potongan Harga</span>
+                                                    <span class="ov-value text-danger font-weight-bold">- Rp <?= number_format((int)$invoiceDiscount, 0, ',', '.') ?></span>
+                                                </div>
+                                                <?php endif; ?>
                                                 <?php if ((int)($rental['jumlah_deposit'] ?? 0) > 0): ?>
                                                 <div class="ov-row" style="min-height: 40px;">
                                                     <span class="ov-label">Uang Deposit (Jaminan)</span>

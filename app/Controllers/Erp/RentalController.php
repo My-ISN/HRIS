@@ -874,8 +874,22 @@
         }
         $accessoriesTotal *= $daysRent;
 
-        // Formula: Harga Per Hari * Quantity * Jumlah Hari + Ongkir + Aksesoris
-        $totalPrice = ($hargaPerHari * $qty * $daysRent) + $biayaKirim + $accessoriesTotal;
+        // Formula: Harga Per Hari * Quantity * Jumlah Hari + Ongkir + Aksesoris + Admin - Potongan
+        // Potongan per-rental dibaca dari ci_invoices supaya tidak hilang saat form Edit disimpan.
+        $adminFeeUpd  = get_rental_admin_fee($currentRentalForGuard['company_id'] ?? null);
+        $discountUpd  = 0;
+        try {
+            $invDiscUpd = $db->table('ci_invoices')->where('rental_id', $id)->get()->getRowArray();
+            if ($invDiscUpd && (float)($invDiscUpd['discount_figure'] ?? 0) > 0) {
+                $discFigUpd = (float)$invDiscUpd['discount_figure'];
+                $sewaDasar  = $hargaPerHari * $qty * $daysRent;
+                $discountUpd = (($invDiscUpd['discount_type'] ?? '') === 'percent')
+                    ? (int)round($sewaDasar * $discFigUpd / 100)
+                    : (int)round($discFigUpd);
+                $discountUpd = max(0, min($discountUpd, (int)$sewaDasar));
+            }
+        } catch (\Throwable $e) {}
+        $totalPrice = ($hargaPerHari * $qty * $daysRent) + $biayaKirim + $accessoriesTotal + $adminFeeUpd - $discountUpd;
 
         // 5. Save the updated items and price to the database
         $RentalItemModel->where('rental_id', $id)->delete();
@@ -1856,7 +1870,22 @@
         // Total Biaya = (harga_harian x qty x hari) + ongkir + aksesoris + biaya admin
         $adminFee = get_rental_admin_fee($rental['company_id'] ?? null);
         $pureRentalTotal = ($unitPrice * $qty * $totalHari) + $accessoriesTotal;
-        $totalPrice = $pureRentalTotal + (int)($rental['biaya_kirim'] ?? 0) + $adminFee;
+
+        // Potongan harga per-rental: disimpan di ci_invoices (discount_type = fixed|percent, discount_figure)
+        $invoiceDiscount = 0;
+        try {
+            $invDiscRow = $db->table('ci_invoices')->where('rental_id', $id)->get()->getRowArray();
+            if ($invDiscRow && (float)($invDiscRow['discount_figure'] ?? 0) > 0) {
+                $discFig = (float)$invDiscRow['discount_figure'];
+                $invoiceDiscount = (($invDiscRow['discount_type'] ?? '') === 'percent')
+                    ? (int)round($pureRentalTotal * $discFig / 100)
+                    : (int)round($discFig);
+                $invoiceDiscount = max(0, min($invoiceDiscount, (int)$pureRentalTotal));
+            }
+        } catch (\Throwable $e) {}
+
+        // Total Bayar = sewa + ongkir + aksesoris + admin - potongan
+        $totalPrice = $pureRentalTotal + (int)($rental['biaya_kirim'] ?? 0) + $adminFee - $invoiceDiscount;
 
         // Repair invoice grand total if it was corrupted or missing
         try {
@@ -1916,6 +1945,8 @@
             'jaminan_perusahaan' => $jaminan_perusahaan,
             'tipe_penyewa' => $rental['jenis_sewa'],
             'totalPrice' => $totalPrice, // Real Total
+            'invoiceDiscount' => $invoiceDiscount, // Potongan harga (Rp)
+            'adminFee' => $adminFee, // Biaya administrasi yang dipakai di total
             'unitPrice' => $unitPrice,   // Real Per Day
             'priceRanges' => $priceRanges, // Added for JS auto-fill
             'laptops' => $data['laptops'],
