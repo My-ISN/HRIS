@@ -986,7 +986,7 @@ try {
         }
     } catch (\Throwable $e) {}
 
-    logIt("DB OK v3");
+    logIt("DB OK v4 crm-play-gate");
 
     // ── LARANGAN KERAS: Nomor CRM Leads / Broadcast tidak boleh dibalas bot rental ──
     // Pengecualian: admin sengaja mengaktifkan bot untuk nomor ini ('*' / 'play bot')
