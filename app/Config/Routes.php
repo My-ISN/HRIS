@@ -1186,6 +1186,7 @@ $routes->get('erp/bills/create', 'BillController::create', ['namespace' => 'App\
 $routes->post('erp/bills/store', 'BillController::store', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // account status
 $routes->get('erp/user-status/api', 'UserStatus::api', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/user-status/agen-cek', 'UserStatus::api_agen_cek', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('erp/user-status', 'UserStatus::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/user_activity', 'UserStatus::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/user_status', 'UserStatus::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
