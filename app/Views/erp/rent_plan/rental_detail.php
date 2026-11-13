@@ -3422,10 +3422,13 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     if (typeof jQuery === 'undefined') return;
                                     var $s = jQuery('#extend_kode_laptop');
                                     if (!$s.length) return;
-                                    if ($s.data('select2')) return;
-                                    $s.select2({ placeholder: 'Cari tipe laptop…', width: '100%', allowClear: false, minimumResultsForSearch: 0 });
-                                    // onchange inline pada <select> sudah menangani perubahan (select2 meneruskan event change)
+                                    if ($s.data('select2')) { $s.select2('destroy'); }
+                                    // dropdownParent wajib: select2 di dalam tab tersembunyi mengukur lebar 0
+                                    $s.select2({ placeholder: 'Cari tipe laptop…', width: '100%', allowClear: false, minimumResultsForSearch: 0, dropdownParent: jQuery('#pills-extend') });
+                                    $s.trigger('change.select2');
                                 }
+                                jQuery(document).on('shown.bs.tab', 'a[href="#pills-extend"]', initExtendSelect2);
+                                jQuery(document).on('shown.bs.tab', 'a[data-target="#pills-extend"]', initExtendSelect2);
                                 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initExtendSelect2);
                                 else setTimeout(initExtendSelect2, 0);
                             })();
