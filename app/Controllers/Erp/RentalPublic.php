@@ -1211,7 +1211,12 @@ class RentalPublic extends BaseController
             if (!empty($a['nama'])) $accNames[] = $a['nama'];
         }
         $jamNames = [];
-        $jamIds = array_filter(array_map('trim', explode(',', str_replace(['[', ']', '"'], '', (string) ($prev['jaminan_tambahan'] ?? '')))));
+        $jamRaw = json_decode((string) ($prev['jaminan_tambahan'] ?? '[]'), true);
+        if (!is_array($jamRaw)) {
+            $jamRaw = array_filter(array_map('trim', explode(',', str_replace(['[', ']', '"'], '', (string) ($prev['jaminan_tambahan'] ?? '')))));
+        }
+        $jamIds   = array_values(array_filter($jamRaw, static fn($v) => ctype_digit((string) $v)));
+        $jamNames = array_values(array_filter($jamRaw, static fn($v) => !ctype_digit((string) $v) && trim((string) $v) !== ''));
         if (!empty($jamIds)) {
             try {
                 $rows = $db->table('ci_erp_constants')->whereIn('constants_id', $jamIds)->get()->getResultArray();
@@ -1219,13 +1224,18 @@ class RentalPublic extends BaseController
             } catch (\Throwable $e) {}
         }
 
-        $alamat = trim(implode(', ', array_filter([
-            $prev['domisili'] ?? '',
-            $prev['desa_current'] ?? '',
-            $prev['kecamatan_current'] ?? '',
-            $prev['kabupaten_current'] ?? '',
-            $prev['provinsi_current'] ?? '',
-        ])));
+        // Alamat: jangan ulang bagian yang sudah tertulis di domisili
+        $parts = array_filter([trim((string) ($prev['domisili'] ?? ''))]);
+        foreach (['desa_current', 'kecamatan_current', 'kabupaten_current', 'provinsi_current'] as $f) {
+            $v = trim((string) ($prev[$f] ?? ''));
+            if ($v === '') continue;
+            $sudah = false;
+            foreach ($parts as $p) {
+                if ($p !== '' && stripos($p, $v) !== false) { $sudah = true; break; }
+            }
+            if (!$sudah) $parts[] = $v;
+        }
+        $alamat = implode(', ', $parts);
 
         // Saran tanggal mulai = sehari setelah sewa terakhir berakhir (kalau sudah lewat -> hari ini)
         $saran = date('Y-m-d');
