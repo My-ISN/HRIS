@@ -3342,6 +3342,25 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             $d['is_expired'] = $isExp;
                             $active_discounts_ext[] = $d;
                         }
+                        // Peta laptop untuk form perpanjangan (dipakai select/ketik + JS harga)
+                        $laptopSaatIni = (string) ($rental['laptop_id'] ?? '');
+                        $labelSaatIni  = $laptopSaatIni;
+                        $petaLaptop    = [];
+                        foreach (($laptops ?? []) as $lap) {
+                            $kodeLap = (string) ($lap['kode_laptop'] ?? '');
+                            if ($kodeLap === '') continue;
+                            $labelLap = $kodeLap . ' — ' . ($lap['nama_laptop'] ?? '') . ' · stok ' . (int) ($lap['stok'] ?? 0);
+                            $petaLaptop[] = [
+                                'kode'  => $kodeLap,
+                                'nama'  => (string) ($lap['nama_laptop'] ?? ''),
+                                'stok'  => (int) ($lap['stok'] ?? 0),
+                                'label' => $labelLap,
+                            ];
+                            if ($kodeLap === $laptopSaatIni) $labelSaatIni = $labelLap;
+                        }
+                        if (empty($petaLaptop)) {
+                            $petaLaptop[] = ['kode' => $laptopSaatIni, 'nama' => '', 'stok' => 0, 'label' => $laptopSaatIni];
+                        }
                         ?>
                         <script>
                             var activeDiscountsMap = {
@@ -3362,22 +3381,49 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             var extendCurrentLaptop = <?= json_encode((string) ($rental['laptop_id'] ?? '')) ?>;
                             var extendJenisSewa = <?= json_encode((string) ($rental['jenis_sewa'] ?? 'pribadi')) ?>;
                             var extendLaptopPrice = {}; // cache harga: "kode|hari" -> tarif per hari
+                            var extendLaptopMap = <?= json_encode($petaLaptop ?? [], JSON_UNESCAPED_UNICODE) ?>;
+                            var extendLaptopAktif = extendCurrentLaptop;
 
-                            function onExtendLaptopChange() {
-                                var sel  = document.getElementById('extend_kode_laptop');
-                                var info = document.getElementById('extend_laptop_info');
-                                if (!sel) return;
-                                var kode = sel.value;
-                                var stok = sel.options[sel.selectedIndex] ? (parseInt(sel.options[sel.selectedIndex].getAttribute('data-stok')) || 0) : 0;
-                                if (info) {
-                                    info.innerHTML = (kode === extendCurrentLaptop)
-                                        ? 'Unit sama seperti sewa berjalan.'
-                                        : 'Unit diganti ke <strong>' + kode + '</strong>. Pastikan unit lama ditarik dan stok gudang disesuaikan.'
-                                          + (stok <= 0 ? ' <span class="text-danger font-weight-bold">Stok unit ini 0!</span>' : '');
+                            // Terima ketikan kode (KDL010) atau model (T460S / Lenovo T460S) -> kode laptop
+                            function resolveExtendLaptop(teks) {
+                                if (!teks) return null;
+                                var t = String(teks).toLowerCase().trim();
+                                var tKode = t.replace(/[^a-z0-9]/g, '');
+                                for (var i = 0; i < extendLaptopMap.length; i++) {
+                                    var l = extendLaptopMap[i];
+                                    var kode = String(l.kode).toLowerCase();
+                                    var nama = String(l.nama).toLowerCase();
+                                    if (t === String(l.label).toLowerCase() || t === kode || t === nama) return l;
+                                    if (tKode !== '' && (tKode === kode.replace(/[^a-z0-9]/g, '') || nama.replace(/[^a-z0-9]/g, '').indexOf(tKode) >= 0)) return l;
                                 }
+                                return null;
+                            }
+
+                            function onExtendLaptopTyped(teks) {
+                                var info = document.getElementById('extend_laptop_info');
+                                var hidden = document.getElementById('extend_kode_laptop');
+                                var input = document.getElementById('extend_laptop_text');
+                                var lap = resolveExtendLaptop(teks);
+
+                                if (!lap) {
+                                    if (info) info.innerHTML = '<span class="text-danger font-weight-bold">Laptop "' + (teks || '') + '" tidak dikenali.</span> Pilih dari daftar (mis. KDL010 / T460S).';
+                                    return; // kode_laptop tidak diubah supaya tidak salah simpan
+                                }
+
+                                var kodeLama = extendLaptopAktif;
+                                extendLaptopAktif = lap.kode;
+                                if (hidden) hidden.value = lap.kode;
+                                if (input) input.value = lap.label;
+                                if (info) {
+                                    info.innerHTML = (lap.kode === extendCurrentLaptop)
+                                        ? 'Unit sama seperti sewa berjalan.'
+                                        : 'Unit diganti ke <strong>' + lap.kode + ' — ' + lap.nama + '</strong>. Pastikan unit lama ditarik &amp; stok gudang disesuaikan.'
+                                          + (parseInt(lap.stok) <= 0 ? ' <span class="text-danger font-weight-bold">Stok 0!</span>' : '');
+                                }
+
                                 extendPriceManuallyEdited = false;
                                 var days = parseInt((document.getElementById('extend_extend_days') || {}).value) || 0;
-                                if (days > 0 && kode !== extendCurrentLaptop) fetchExtendPrice(kode, days);
+                                if (days > 0 && lap.kode !== extendCurrentLaptop) fetchExtendPrice(lap.kode, days);
                                 else updateExtendPrice();
                             }
 
@@ -3391,8 +3437,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
                             function getExtendPrice(days) {
                                 // Unit diganti: tarif mengikuti laptop yang dipilih (diambil dari server)
-                                var selExt = document.getElementById('extend_kode_laptop');
-                                var kodeExt = selExt ? selExt.value : extendCurrentLaptop;
+                                var kodeExt = extendLaptopAktif || extendCurrentLaptop;
                                 if (kodeExt && kodeExt !== extendCurrentLaptop) {
                                     var keyExt = kodeExt + '|' + days;
                                     if (extendLaptopPrice[keyExt] === undefined) { fetchExtendPrice(kodeExt, days); return 0; }
@@ -3715,27 +3760,17 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     <div class="row">
                                         <div class="col-md-7">
                                             <div class="form-group mb-2">
-                                                <label for="extend_kode_laptop">Laptop yang Dipakai <span class="text-danger">*</span></label>
-                                                <select class="form-control select2" name="kode_laptop" id="extend_kode_laptop" onchange="onExtendLaptopChange()" required>
-                                                    <?php
-                                                    $laptopSaatIni = (string) ($rental['laptop_id'] ?? '');
-                                                    $adaSaatIni = false;
-                                                    foreach (($laptops ?? []) as $lap):
-                                                        $kodeLap  = (string) ($lap['kode_laptop'] ?? '');
-                                                        $isCurrent = ($kodeLap === $laptopSaatIni);
-                                                        $stokLap   = (int) ($lap['stok'] ?? 0);
-                                                        if ($isCurrent) $adaSaatIni = true;
-                                                        if (!$isCurrent && $stokLap <= 0) continue;
-                                                    ?>
-                                                        <option value="<?= esc($kodeLap) ?>" data-stok="<?= $stokLap ?>" <?= $isCurrent ? 'selected' : '' ?>>
-                                                            <?= esc($kodeLap) ?> — <?= esc($lap['nama_laptop'] ?? '') ?><?= $isCurrent ? ' (unit saat ini)' : '' ?> · stok <?= $stokLap ?>
-                                                        </option>
+                                                <label for="extend_laptop_text">Laptop yang Dipakai <span class="text-danger">*</span></label>
+                                                <input class="form-control font-weight-bold" list="extend_laptop_list" id="extend_laptop_text"
+                                                       autocomplete="off" placeholder="Ketik kode atau model, mis. KDL010 / T460S / T470"
+                                                       value="<?= esc($labelSaatIni) ?>" onchange="onExtendLaptopTyped(this.value)" style="font-size: 13.5px;">
+                                                <datalist id="extend_laptop_list">
+                                                    <?php foreach ($petaLaptop as $pl): ?>
+                                                        <option value="<?= esc($pl['label']) ?>"><?= esc($pl['nama']) ?></option>
                                                     <?php endforeach; ?>
-                                                    <?php if (!$adaSaatIni && $laptopSaatIni !== ''): ?>
-                                                        <option value="<?= esc($laptopSaatIni) ?>" data-stok="0" selected><?= esc($laptopSaatIni) ?> (unit saat ini)</option>
-                                                    <?php endif; ?>
-                                                </select>
-                                                <small class="text-muted" style="font-size: 11px;">Default unit yang sedang disewa. Ganti kalau penyewa tukar/upgrade unit — harga per hari menyesuaikan otomatis.</small>
+                                                </datalist>
+                                                <input type="hidden" name="kode_laptop" id="extend_kode_laptop" value="<?= esc($laptopSaatIni) ?>">
+                                                <small class="text-muted" style="font-size: 11px;">Bisa diketik/diubah langsung (kode atau model: T460S, T470, dst) atau pilih dari daftar. Harga per hari ikut menyesuaikan.</small>
                                             </div>
                                         </div>
                                         <div class="col-md-5">
