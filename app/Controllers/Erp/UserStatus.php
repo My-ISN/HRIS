@@ -152,9 +152,12 @@ class UserStatus extends BaseController
                     'task'   => (string) ($a['task'] ?? ''),
                     'status' => $status,
                     'color'  => (string) ($a['color'] ?? '#6C3CE1'),
+                    'since'  => $since,
                 ];
             }
-            return $hasil;
+            // Yang paling baru aktif di depan, batasi 8 agar strip header tidak sesak
+            usort($hasil, static fn($x, $y) => ($y['since'] ?? 0) <=> ($x['since'] ?? 0));
+            return array_slice($hasil, 0, 8);
         } catch (\Throwable $e) {
             log_message('error', '[user-status] gagal ambil agen AI: ' . $e->getMessage());
             return [];
