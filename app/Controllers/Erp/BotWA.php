@@ -3348,6 +3348,16 @@ if ($reply) {
         'mohon tunggu, kami sambungkan ke admin ya kak 🙏',
         $reply
     );
+    // Arahan Owner 13 Nov 2026: kalau pelanggan bertanya langsung apakah ini bot/AI,
+    // jawab JUJUR sebagai asisten AI + tawarkan admin manusia. Deterministik supaya
+    // tidak bergantung pada model bahasa.
+    $tanyaBot = (bool) preg_match('/(chatbot|robot|\bbot\b|asisten\s*ai|mesin\s*otomatis)/iu', (string) $text)
+             && (bool) preg_match('/(\?|\bya\b|kah\b|bukan|apa|serius|bener)/iu', (string) $text);
+    if ($tanyaBot) {
+        $reply = "Hehe iya kak, saya asisten AI-nya Istana Komputer \xf0\x9f\x99\x8f bisa langsung bantu proses sewanya. Kalau mau ngobrol sama admin manusia juga boleh, nanti saya sambungkan ya.";
+        logIt("HONEST-BOT: pelanggan tanya apakah ini bot -> dijawab jujur (asisten AI)");
+    }
+
     // Buang penanda stop-emosi supaya tidak pernah terlihat pelanggan
     $reply = preg_replace('/\[\s*STOP_BOT_EMOSI\s*\]/iu', '', (string) $reply);
     if ($penandaStopEmosi) {
