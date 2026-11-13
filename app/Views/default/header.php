@@ -444,6 +444,41 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                         onlineUsersEl.innerHTML = "";
 
                                         json.forEach(item => {
+                                            // ── Agen AI yang sedang duduk di meja kerja ──
+                                            // Avatar: kaos berwarna sesuai divisi (permintaan Owner, 13 Nov 2026)
+                                            if (item["is_agent"]) {
+                                                const liAgen = document.createElement("li");
+                                                liAgen.className = "pc-h-item";
+                                                liAgen.style.position = "relative";
+                                                liAgen.style.marginRight = "4px";
+                                                liAgen.style.zIndex = "1";
+
+                                                const warna = item["agent_color"] || "#6C3CE1";
+                                                const namaAgen = (item["first_name"] || "Agen AI");
+                                                const tugas = item["agent_task"] || "";
+
+                                                const wrapAgen = document.createElement("div");
+                                                wrapAgen.className = "avatar-wrapper";
+                                                wrapAgen.title = namaAgen + " (Agen AI) — " + (item["agent_role"] || "")
+                                                    + (tugas ? " · " + tugas : "");
+                                                wrapAgen.innerHTML =
+                                                    '<svg width="35" height="35" viewBox="0 0 35 35" style="display:block;">' +
+                                                        '<circle cx="17.5" cy="17.5" r="16.5" fill="' + warna + '" opacity="0.16"></circle>' +
+                                                        '<circle cx="17.5" cy="17.5" r="16.5" fill="none" stroke="' + warna + '" stroke-width="1.4"></circle>' +
+                                                        '<g transform="translate(6.4,7) scale(0.92)">' +
+                                                            '<path d="M10 1 L3 4 L5 9 L7.5 7.6 V21 H16.5 V7.6 L19 9 L21 4 L14 1 C13 3 11 3 10 1 Z" fill="' + warna + '"></path>' +
+                                                        '</g>' +
+                                                    '</svg>';
+
+                                                const dotAgen = document.createElement("span");
+                                                dotAgen.style.cssText = "position:absolute;right:1px;bottom:2px;width:9px;height:9px;background:#22c55e;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.06);";
+                                                wrapAgen.appendChild(dotAgen);
+
+                                                liAgen.appendChild(wrapAgen);
+                                                onlineUsersEl.appendChild(liAgen);
+                                                return;
+                                            }
+
                                             const now = Date.now() / 1000;
                                             const isWebOnline = item["last_activity_timestamp"] > now - 60;
                                             const isMobileOnline = item["last_mobile_activity_timestamp"] > now - 90;
