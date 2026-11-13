@@ -1172,6 +1172,315 @@ class RentalPublic extends BaseController
         ]);
     }
 
+    // ══════════════════════════════════════════════════════════════════
+    // PERPANJANGAN SEWA (permintaan Owner, 13 Nov 2026)
+    // Klien lama cukup memasukkan nomor HP -> seluruh data sewa sebelumnya
+    // terisi otomatis; dia hanya memilih tanggal mulai & lama sewa.
+    // ══════════════════════════════════════════════════════════════════
+
+    public function formPerpanjang()
+    {
+        return view('public/rental_perpanjang', ['app_name' => 'Istana Komputer']);
+    }
+
+    /** Langkah 1: cari data sewa terakhir berdasarkan nomor HP. */
+    public function lookupPerpanjang()
+    {
+        $hp = trim((string) ($this->request->getPost('phone') ?? ''));
+        $db = \Config\Database::connect();
+
+        $prev = $this->cariRentalTerakhir($db, $hp);
+        if (!$prev) {
+            return $this->response->setJSON([
+                'status'  => 'not_found',
+                'message' => 'Nomor HP ini belum punya riwayat sewa. Silakan isi form sewa baru.',
+                'url'     => site_url('rental-public'),
+            ]);
+        }
+
+        $laptop = null;
+        try {
+            $laptop = $db->table('mas_laptop')
+                ->groupStart()->where('kode_laptop', $prev['laptop_id'])->orWhere('id', $prev['laptop_id'])->groupEnd()
+                ->get()->getRowArray();
+        } catch (\Throwable $e) {}
+
+        // Nama aksesoris & jaminan dari data sebelumnya (tanpa menampilkan dokumen)
+        $accNames = [];
+        foreach ((json_decode((string) ($prev['accessories'] ?? '[]'), true) ?: []) as $a) {
+            if (!empty($a['nama'])) $accNames[] = $a['nama'];
+        }
+        $jamNames = [];
+        $jamIds = array_filter(array_map('trim', explode(',', str_replace(['[', ']', '"'], '', (string) ($prev['jaminan_tambahan'] ?? '')))));
+        if (!empty($jamIds)) {
+            try {
+                $rows = $db->table('ci_erp_constants')->whereIn('constants_id', $jamIds)->get()->getResultArray();
+                foreach ($rows as $r) $jamNames[] = $r['category_name'];
+            } catch (\Throwable $e) {}
+        }
+
+        $alamat = trim(implode(', ', array_filter([
+            $prev['domisili'] ?? '',
+            $prev['desa_current'] ?? '',
+            $prev['kecamatan_current'] ?? '',
+            $prev['kabupaten_current'] ?? '',
+            $prev['provinsi_current'] ?? '',
+        ])));
+
+        // Saran tanggal mulai = sehari setelah sewa terakhir berakhir (kalau sudah lewat -> hari ini)
+        $saran = date('Y-m-d');
+        if (!empty($prev['invoice_due_date'])) {
+            $besok = date('Y-m-d', strtotime((string) $prev['invoice_due_date'] . ' +1 day'));
+            $saran = $besok > $saran ? $besok : $saran;
+        }
+
+        return $this->response->setJSON([
+            'status' => 'found',
+            'data'   => [
+                'nama'            => $prev['nama_pribadi'] ?? '',
+                'hp_masked'       => $this->maskHp((string) ($prev['whatsapp'] ?? '')),
+                'nik_masked'      => !empty($prev['nik_pribadi']) ? '••••••••••••' . substr((string) $prev['nik_pribadi'], -4) : '',
+                'laptop_kode'     => $prev['laptop_id'] ?? '',
+                'laptop_nama'     => $laptop['nama_laptop'] ?? ($prev['laptop_id'] ?? ''),
+                'jenis_sewa'      => $prev['jenis_sewa'] ?? 'pribadi',
+                'alamat'          => $alamat,
+                'aksesoris'       => $accNames,
+                'jaminan'         => $jamNames,
+                'invoice_terakhir'=> $prev['invoice_number'] ?? '',
+                'selesai_terakhir'=> $prev['invoice_due_date'] ?? '',
+                'status_terakhir' => $prev['status'] ?? '',
+                'saran_mulai'     => $saran,
+            ],
+        ]);
+    }
+
+    /** Langkah 2: buat pengajuan perpanjangan (data lama disalin, tanpa upload ulang). */
+    public function submitPerpanjangan()
+    {
+        $hp      = trim((string) ($this->request->getPost('phone') ?? ''));
+        $mulai   = trim((string) ($this->request->getPost('start_date') ?? ''));
+        $durasi  = (int) ($this->request->getPost('duration') ?? 0);
+        $catatan = mb_substr(trim((string) ($this->request->getPost('note') ?? '')), 0, 200);
+
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $mulai) || $durasi < 1) {
+            return $this->response->setJSON(['status' => 'error', 'message' => 'Tanggal mulai & lama sewa wajib diisi.']);
+        }
+        $durasi = min(365, max(1, $durasi));
+
+        $db   = \Config\Database::connect();
+        $prev = $this->cariRentalTerakhir($db, $hp);
+        if (!$prev) {
+            return $this->response->setJSON(['status' => 'error', 'message' => 'Data sewa tidak ditemukan untuk nomor tersebut.']);
+        }
+
+        $kodeLaptop = (string) ($prev['laptop_id'] ?? '');
+        $laptop = null;
+        try {
+            $laptop = $db->table('mas_laptop')
+                ->groupStart()->where('kode_laptop', $kodeLaptop)->orWhere('id', $kodeLaptop)->groupEnd()
+                ->get()->getRowArray();
+        } catch (\Throwable $e) {}
+        $kodeLaptop = $laptop['kode_laptop'] ?? $kodeLaptop;
+
+        $hargaHarian = $this->hargaPerHariPribadi($db, $kodeLaptop, $durasi);
+        if ($hargaHarian <= 0) {
+            return $this->response->setJSON(['status' => 'error', 'message' => 'Harga untuk laptop ini belum tersedia, silakan hubungi admin.']);
+        }
+
+        $endDate    = date('Y-m-d', strtotime($mulai . ' +' . ($durasi - 1) . ' days'));
+        $totalRental = $hargaHarian * $durasi;
+
+        // Aksesoris ikut seperti sewa sebelumnya (tarif harian x durasi)
+        $accList = json_decode((string) ($prev['accessories'] ?? '[]'), true) ?: [];
+        $accPerHari = 0;
+        foreach ($accList as $a) $accPerHari += (int) ($a['harga'] ?? 0);
+        $accessoriesTotal = $accPerHari * $durasi;
+
+        helper('invoice');
+        $order_number = generate_random_transaction_id();
+        $ADMIN_FEE    = function_exists('get_rental_admin_fee') ? (int) get_rental_admin_fee(2) : 0;
+
+        // Rak dokumen: ikut rak sewa sebelumnya (dokumen sudah ada di sana)
+        $rakId = (int) ($prev['rak'] ?? 0);
+        if ($rakId === 0) {
+            try {
+                $rakRows = $db->table('ci_rak_dokumen')->where('company_id', 2)->get()->getResultArray();
+                if (!empty($rakRows)) $rakId = (int) ($rakRows[array_rand($rakRows)]['rak_id'] ?? 0);
+            } catch (\Throwable $e) {}
+        }
+
+        $insertData = [
+            'invoice_number'           => $order_number,
+            'renter_id'                => (int) ($prev['renter_id'] ?? 0),
+            'nama_pribadi'             => $prev['nama_pribadi'] ?? '',
+            'total_laptop'             => 1,
+            'whatsapp'                 => $prev['whatsapp'] ?? $hp,
+            'emergency_contact_number' => $prev['emergency_contact_number'] ?? '',
+            'nama_bank'                => $prev['nama_bank'] ?? '',
+            'nomor_rekening'           => $prev['nomor_rekening'] ?? '',
+            'nama_rekening'            => $prev['nama_rekening'] ?? '',
+            'laptop_id'                => $kodeLaptop,
+            'jenis_sewa'               => $prev['jenis_sewa'] ?? 'pribadi',
+            'invoice_date'             => $mulai,
+            'invoice_due_date'         => $endDate,
+            'tanggal_kirim'            => $mulai,
+            'lama_sewa'                => $durasi,
+            'harga_harian'             => $hargaHarian,
+            'biaya_kirim'              => 0, // unit sudah di tangan penyewa -> tanpa antar-jemput
+            'tipe_pengiriman'          => 'perpanjangan',
+            'jumlah_deposit'           => 0, // deposit sewa sebelumnya tetap dipakai
+            'provinsi_ktp'             => $prev['provinsi_ktp'] ?? '',
+            'kabupaten_ktp'            => $prev['kabupaten_ktp'] ?? '',
+            'kecamatan_ktp'            => $prev['kecamatan_ktp'] ?? '',
+            'desa_ktp'                 => $prev['desa_ktp'] ?? '',
+            'provinsi_current'         => $prev['provinsi_current'] ?? '',
+            'kabupaten_current'        => $prev['kabupaten_current'] ?? '',
+            'kecamatan_current'        => $prev['kecamatan_current'] ?? '',
+            'desa_current'             => $prev['desa_current'] ?? '',
+            'domisili'                 => $prev['domisili'] ?? '',
+            'file_ktp'                 => $prev['file_ktp'] ?? '',
+            'foto_jaminan1'            => $prev['foto_jaminan1'] ?? '',
+            'foto_jaminan2'            => $prev['foto_jaminan2'] ?? '',
+            'foto_jaminan3'            => $prev['foto_jaminan3'] ?? '',
+            'jaminan_tambahan'         => $prev['jaminan_tambahan'] ?? '[]',
+            'accessories'              => json_encode($accList),
+            'nik_pribadi'              => $prev['nik_pribadi'] ?? '',
+            'tau_dari'                 => 'perpanjangan',
+            'keperluan'                => 'Perpanjangan sewa',
+            'rak'                      => $rakId,
+            'notes'                    => 'PERPANJANGAN dari ' . ($prev['invoice_number'] ?? '-')
+                                          . ' (rental #' . ($prev['rental_id'] ?? '-') . ').'
+                                          . ($catatan !== '' ? ' Catatan penyewa: ' . $catatan : ''),
+            'status'                   => 'new',
+            'status_pembayaran'        => 'belum',
+            'jumlah_dibayar'           => 0,
+            'payment_status'           => 'not-paid',
+            'status_approve'           => 'pending',
+            'created_at'               => date('Y-m-d H:i:s'),
+        ];
+
+        try {
+            $db->table('ci_rentals')->insert($insertData);
+            $rentalId = (int) $db->insertID();
+        } catch (\Throwable $e) {
+            log_message('error', '[Perpanjangan] insert ci_rentals gagal: ' . $e->getMessage());
+            return $this->response->setJSON(['status' => 'error', 'message' => 'Gagal menyimpan perpanjangan, silakan coba lagi.']);
+        }
+
+        try {
+            (new \App\Models\CrmCustomersModel())->syncFromRental($rentalId);
+        } catch (\Throwable $e) {
+            log_message('error', '[Perpanjangan] sync CRM gagal: ' . $e->getMessage());
+        }
+
+        try {
+            (new \App\Models\RentalItemModel())->insert([
+                'rental_id'   => $rentalId,
+                'product_id'  => $kodeLaptop,
+                'quantity'    => 1,
+                'unit_price'  => $hargaHarian,
+                'total_price' => $totalRental,
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', '[Perpanjangan] insert rental items gagal: ' . $e->getMessage());
+        }
+
+        try {
+            (new \App\Models\InvoicesModel())->insert([
+                'invoice_number'   => $order_number,
+                'company_id'       => 2,
+                'client_id'        => (int) ($prev['renter_id'] ?? 0),
+                'rental_id'        => $rentalId,
+                'invoice_date'     => $mulai,
+                'invoice_due_date' => $endDate,
+                'grand_total'      => $totalRental + $accessoriesTotal + $ADMIN_FEE,
+                'sub_total_amount' => $totalRental + $accessoriesTotal,
+                'status'           => 'unpaid',
+                'created_at'       => date('Y-m-d H:i:s'),
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', '[Perpanjangan] insert invoice gagal: ' . $e->getMessage());
+        }
+
+        return $this->response->setJSON([
+            'status'         => 'success',
+            'invoice_number' => $order_number,
+            'rental_id'      => $rentalId,
+            'nama'           => $prev['nama_pribadi'] ?? '',
+            'laptop'         => $laptop['nama_laptop'] ?? $kodeLaptop,
+            'mulai'          => $mulai,
+            'selesai'        => $endDate,
+            'durasi'         => $durasi,
+            'harga_harian'   => $hargaHarian,
+            'total_sewa'     => $totalRental,
+            'total_aksesori' => $accessoriesTotal,
+            'admin_fee'      => $ADMIN_FEE,
+            'grand_total'    => $totalRental + $accessoriesTotal + $ADMIN_FEE,
+        ]);
+    }
+
+    /** Sewa terakhir milik satu nomor HP (varian 08/62/+62 dianggap sama). */
+    private function cariRentalTerakhir($db, string $hp): ?array
+    {
+        $digits = preg_replace('/\D/', '', $hp);
+        if (strlen($digits) < 9) return null;
+        $lokal   = '0' . substr($digits, -10);          // 08xxxxxxxxxx
+        $varian = array_values(array_unique([$lokal, '62' . substr($lokal, 1), '+62' . substr($lokal, 1), $digits]));
+
+        try {
+            $inList = implode(',', array_map(static fn($v) => $db->escape($v), $varian));
+            $row = $db->table('ci_rentals')
+                ->groupStart()
+                    ->whereIn('whatsapp', $varian)
+                    ->orWhere("REPLACE(REPLACE(REPLACE(whatsapp,'+',''),'-',''),' ','') IN (" . $inList . ')', null, false)
+                ->groupEnd()
+                ->orderBy('rental_id', 'DESC')
+                ->get(1)->getRowArray();
+            return $row ?: null;
+        } catch (\Throwable $e) {
+            log_message('error', '[Perpanjangan] cari rental gagal: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    /** Harga per hari (tarif pribadi) untuk kode laptop + lama sewa. */
+    private function hargaPerHariPribadi($db, string $kodeLaptop, int $durasi): int
+    {
+        $priceGroup = null;
+        try {
+            $laptop = $db->table('mas_laptop')
+                ->groupStart()->where('kode_laptop', $kodeLaptop)->orWhere('id', $kodeLaptop)->groupEnd()
+                ->get()->getRowArray();
+            $priceGroup = $laptop['price_group'] ?? null;
+        } catch (\Throwable $e) {}
+
+        $builder = $db->table('mas_harga');
+        \App\Libraries\PriceTiers::scope($builder, 'pribadi');
+        if (!empty($priceGroup)) $builder->where('nama_group', $priceGroup);
+        $builder->where('nama_harga <=', $durasi);
+        $builder->groupStart()
+            ->where('nama_harga2 >=', $durasi)
+            ->orWhere('nama_harga2 IS NULL')
+            ->orWhere('nama_harga2', '')
+        ->groupEnd();
+        $row = $builder->orderBy('nama_harga', 'DESC')->get(1)->getRowArray();
+
+        if (!$row || (int) ($row['harga'] ?? 0) <= 0) {
+            $fb = $db->table('mas_harga');
+            \App\Libraries\PriceTiers::scope($fb, 'pribadi');
+            if (!empty($priceGroup)) $fb->where('nama_group', $priceGroup);
+            $row = $fb->orderBy('nama_harga', 'DESC')->get(1)->getRowArray();
+        }
+        return (int) ($row['harga'] ?? 0);
+    }
+
+    private function maskHp(string $hp): string
+    {
+        $d = preg_replace('/\D/', '', $hp);
+        if (strlen($d) < 8) return '••••';
+        return substr($d, 0, 4) . '••••' . substr($d, -4);
+    }
+
     // Jalur geocode + pemilihan kandidat pindah ke App\Libraries\GeocoderAlamat
     // (satu logika, dibatasi wilayah layanan Jabodetabek) supaya jalur publik dan
     // bot WA tidak memakai aturan geocoding yang berbeda-beda.
