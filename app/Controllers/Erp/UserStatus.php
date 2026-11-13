@@ -78,6 +78,22 @@ class UserStatus extends BaseController
         return $this->response->setJSON($users);
     }
 
+    /** Cek cepat (cron): apakah HRIS bisa membaca daftar agen AI dari ISKOM AI-OS. */
+    public function api_agen_cek()
+    {
+        if ((string) ($this->request->getGet('cron') ?? '') !== '1') {
+            return $this->response->setStatusCode(403)->setBody('403');
+        }
+        $daftar = $this->agenAiDiMeja();
+        $baris  = [];
+        $baris[] = 'Agen di meja kerja: ' . count($daftar);
+        foreach ($daftar as $a) {
+            $baris[] = '- ' . $a['short'] . ' [' . $a['status'] . '] ' . $a['div'];
+        }
+        return $this->response->setHeader('Content-Type', 'text/plain; charset=utf-8')
+            ->setBody(implode("\n", $baris) . "\n");
+    }
+
     /**
      * Ambil daftar agen AI yang statusnya WORKING dari ISKOM AI-OS
      * (https://ai.istanakomputer.com/api/internal/agents) memakai token jembatan.
