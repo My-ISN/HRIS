@@ -36,6 +36,9 @@ $routes->match(['get', 'post'], 'erp/debt/send-reminder-single', 'Debt::sendSing
 $routes->match(['get', 'post'], 'erp/rentalcron/remind_debt_h1', 'RentalCron::remind_debt_h1', ['namespace' => 'App\\Controllers\\Erp']);
 // Pengingat masa sewa berakhir H-1 (modul baru, mode uji bawaan). Pemicu cron: ?cron=1
 $routes->match(['get', 'post'], 'erp/rentalcron/remind_sewa_h1', 'SewaHabisReminder::run', ['namespace' => 'App\\Controllers\\Erp']);
+// Absensi hari MINGGU otomatis masuk sebagai lembur (permintaan Owner, 13 Nov 2026).
+// Pemicu cron: ?cron=1 ; uji tanpa menulis: ?mode=dry
+$routes->match(['get', 'post'], 'erp/rentalcron/sunday_overtime', 'SundayOvertime::run', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->match(['get', 'post'], 'erp/rentalcron/remind_expiry', 'RentalCron::remind_expiry', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->match(['get', 'post'], 'erp/rentalcron/remind_expiry_today', 'RentalCron::remind_expiry_today', ['namespace' => 'App\\Controllers\\Erp']);
 // Pemicu penguras antrean WA (`wa:outbox`) — berjadwal, tiap 5 menit.
