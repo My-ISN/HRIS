@@ -120,8 +120,12 @@ class UserStatus extends BaseController
             $hasil = [];
             foreach (($json['agents'] ?? []) as $a) {
                 $status = (string) ($a['status'] ?? '');
-                // "duduk di meja kerja": sedang bekerja, atau menunggu ACC / butuh Owner
-                if (empty($a['working']) && !in_array($status, ['WAITING_APPROVAL', 'HUMAN_NEEDED'], true)) {
+                if (empty($a['powered']) || $status === 'OFFLINE') continue;   // agen nonaktif tidak ditampilkan
+                $since  = (float) ($a['since'] ?? 0);
+                $baru   = $since > 0 && (time() - $since) <= 600;   // aktif 10 menit terakhir
+                // "duduk di meja kerja": sedang bekerja, baru saja bekerja,
+                // atau sedang menunggu ACC / butuh Owner.
+                if (empty($a['working']) && !$baru && !in_array($status, ['WAITING_APPROVAL', 'HUMAN_NEEDED'], true)) {
                     continue;
                 }
                 $hasil[] = [
