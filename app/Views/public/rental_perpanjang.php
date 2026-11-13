@@ -84,7 +84,7 @@
       </div>
       <div>
         <h1>Perpanjang Sewa</h1>
-        <p>Istana Komputer Laptop Rental &bull; Jakarta Timur &bull; build-uji-1311</p>
+        <p>Istana Komputer Laptop Rental &bull; Jakarta Timur</p>
       </div>
     </div>
     <a class="back" href="<?= site_url('rental-public') ?>">

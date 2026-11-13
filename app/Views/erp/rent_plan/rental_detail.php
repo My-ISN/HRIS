@@ -3761,7 +3761,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     <h6 class="edit-section-title">
                                         <i class="feather icon-monitor text-primary"></i> Unit Laptop Perpanjangan
                                     </h6>
-                                    <span class="badge badge-light-primary font-weight-bold" style="font-size: 11px;">Bisa ganti unit</span>
+                                    <span class="badge badge-light-primary font-weight-bold" style="font-size: 11px;">Bisa ganti unit · build 13/11</span>
                                 </div>
                                 <div class="edit-section-body">
                                     <div class="row">
