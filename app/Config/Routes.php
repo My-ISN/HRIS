@@ -21,6 +21,10 @@ $routes->get('erp/my-referrals', 'Referrals::my_referrals', ['namespace' => 'App
 $routes->match(['get', 'post'], 'rental-public/calculate-shipping', 'RentalPublic::calculateShipping', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->match(['get', 'post'], 'erp/rental/calculate-shipping', 'RentalPublic::calculateShipping', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->post('rental-public/submit', 'RentalPublic::submit', ['namespace' => 'App\\Controllers\\Erp']);
+// Perpanjangan sewa: klien lama cukup masukkan nomor HP (permintaan Owner, 13 Nov 2026)
+$routes->get('rental-public/perpanjang', 'RentalPublic::formPerpanjang', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->post('rental-public/perpanjang/lookup', 'RentalPublic::lookupPerpanjang', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->post('rental-public/perpanjang/submit', 'RentalPublic::submitPerpanjangan', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->match(['get', 'post'], 'rental-public/check-nik', 'RentalPublic::checkNik', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('rental-public/getPriceByDuration', 'RentalPublic::getPriceByDuration', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('writable/uploads/(:any)/(:any)', 'RentalPublic::serveFile/$1/$2', ['namespace' => 'App\\Controllers\\Erp']);
