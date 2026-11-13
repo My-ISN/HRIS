@@ -1553,6 +1553,17 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                         <div class="row">
                                             <div class="col-md-6 pr-md-4">
                                                 <div class="ov-row" style="min-height: 40px;">
+                                                    <span class="ov-label">Biaya Sewa Harian</span>
+                                                    <span class="ov-value">
+                                                        Rp <?= number_format((int) ($unitPrice ?? 0), 0, ',', '.') ?>
+                                                        <small class="text-muted font-weight-normal">&times; <?= (int) ($totalHari ?? ($rental['lama_sewa'] ?? 0)) ?> hari</small>
+                                                    </span>
+                                                </div>
+                                                <div class="ov-row" style="min-height: 40px;">
+                                                    <span class="ov-label">Total Sewa</span>
+                                                    <span class="ov-value font-weight-bold">Rp <?= number_format((int) ($unitPrice ?? 0) * (int) ($totalHari ?? ($rental['lama_sewa'] ?? 0)), 0, ',', '.') ?></span>
+                                                </div>
+                                                <div class="ov-row" style="min-height: 40px;">
                                                     <span class="ov-label">Biaya Ongkos Kirim</span>
                                                     <span class="ov-value">Rp <?= number_format($rental['biaya_kirim'] ?? 0, 0, ',', '.') ?></span>
                                                 </div>
