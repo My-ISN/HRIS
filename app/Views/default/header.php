@@ -459,8 +459,8 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
 
                                                 const wrapAgen = document.createElement("div");
                                                 wrapAgen.className = "avatar-wrapper";
-                                                wrapAgen.title = namaAgen;   // cukup nama pendek (mis. "Tanto")
                                                 const inisial = (namaAgen || "?").trim().charAt(0).toUpperCase();
+                                                wrapAgen.title = inisial;   // cukup 1 huruf (mis. K untuk Kati, T untuk Tanto)
                                                 wrapAgen.innerHTML =
                                                     '<svg width="35" height="35" viewBox="0 0 35 35" style="display:block;">' +
                                                         '<circle cx="17.5" cy="17.5" r="16.5" fill="' + warna + '" opacity="0.16"></circle>' +
