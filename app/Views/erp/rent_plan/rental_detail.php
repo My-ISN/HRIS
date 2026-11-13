@@ -2298,9 +2298,10 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                 <div class="form-group">
                                                     <label>Mulai Sewa <span class="text-danger">*</span></label>
                                                     <div class="input-group">
-                                                        <input class="form-control date" placeholder="Mulai Sewa" name="invoice_date" type="text" value="<?= esc($rental['invoice_date']) ?>" data-dtp="dtp_invoice_date" oninput="syncDueDateFromLama()">
+                                                        <input class="form-control date" placeholder="Mulai Sewa" name="invoice_date" type="text" id="edit_invoice_date" value="<?= esc($rental['invoice_date']) ?>" data-dtp="dtp_invoice_date" data-nowbutton="1" data-nowtext="Hari ini" oninput="syncDueDateFromLama()">
                                                         <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
                                                     </div>
+                                                    <button type="button" class="btn btn-sm btn-light-primary mt-1" onclick="pakaiTanggalHariIni('edit_invoice_date')"><i class="feather icon-calendar mr-1"></i>Hari ini</button>
                                                 </div>
                                             </div>
                                             <div class="col-6 col-md-3">
@@ -3369,6 +3370,21 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                         });
                         ?>
                         <script>
+                            // Tombol pintasan "Hari ini" untuk tanggal mulai sewa (permintaan Owner 13 Nov 2026).
+                            // Tidak bergantung pada tombol bawaan datepicker supaya selalu terlihat.
+                            function pakaiTanggalHariIni(id) {
+                                var el = document.getElementById(id);
+                                if (!el) return;
+                                var fmt = '<?= js_set_date_format() ?>';
+                                el.value = (typeof moment !== 'undefined')
+                                    ? moment().format(fmt)
+                                    : new Date().toISOString().slice(0, 10);
+                                el.dispatchEvent(new Event('input', { bubbles: true }));
+                                el.dispatchEvent(new Event('change', { bubbles: true }));
+                                if (window.jQuery) jQuery(el).trigger('change');
+                                if (id === 'extend_invoice_date' && typeof updateExtendPrice === 'function') updateExtendPrice();
+                            }
+
                             var activeDiscountsMap = {
                                 <?php foreach ($active_discounts_ext as $disc): ?>
                                     "<?= addslashes(strtolower(trim($disc['name']))) ?>": {
@@ -3810,6 +3826,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                     <div class="input-group-append"><span class="input-group-text"><i class="feather icon-calendar"></i></span></div>
                                                 </div>
                                                 <small class="text-muted" style="font-size: 11px;">Default mengikuti tanggal jatuh tempo sewa sebelumnya. Klik "Hari ini" di kalender untuk memakai tanggal hari ini.</small>
+                                                <button type="button" class="btn btn-sm btn-light-primary mt-1" onclick="pakaiTanggalHariIni('extend_invoice_date')"><i class="feather icon-calendar mr-1"></i>Hari ini</button>
                                             </div>
                                         </div>
 
