@@ -47,12 +47,97 @@ class UserStatus extends BaseController
             }
 
             $users[$index]["is_birthday"] = (preg_replace("/^(.*?).-/", "", $user_detail["date_of_birth"]) == date("m-d"));
-            
+
             // Fetch real activity ranking from users table
             $user_info = $users_model->find($user["user_id"]);
             $users[$index]["activity_ranking"] = $user_info['activity_ranking'] ?? null;
         }
 
+        // Agen AI yang sedang duduk di meja kerja (bekerja) ikut tampil di header
+        // bersama staff yang online. Avatar = kaos berwarna sesuai divisi.
+        $sekarang = time();
+        foreach ($this->agenAiDiMeja() as $agen) {
+            $users[] = [
+                'user_id'                        => 'ai:' . $agen['id'],
+                'first_name'                     => $agen['short'],
+                'last_name'                      => '',
+                'profile_photo'                  => 'agent',
+                'is_agent'                       => true,
+                'agent_id'                       => $agen['id'],
+                'agent_role'                     => $agen['role'],
+                'agent_div'                      => $agen['div'],
+                'agent_color'                    => $agen['color'],
+                'agent_task'                     => $agen['task'],
+                'last_activity_timestamp'        => $sekarang,
+                'last_mobile_activity_timestamp' => 0,
+                'is_birthday'                    => false,
+                'activity_ranking'               => null,
+            ];
+        }
+
         return $this->response->setJSON($users);
+    }
+
+    /**
+     * Ambil daftar agen AI yang statusnya WORKING dari ISKOM AI-OS
+     * (https://ai.istanakomputer.com/api/internal/agents) memakai token jembatan.
+     * Gagal/kosong tidak boleh mengganggu header — selalu kembalikan array.
+     */
+    private function agenAiDiMeja(): array
+    {
+        $token = '';
+        foreach (['ISKOM_AGENT_API_TOKEN', 'ISKOM_HRIS_TOKEN'] as $kunci) {
+            $nilai = env($kunci);
+            if (!empty($nilai)) { $token = trim((string) $nilai); break; }
+        }
+        if ($token === '') {
+            foreach ([ROOTPATH . '.env', dirname(ROOTPATH) . '/.env', FCPATH . '../.env'] as $berkas) {
+                if (!is_readable($berkas)) continue;
+                foreach (file($berkas, FILE_IGNORE_NEW_LINES) as $baris) {
+                    if (strpos($baris, 'ISKOM_HRIS_TOKEN=') === 0 || strpos($baris, 'ISKOM_AGENT_API_TOKEN=') === 0) {
+                        $token = trim(explode('=', $baris, 2)[1], " \"'");
+                        break 2;
+                    }
+                }
+            }
+        }
+        if ($token === '') return [];
+
+        $basis = rtrim((string) (env('ISKOM_AIOS_URL') ?: 'https://ai.istanakomputer.com'), '/');
+        $url   = $basis . '/api/internal/agents?token=' . rawurlencode($token);
+
+        try {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT        => 4,
+                CURLOPT_CONNECTTIMEOUT => 2,
+                CURLOPT_SSL_VERIFYPEER => true,
+            ]);
+            $jawab = curl_exec($ch);
+            curl_close($ch);
+            $json = json_decode((string) $jawab, true);
+            $hasil = [];
+            foreach (($json['agents'] ?? []) as $a) {
+                $status = (string) ($a['status'] ?? '');
+                // "duduk di meja kerja": sedang bekerja, atau menunggu ACC / butuh Owner
+                if (empty($a['working']) && !in_array($status, ['WAITING_APPROVAL', 'HUMAN_NEEDED'], true)) {
+                    continue;
+                }
+                $hasil[] = [
+                    'id'     => (string) ($a['id'] ?? ''),
+                    'short'  => (string) ($a['short'] ?: ($a['name'] ?? 'Agen')),
+                    'role'   => (string) ($a['role'] ?? 'Agen AI'),
+                    'div'    => (string) ($a['div'] ?? ''),
+                    'task'   => (string) ($a['task'] ?? ''),
+                    'status' => $status,
+                    'color'  => (string) ($a['color'] ?? '#6C3CE1'),
+                ];
+            }
+            return $hasil;
+        } catch (\Throwable $e) {
+            log_message('error', '[user-status] gagal ambil agen AI: ' . $e->getMessage());
+            return [];
+        }
     }
 }
