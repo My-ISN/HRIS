@@ -1137,6 +1137,22 @@ input, select, textarea { border-radius: 8px !important; }
     </div>
   </div>
 
+  <!-- Pintasan perpanjangan untuk penyewa lama (permintaan Owner, 13 Nov 2026) -->
+  <div style="max-width:1120px;margin:16px auto 0;padding:0 16px;">
+    <a href="<?= site_url('rental-public/perpanjang') ?>" style="text-decoration:none;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#EDE9FF;border:1.5px solid #6C3CE1;border-radius:12px;padding:12px 18px;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div style="width:34px;height:34px;border-radius:50%;background:#6C3CE1;color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+        </div>
+        <div>
+          <div style="font-size:13px;font-weight:700;color:#6C3CE1;">Sudah pernah sewa? Perpanjang di sini</div>
+          <div style="font-size:12px;color:#1e1b4b;">Cukup masukkan nomor HP — data &amp; unit sebelumnya terisi otomatis.</div>
+        </div>
+      </div>
+      <span style="font-size:11px;font-weight:700;background:#6C3CE1;color:#fff;padding:6px 14px;border-radius:20px;white-space:nowrap;">Perpanjang</span>
+    </a>
+  </div>
+
   <!-- Steps bar (mobile only — hidden on desktop via CSS) -->
   <div class="steps">
     <div class="step active" id="step-ind-1" onclick="goToStep(1)">
