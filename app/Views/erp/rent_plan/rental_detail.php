@@ -3264,7 +3264,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                         <input type="hidden" name="jenis_sewa" value="<?= esc($rental['jenis_sewa']) ?>">
                         <input type="hidden" name="whatsapp" value="<?= esc($rental['whatsapp']) ?>">
                         <input type="hidden" name="total_laptop" value="<?= esc($rental['total_laptop']) ?>">
-                        <input type="hidden" name="kode_laptop" value="<?= esc($rental['laptop_id']) ?>">
+                        <!-- Pilihan unit laptop dipindah ke kartu "Unit Laptop Perpanjangan" (select name="kode_laptop") -->
                         <input type="hidden" name="nama_pribadi" value="<?= esc($rental['nama_pribadi']) ?>">
                         <input type="hidden" name="nama_perusahaan" value="<?= esc($rental['nama_perusahaan']) ?>">
                         <input type="hidden" name="nik_pribadi" value="<?= esc($rental['nik_pribadi']) ?>">
@@ -3359,8 +3359,46 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             };
                             var extendPriceRanges = <?= json_encode($priceRangesExt) ?>;
                             var extendQty = <?= (int)($rental['total_laptop'] ?? 1) ?>;
+                            var extendCurrentLaptop = <?= json_encode((string) ($rental['laptop_id'] ?? '')) ?>;
+                            var extendJenisSewa = <?= json_encode((string) ($rental['jenis_sewa'] ?? 'pribadi')) ?>;
+                            var extendLaptopPrice = {}; // cache harga: "kode|hari" -> tarif per hari
+
+                            function onExtendLaptopChange() {
+                                var sel  = document.getElementById('extend_kode_laptop');
+                                var info = document.getElementById('extend_laptop_info');
+                                if (!sel) return;
+                                var kode = sel.value;
+                                var stok = sel.options[sel.selectedIndex] ? (parseInt(sel.options[sel.selectedIndex].getAttribute('data-stok')) || 0) : 0;
+                                if (info) {
+                                    info.innerHTML = (kode === extendCurrentLaptop)
+                                        ? 'Unit sama seperti sewa berjalan.'
+                                        : 'Unit diganti ke <strong>' + kode + '</strong>. Pastikan unit lama ditarik dan stok gudang disesuaikan.'
+                                          + (stok <= 0 ? ' <span class="text-danger font-weight-bold">Stok unit ini 0!</span>' : '');
+                                }
+                                extendPriceManuallyEdited = false;
+                                var days = parseInt((document.getElementById('extend_extend_days') || {}).value) || 0;
+                                if (days > 0 && kode !== extendCurrentLaptop) fetchExtendPrice(kode, days);
+                                else updateExtendPrice();
+                            }
+
+                            function fetchExtendPrice(kode, days) {
+                                fetch(`<?= site_url('erp/rentals/getPriceByDuration') ?>?days=${days}&kode_laptop=${encodeURIComponent(kode)}&jenis_sewa=${encodeURIComponent(extendJenisSewa)}`)
+                                    .then(function(r) { return r.json(); })
+                                    .then(function(d) { extendLaptopPrice[kode + '|' + days] = (d.status === 'success') ? (parseInt(d.price_per_unit) || 0) : 0; })
+                                    .catch(function() { extendLaptopPrice[kode + '|' + days] = 0; })
+                                    .then(function() { updateExtendPrice(); });
+                            }
 
                             function getExtendPrice(days) {
+                                // Unit diganti: tarif mengikuti laptop yang dipilih (diambil dari server)
+                                var selExt = document.getElementById('extend_kode_laptop');
+                                var kodeExt = selExt ? selExt.value : extendCurrentLaptop;
+                                if (kodeExt && kodeExt !== extendCurrentLaptop) {
+                                    var keyExt = kodeExt + '|' + days;
+                                    if (extendLaptopPrice[keyExt] === undefined) { fetchExtendPrice(kodeExt, days); return 0; }
+                                    return extendLaptopPrice[keyExt];
+                                }
+
                                 var price = 0, found = false;
                                 extendPriceRanges.forEach(function(r) {
                                     var min = parseInt(r.min_qty) || 0;
@@ -3659,6 +3697,51 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                             <div style="font-size:11px; color:#64748b; font-weight:600; text-transform:uppercase; letter-spacing:0.5px;">Periode Berjalan</div>
                                             <div class="font-weight-bold text-dark" style="font-size:12.5px;">
                                                 <?= date('d M Y', strtotime($rental['invoice_date'])) ?> &rarr; <span class="text-danger"><?= date('d M Y', strtotime($rental['invoice_due_date'])) ?></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Card 1b: Pilihan Unit Laptop (bisa ganti/upgrade unit) -->
+                            <div class="edit-section-card">
+                                <div class="edit-section-header">
+                                    <h6 class="edit-section-title">
+                                        <i class="feather icon-monitor text-primary"></i> Unit Laptop Perpanjangan
+                                    </h6>
+                                    <span class="badge badge-light-primary font-weight-bold" style="font-size: 11px;">Bisa ganti unit</span>
+                                </div>
+                                <div class="edit-section-body">
+                                    <div class="row">
+                                        <div class="col-md-7">
+                                            <div class="form-group mb-2">
+                                                <label for="extend_kode_laptop">Laptop yang Dipakai <span class="text-danger">*</span></label>
+                                                <select class="form-control select2" name="kode_laptop" id="extend_kode_laptop" onchange="onExtendLaptopChange()" required>
+                                                    <?php
+                                                    $laptopSaatIni = (string) ($rental['laptop_id'] ?? '');
+                                                    $adaSaatIni = false;
+                                                    foreach (($laptops ?? []) as $lap):
+                                                        $kodeLap  = (string) ($lap['kode_laptop'] ?? '');
+                                                        $isCurrent = ($kodeLap === $laptopSaatIni);
+                                                        $stokLap   = (int) ($lap['stok'] ?? 0);
+                                                        if ($isCurrent) $adaSaatIni = true;
+                                                        if (!$isCurrent && $stokLap <= 0) continue;
+                                                    ?>
+                                                        <option value="<?= esc($kodeLap) ?>" data-stok="<?= $stokLap ?>" <?= $isCurrent ? 'selected' : '' ?>>
+                                                            <?= esc($kodeLap) ?> — <?= esc($lap['nama_laptop'] ?? '') ?><?= $isCurrent ? ' (unit saat ini)' : '' ?> · stok <?= $stokLap ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                    <?php if (!$adaSaatIni && $laptopSaatIni !== ''): ?>
+                                                        <option value="<?= esc($laptopSaatIni) ?>" data-stok="0" selected><?= esc($laptopSaatIni) ?> (unit saat ini)</option>
+                                                    <?php endif; ?>
+                                                </select>
+                                                <small class="text-muted" style="font-size: 11px;">Default unit yang sedang disewa. Ganti kalau penyewa tukar/upgrade unit — harga per hari menyesuaikan otomatis.</small>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-5">
+                                            <label class="d-block">&nbsp;</label>
+                                            <div id="extend_laptop_info" class="alert alert-light border py-2 px-3 mb-0" style="font-size: 12px;">
+                                                Unit sama seperti sewa berjalan.
                                             </div>
                                         </div>
                                     </div>
