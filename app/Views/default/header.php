@@ -459,15 +459,16 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
 
                                                 const wrapAgen = document.createElement("div");
                                                 wrapAgen.className = "avatar-wrapper";
-                                                wrapAgen.title = namaAgen + " (Agen AI) — " + (item["agent_role"] || "")
-                                                    + (tugas ? " · " + tugas : "");
+                                                wrapAgen.title = namaAgen;   // cukup nama pendek (mis. "Tanto")
+                                                const inisial = (namaAgen || "?").trim().charAt(0).toUpperCase();
                                                 wrapAgen.innerHTML =
                                                     '<svg width="35" height="35" viewBox="0 0 35 35" style="display:block;">' +
                                                         '<circle cx="17.5" cy="17.5" r="16.5" fill="' + warna + '" opacity="0.16"></circle>' +
                                                         '<circle cx="17.5" cy="17.5" r="16.5" fill="none" stroke="' + warna + '" stroke-width="1.4"></circle>' +
-                                                        '<g transform="translate(6.4,7) scale(0.92)">' +
+                                                        '<g transform="translate(7.6,8.2) scale(0.82)">' +
                                                             '<path d="M10 1 L3 4 L5 9 L7.5 7.6 V21 H16.5 V7.6 L19 9 L21 4 L14 1 C13 3 11 3 10 1 Z" fill="' + warna + '"></path>' +
                                                         '</g>' +
+                                                        '<text x="17.5" y="16.4" text-anchor="middle" font-family="Plus Jakarta Sans,Arial,sans-serif" font-size="11" font-weight="800" fill="#fff">' + inisial + '</text>' +
                                                     '</svg>';
 
                                                 const dotAgen = document.createElement("span");
