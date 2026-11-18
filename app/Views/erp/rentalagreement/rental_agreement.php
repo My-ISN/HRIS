@@ -71,6 +71,7 @@ $current_deposit_standar = isset($rental_deposit_standar) ? (int)$rental_deposit
       </div>
       <div class="card-body" style="padding:20px 24px;">
         <form id="form-admin-fee">
+          <?= csrf_field() ?>
           <div class="form-group mb-2">
             <label style="font-size:12px; font-weight:600; color:#475569; margin-bottom:6px; display:block;">
               Nominal Biaya Administrasi <span class="text-danger">*</span>
@@ -114,6 +115,7 @@ $current_deposit_standar = isset($rental_deposit_standar) ? (int)$rental_deposit
       </div>
       <div class="card-body" style="padding:20px 24px;">
         <form id="form-deposit-fee">
+          <?= csrf_field() ?>
           <!-- Deposit KTP Saja (Praktis) -->
           <div class="form-group mb-3">
             <label style="font-size:12px; font-weight:600; color:#475569; margin-bottom:6px; display:block;">

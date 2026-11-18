@@ -166,6 +166,7 @@ foreach ($templates as $t) {
         </a>
       </div>
       <form id="formTemplate" onsubmit="submitTemplate(event)">
+        <?= csrf_field() ?>
         <input type="hidden" name="id" id="tpl_id">
         <div class="card-body">
           <div class="row">
@@ -229,6 +230,7 @@ foreach ($templates as $t) {
         </a>
       </div>
       <form id="formIndicator" onsubmit="submitIndicator(event)">
+        <?= csrf_field() ?>
         <input type="hidden" name="id" id="ind_id">
         <div class="card-body">
           <div class="row">

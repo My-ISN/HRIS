@@ -116,6 +116,7 @@ foreach ($allIndicators as $ind) {
 
 <!-- Main Form with Grouped Cards in Responsive Columns -->
 <form id="formIndicatorsSelection">
+  <?= csrf_field() ?>
   <input type="hidden" name="template_id" value="<?= $template['id'] ?>">
 
   <div class="row">
