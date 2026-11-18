@@ -563,6 +563,8 @@ $(document).ready(function() {
   xin_table = $('#xin_table').DataTable({
     processing: true,
     serverSide: false,
+    scrollX: true,
+    autoWidth: false,
     ajax: {
       url: '<?= site_url('erp/employees/employees_list'); ?>',
       type: 'GET',
@@ -742,3 +744,30 @@ function submitBulkAction() {
     hrRaw.value = unformatted;
   });
 </script>
+<style>
+/* Fix Task #5970: Responsive horizontal scroll for employee table on tablet & mobile */
+.box-datatable.table-responsive {
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+  width: 100%;
+}
+#xin_table_wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+#xin_table {
+  width: 100% !important;
+  min-width: 760px;
+}
+@media (max-width: 991.98px) {
+  .box-datatable {
+    border-radius: 8px;
+    box-shadow: inset -4px 0 6px -4px rgba(0,0,0,0.08);
+  }
+  #xin_table th, #xin_table td {
+    white-space: nowrap;
+    padding: 8px 10px !important;
+    font-size: 13px;
+  }
+}
+</style>
