@@ -1297,6 +1297,7 @@ class Invoices extends BaseController
 				$result = $InvoicesModel->update($id, $data);
 				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
+					$this->syncRentalPaymentStatus($id, $status);
 					$Return['result'] = lang('Success.ci_invoice_status_updated_msg');
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg');
@@ -1407,6 +1408,32 @@ class Invoices extends BaseController
 			}
 			log_message('error', 'PAY_WITH_FLIP FAILED: ' . $error_msg);
 			return redirect()->back()->with('error', $error_msg);
+		}
+	}
+
+	/**
+	 * Sinkronisasi otomatis status_pembayaran di ci_rentals berdasarkan status invoice
+	 */
+	private function syncRentalPaymentStatus($invoiceId, $status)
+	{
+		try {
+			$InvoicesModel = new InvoicesModel();
+			$inv = $InvoicesModel->find($invoiceId);
+			if ($inv) {
+				$db = \Config\Database::connect();
+				$newStatusBayar = ($status == 1) ? 'sudah' : 'belum';
+				if (!empty($inv['rental_id'])) {
+					$db->table('ci_rentals')
+						->where('rental_id', $inv['rental_id'])
+						->update(['status_pembayaran' => $newStatusBayar]);
+				} elseif (!empty($inv['invoice_number'])) {
+					$db->table('ci_rentals')
+						->where('invoice_number', $inv['invoice_number'])
+						->update(['status_pembayaran' => $newStatusBayar]);
+				}
+			}
+		} catch (\Throwable $e) {
+			log_message('error', 'syncRentalPaymentStatus error: ' . $e->getMessage());
 		}
 	}
 }
