@@ -897,6 +897,9 @@ class Timesheet extends BaseController
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		$staff_param = $this->request->getGet('user') ?? $this->request->getGet('staff');
 		$date_param  = $this->request->getGet('date');
+		$start_date  = $this->request->getGet('start_date');
+		$end_date    = $this->request->getGet('end_date');
+		$search_name = trim((string)($this->request->getGet('search_name') ?? ''));
 
 		if ($user_info['user_type'] == 'staff' && !in_array('all_employee_monthly_report', staff_role_resource())) {
 			$builder = $TimesheetModel->where('employee_id', $usession['sup_user_id']);
@@ -916,8 +919,32 @@ class Timesheet extends BaseController
 				}
 			}
 		}
+
+		// Pencarian nama karyawan (Task #5960)
+		if (!empty($search_name) && $builder) {
+			$userSearchBuilder = $UsersModel->groupStart()
+				->like('first_name', $search_name)
+				->orLike('last_name', $search_name)
+				->groupEnd();
+			$matched_users = $userSearchBuilder->findAll();
+			$matched_ids   = array_column($matched_users, 'user_id');
+			if (!empty($matched_ids)) {
+				$builder->whereIn('employee_id', $matched_ids);
+			} else {
+				$builder->where('employee_id', -1); // Tidak ada karyawan yang cocok
+			}
+		}
+
 		if ($builder) {
-			if (!empty($date_param)) {
+			// Filter rentang tanggal atau tanggal tunggal (Task #5960)
+			if (!empty($start_date) && !empty($end_date)) {
+				$builder->where('attendance_date >=', $start_date)
+				        ->where('attendance_date <=', $end_date);
+			} elseif (!empty($start_date)) {
+				$builder->where('attendance_date >=', $start_date);
+			} elseif (!empty($end_date)) {
+				$builder->where('attendance_date <=', $end_date);
+			} elseif (!empty($date_param)) {
 				$builder->where('attendance_date', $date_param);
 			}
 			$get_data = $builder->orderBy('attendance_date', 'DESC')->orderBy('time_attendance_id', 'DESC')->findAll();

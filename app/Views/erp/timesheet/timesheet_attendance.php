@@ -219,6 +219,35 @@ if ($user['user_type'] == 'staff') {
   });
 </script>
 
+<!-- Filter Rentang Tanggal & Pencarian Nama (Task #5960) -->
+<div class="card mb-3" style="border-radius:12px;border:none;box-shadow:0 1px 4px rgba(0,0,0,.06);">
+  <div class="card-body py-3">
+    <div class="d-flex align-items-center gap-2 flex-wrap" style="gap:10px;">
+      <div style="flex:1; min-width:200px;">
+        <div class="input-group input-group-sm">
+          <div class="input-group-prepend">
+            <span class="input-group-text bg-light border-right-0" style="border-radius:8px 0 0 8px; border-color:#e2e8f0;"><i class="feather icon-search text-muted"></i></span>
+          </div>
+          <input type="text" id="filter_search_name" class="form-control form-control-sm border-left-0" placeholder="Cari nama karyawan..." style="border-radius:0 8px 8px 0;border-color:#e2e8f0;font-size:13px;height:38px;" />
+        </div>
+      </div>
+      <div style="width:160px;">
+        <input type="date" id="filter_start_date" class="form-control form-control-sm" title="Tanggal Mulai" style="border-radius:8px;padding:6px 12px;border:1.5px solid #e2e8f0;font-size:13px;height:38px;" />
+      </div>
+      <span class="text-muted font-weight-bold" style="font-size:12px;">s/d</span>
+      <div style="width:160px;">
+        <input type="date" id="filter_end_date" class="form-control form-control-sm" title="Tanggal Akhir" style="border-radius:8px;padding:6px 12px;border:1.5px solid #e2e8f0;font-size:13px;height:38px;" />
+      </div>
+      <button type="button" id="btn_apply_filter" class="btn btn-primary btn-sm" style="border-radius:8px;padding:7px 16px;font-weight:600;height:38px;">
+        <i class="feather icon-filter mr-1"></i>Filter
+      </button>
+      <button type="button" id="btn_reset_filter" class="btn btn-light btn-sm" style="border-radius:8px;padding:7px 14px;font-weight:600;height:38px;border:1px solid #e2e8f0;">
+        <i class="feather icon-refresh-cw mr-1"></i>Reset
+      </button>
+    </div>
+  </div>
+</div>
+
 <div class="card user-profile-list">
   <div id="accordion">
     <div class="card-header">
@@ -233,10 +262,10 @@ if ($user['user_type'] == 'staff') {
         <thead>
           <tr>
             <th><?= lang('Dashboard.dashboard_employee'); ?></th>
-            <th><?= lang('Main.xin_e_details_date'); ?></th>
+            <th><i class="feather icon-calendar mr-1"></i> <?= lang('Main.xin_e_details_date'); ?></th>
             <th><?= lang('Main.dashboard_xin_status'); ?></th>
-            <th>Clock In</th>
-            <th>Clock Out</th>
+            <th><i class="feather icon-clock mr-1"></i> Clock In</th>
+            <th><i class="feather icon-clock mr-1"></i> Clock Out</th>
             <th>Break Out</th>
             <th>Break In</th>
             <th><?= lang('Attendance.dashboard_late'); ?></th>
@@ -256,6 +285,11 @@ $(document).ready(function(){
   var filterDate  = urlParams.get('date')  || '';
   var filterStaff = urlParams.get('staff') || '';
 
+  if (filterDate) {
+    $('#filter_start_date').val(filterDate);
+    $('#filter_end_date').val(filterDate);
+  }
+
   if (filterDate || filterStaff) {
     // Tunggu DataTable di-init oleh global JS, lalu reload dengan filter
     var checkDT = setInterval(function(){
@@ -273,6 +307,44 @@ $(document).ready(function(){
       }
     }, 300);
   }
+
+  // Terapkan filter rentang tanggal & pencarian nama
+  $('#btn_apply_filter').on('click', function() {
+    var searchName = $('#filter_search_name').val().trim();
+    var startDate  = $('#filter_start_date').val();
+    var endDate    = $('#filter_end_date').val();
+
+    var baseUrl = '<?= site_url("erp/timesheet/update_attendance_list") ?>';
+    var params  = [];
+    if (searchName) params.push('search_name=' + encodeURIComponent(searchName));
+    if (startDate)  params.push('start_date='  + encodeURIComponent(startDate));
+    if (endDate)    params.push('end_date='    + encodeURIComponent(endDate));
+    var ajaxUrl = baseUrl + (params.length ? '?' + params.join('&') : '');
+
+    if ($.fn.dataTable && $.fn.dataTable.isDataTable('#xin_table')) {
+      var dt = $('#xin_table').DataTable();
+      dt.ajax.url(ajaxUrl).load();
+    }
+  });
+
+  // Reset filter
+  $('#btn_reset_filter').on('click', function() {
+    $('#filter_search_name').val('');
+    $('#filter_start_date').val('');
+    $('#filter_end_date').val('');
+    var baseUrl = '<?= site_url("erp/timesheet/update_attendance_list") ?>';
+    if ($.fn.dataTable && $.fn.dataTable.isDataTable('#xin_table')) {
+      var dt = $('#xin_table').DataTable();
+      dt.ajax.url(baseUrl).load();
+    }
+  });
+
+  // Enter to filter
+  $('#filter_search_name').on('keypress', function(e) {
+    if (e.which === 13) {
+      $('#btn_apply_filter').click();
+    }
+  });
   
   // Re-init tooltips on every draw
   $('#xin_table').on('draw.dt', function() {
