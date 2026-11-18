@@ -998,8 +998,19 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
         padding: 0 !important;
     }
 
+    /* Fix: Prevent profile dropdown from being clipped by parent containers */
+    .pc-header,
+    .pc-header .header-wrapper,
+    .pc-header .pc-mob-drp,
+    .pc-header .pc-h-item,
+    .pc-header .pc-h-item.dropdown {
+        overflow: visible !important;
+        position: relative;
+    }
+
     /* Modern Premium Dropdown Container */
     .pc-header .dropdown-menu {
+        z-index: 1060 !important;
         background: var(--nav-dropdown-bg) !important;
         border: 1px solid var(--nav-dropdown-border) !important;
         border-radius: 14px !important;
