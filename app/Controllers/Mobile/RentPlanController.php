@@ -3606,4 +3606,121 @@ class RentPlanController extends BaseMobileController
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
     }
+
+    /**
+     * Endpoint API rekap riwayat perpanjangan sewa (ci_rental_billings)
+     * GET /mobileapi/get_rental_extensions
+     */
+    public function get_rental_extensions()
+    {
+        try {
+            $db = \Config\Database::connect();
+            $rentalId = $this->request->getVar('rental_id');
+            $status   = $this->request->getVar('status');
+            $limit    = (int)($this->request->getVar('limit') ?? 50);
+            $limit    = max(1, min(200, $limit));
+
+            $builder = $db->table('ci_rental_billings b')
+                ->select('b.billing_id, b.rental_id, r.invoice_number, r.nama_pribadi, r.nama_perusahaan, r.whatsapp, b.period_no, b.period_total, b.period_start, b.period_end, b.issue_date, b.due_date, b.amount, b.status, b.paid_at, b.paid_method, b.payment_url')
+                ->join('ci_rentals r', 'b.rental_id = r.rental_id', 'left');
+
+            if (!empty($rentalId)) {
+                $builder->where('b.rental_id', (int)$rentalId);
+            }
+            if (!empty($status)) {
+                $builder->where('b.status', $status);
+            }
+
+            $list = $builder->orderBy('b.billing_id', 'DESC')->limit($limit)->get()->getResultArray();
+
+            foreach ($list as &$item) {
+                $clientName = !empty($item['nama_pribadi']) ? $item['nama_pribadi'] : ($item['nama_perusahaan'] ?? '-');
+                $item['client_name'] = $clientName;
+                $item['formatted_amount'] = 'Rp ' . number_format((float)($item['amount'] ?? 0), 0, ',', '.');
+            }
+
+            return $this->respond([
+                'status'  => true,
+                'message' => 'Data perpanjangan sewa berhasil dimuat',
+                'total'   => count($list),
+                'data'    => $list,
+            ]);
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Endpoint API rekap deposit & jaminan sewa client
+     * GET /mobileapi/get_rental_deposits
+     */
+    public function get_rental_deposits()
+    {
+        try {
+            $db = \Config\Database::connect();
+            $statusDeposit = $this->request->getVar('status_deposit');
+            $jenisSewa     = $this->request->getVar('jenis_sewa');
+            $search        = trim($this->request->getVar('search') ?? '');
+            $limit         = (int)($this->request->getVar('limit') ?? 50);
+            $limit         = max(1, min(200, $limit));
+
+            $builder = $db->table('ci_rentals')
+                ->select('rental_id, invoice_number, nama_pribadi, nama_perusahaan, whatsapp, jenis_sewa, total_laptop, jumlah_deposit, status_deposit, status, invoice_date, invoice_due_date')
+                ->where('jumlah_deposit >', 0);
+
+            if (!empty($statusDeposit)) {
+                $builder->where('status_deposit', $statusDeposit);
+            }
+            if (!empty($jenisSewa)) {
+                $builder->where('jenis_sewa', $jenisSewa);
+            }
+            if (!empty($search)) {
+                $builder->groupStart()
+                    ->like('nama_pribadi', $search)
+                    ->orLike('nama_perusahaan', $search)
+                    ->orLike('invoice_number', $search)
+                    ->orLike('whatsapp', $search)
+                    ->groupEnd();
+            }
+
+            $list = $builder->orderBy('rental_id', 'DESC')->limit($limit)->get()->getResultArray();
+
+            $totalDeposit     = 0.0;
+            $totalUnreturned  = 0.0;
+            $totalReturned    = 0.0;
+            $countUnreturned  = 0;
+
+            foreach ($list as &$item) {
+                $dep = (float)($item['jumlah_deposit'] ?? 0);
+                $isReturned = ($item['status_deposit'] ?? 'belum') === 'sudah';
+                $totalDeposit += $dep;
+
+                if ($isReturned) {
+                    $totalReturned += $dep;
+                } else {
+                    $totalUnreturned += $dep;
+                    $countUnreturned++;
+                }
+
+                $item['client_name'] = !empty($item['nama_pribadi']) ? $item['nama_pribadi'] : ($item['nama_perusahaan'] ?? '-');
+                $item['formatted_deposit'] = 'Rp ' . number_format($dep, 0, ',', '.');
+            }
+
+            return $this->respond([
+                'status'  => true,
+                'message' => 'Data rekap deposit sewa berhasil dimuat',
+                'summary' => [
+                    'total_deposit'        => $totalDeposit,
+                    'total_unreturned'     => $totalUnreturned,
+                    'total_returned'       => $totalReturned,
+                    'count_unreturned'     => $countUnreturned,
+                    'formatted_unreturned' => 'Rp ' . number_format($totalUnreturned, 0, ',', '.'),
+                ],
+                'total'   => count($list),
+                'data'    => $list,
+            ]);
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
 }

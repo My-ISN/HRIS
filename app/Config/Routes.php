@@ -1494,6 +1494,8 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->post('bot/handoff-selesai', 'MobileApi::bot_handoff_selesai');
 	$routes->get('get_rent_plan_detail', 'MobileApi::get_rent_plan_detail');
 	$routes->get('get_rentals_summary', 'MobileApi::get_rentals_summary');
+	$routes->get('get_rental_extensions', 'MobileApi::get_rental_extensions');
+	$routes->get('get_rental_deposits', 'MobileApi::get_rental_deposits');
 	$routes->post('update_rent_plan_status', 'MobileApi::update_rent_plan_status');
 	$routes->post('update_rent_plan_detail', 'MobileApi::update_rent_plan_detail');
 	$routes->get('get_customer_dashboard', 'MobileApi::get_customer_dashboard');
