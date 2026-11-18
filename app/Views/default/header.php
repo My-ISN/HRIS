@@ -998,8 +998,17 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
         padding: 0 !important;
     }
 
+    /* Header selalu fixed/sticky di bagian atas dan tidak hilang saat di-scroll */
+    .pc-header {
+        position: fixed !important;
+        top: 0;
+        left: 0 !important;
+        right: 0 !important;
+        z-index: 1029 !important;
+        overflow: visible !important;
+    }
+
     /* Fix: Prevent profile dropdown from being clipped by parent containers */
-    .pc-header,
     .pc-header .header-wrapper,
     .pc-header .pc-mob-drp,
     .pc-header .pc-h-item,
