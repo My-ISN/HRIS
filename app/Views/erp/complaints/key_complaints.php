@@ -22,6 +22,46 @@ if($user_info['user_type'] == 'staff'){
 */
 $get_animate = '';
 ?>
+
+<style>
+/* Stat Cards Styles like Bugs */
+.exp-stat-card { background:#fff; border-radius:12px; padding:16px 20px; box-shadow:0 1px 5px rgba(0,0,0,.07); border: none; }
+.exp-stat-label { font-size:11px; color:#8492a6; }
+.exp-stat-value { font-size:22px; font-weight:700; margin-top:4px; }
+.exp-stat-sub   { font-size:11px; color:#8492a6; margin-top:2px; }
+</style>
+
+<!-- Statistics Overview Cards (.exp-stat-card) -->
+<div class="row mb-3">
+    <div class="col-xl col-md-3 col-sm-6 mb-2">
+        <div class="exp-stat-card">
+            <div class="exp-stat-label">Total Komplain</div>
+            <div class="exp-stat-value text-primary" id="card-total-complaints"><?= number_format($total_complaints ?? 0, 0, ',', '.') ?></div>
+            <div class="exp-stat-sub">Semua aduan terdaftar</div>
+        </div>
+    </div>
+    <div class="col-xl col-md-3 col-sm-6 mb-2">
+        <div class="exp-stat-card">
+            <div class="exp-stat-label">Menunggu (Pending)</div>
+            <div class="exp-stat-value" style="color: #ffa940;" id="card-pending-complaints"><?= number_format($pending_complaints ?? 0, 0, ',', '.') ?></div>
+            <div class="exp-stat-sub">Belum diproses</div>
+        </div>
+    </div>
+    <div class="col-xl col-md-3 col-sm-6 mb-2">
+        <div class="exp-stat-card">
+            <div class="exp-stat-label">Disetujui / Selesai</div>
+            <div class="exp-stat-value" style="color: #10b981;" id="card-accepted-complaints"><?= number_format($accepted_complaints ?? 0, 0, ',', '.') ?></div>
+            <div class="exp-stat-sub">Telah disetujui / ditangani</div>
+        </div>
+    </div>
+    <div class="col-xl col-md-3 col-sm-6 mb-2">
+        <div class="exp-stat-card">
+            <div class="exp-stat-label">Ditolak</div>
+            <div class="exp-stat-value" style="color: #ef4444;" id="card-rejected-complaints"><?= number_format($rejected_complaints ?? 0, 0, ',', '.') ?></div>
+            <div class="exp-stat-sub">Aduan ditolak</div>
+        </div>
+    </div>
+</div>
 <?php if(in_array('complaint2',staff_role_resource()) || $user_info['user_type'] == 'company') {?>
 <div id="add_form" class="collapse add-form" data-parent="#accordion" style="">
   <?php $attributes = array('name' => 'add_complaint', 'id' => 'xin-form', 'autocomplete' => 'off');?>

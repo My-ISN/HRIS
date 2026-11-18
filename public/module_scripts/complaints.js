@@ -23,6 +23,15 @@ $(document).ready(function() {
 		$('[data-toggle="tooltip"]').tooltip();          
 		}
     });
+
+	$('#xin_table').on('xhr.dt', function (e, settings, json, xhr) {
+		if (json) {
+			if (json.total_complaints !== undefined) $('#card-total-complaints').text(json.total_complaints);
+			if (json.pending_complaints !== undefined) $('#card-pending-complaints').text(json.pending_complaints);
+			if (json.accepted_complaints !== undefined) $('#card-accepted-complaints').text(json.accepted_complaints);
+			if (json.rejected_complaints !== undefined) $('#card-rejected-complaints').text(json.rejected_complaints);
+		}
+	});
 	
 	/* Delete data */
 	$("#delete_record").submit(function(e){

@@ -54,6 +54,14 @@ class Complaints extends BaseController {
 				return redirect()->to(site_url('erp/desk'));
 			}
 		}
+
+		$ComplaintsModel = new ComplaintsModel();
+		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+		$data['total_complaints']    = $ComplaintsModel->where('company_id', $company_id)->countAllResults();
+		$data['pending_complaints']  = $ComplaintsModel->where('company_id', $company_id)->where('status', 0)->countAllResults();
+		$data['accepted_complaints'] = $ComplaintsModel->where('company_id', $company_id)->where('status', 1)->countAllResults();
+		$data['rejected_complaints'] = $ComplaintsModel->where('company_id', $company_id)->where('status', 2)->countAllResults();
+
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
 		$data['title'] = lang('Dashboard.left_complaints').' | '.$xin_system['application_name'];
 		$data['path_url'] = 'complaints';
@@ -293,12 +301,30 @@ class Complaints extends BaseController {
 			);
 			
 		}
-          $output = array(
-               //"draw" => $draw,
-			   "data" => $data
-            );
-          echo json_encode($output);
-          exit();
+		$total_complaints    = count($get_data);
+		$pending_complaints  = 0;
+		$accepted_complaints = 0;
+		$rejected_complaints = 0;
+		foreach ($get_data as $item) {
+			if ($item['status'] == 0) {
+				$pending_complaints++;
+			} else if ($item['status'] == 1) {
+				$accepted_complaints++;
+			} else if ($item['status'] == 2) {
+				$rejected_complaints++;
+			}
+		}
+
+		$output = array(
+			//"draw" => $draw,
+			"data" => $data,
+			"total_complaints" => $total_complaints,
+			"pending_complaints" => $pending_complaints,
+			"accepted_complaints" => $accepted_complaints,
+			"rejected_complaints" => $rejected_complaints,
+		);
+		echo json_encode($output);
+		exit();
      }
 	// read record
 	public function read_complaints()
