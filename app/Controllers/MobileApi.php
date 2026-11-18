@@ -137,6 +137,7 @@ class MobileApi extends BaseMobileController
 
         // RentPlanController
         'get_rent_plans'            => \App\Controllers\Mobile\RentPlanController::class,
+        'get_rentals_summary'       => \App\Controllers\Mobile\RentPlanController::class,
         'get_order_history'         => \App\Controllers\Mobile\RentPlanController::class,
 
         // HandoffNotifController — antrean "ada pesan yang harus dibalas"

@@ -607,6 +607,112 @@ class RentPlanController extends BaseMobileController
         }
     }
 
+    /**
+     * Endpoint API rekap status sewa aktif dan jatuh tempo untuk dashboard (Task #5959)
+     * GET /mobileapi/get_rentals_summary
+     */
+    public function get_rentals_summary()
+    {
+        try {
+            $db = \Config\Database::connect();
+            $today = date('Y-m-d');
+            $tomorrow = date('Y-m-d', strtotime('+1 day'));
+
+            // 1. Total Semua Sewa Tercatat
+            $totalAll = $db->table('ci_rentals')->countAllResults();
+
+            // 2. Status Breakdown
+            $statusCounts = $db->query(
+                "SELECT status, COUNT(*) as total 
+                 FROM ci_rentals 
+                 GROUP BY status"
+            )->getResultArray();
+
+            $statusMap = [];
+            foreach ($statusCounts as $sc) {
+                $statusMap[$sc['status'] ?? 'unknown'] = (int)$sc['total'];
+            }
+
+            // 3. Sewa Aktif (bukan completed, cancelled, masalah, returned, selesai)
+            $activeBuilder = $db->table('ci_rentals')
+                ->whereNotIn('COALESCE(status, "")', ['completed', 'cancelled', 'masalah', 'returned', 'selesai']);
+            $totalActive = $activeBuilder->countAllResults();
+
+            // 4. Sewa Jatuh Tempo (Overdue: due date < today dan masih aktif)
+            $overdueQuery = $db->query(
+                "SELECT rental_id, invoice_number, jenis_sewa, nama_pribadi, nama_perusahaan, 
+                        whatsapp, total_laptop, invoice_due_date, status, tanggal_kirim, lama_sewa,
+                        DATEDIFF(?, invoice_due_date) as days_overdue
+                 FROM ci_rentals
+                 WHERE COALESCE(status, '') NOT IN ('completed', 'cancelled', 'masalah', 'returned', 'selesai')
+                   AND invoice_due_date IS NOT NULL 
+                   AND invoice_due_date != '' 
+                   AND invoice_due_date != '0000-00-00'
+                   AND DATE(invoice_due_date) < ?
+                 ORDER BY invoice_due_date ASC",
+                [$today, $today]
+            );
+            $overdueList = $overdueQuery ? $overdueQuery->getResultArray() : [];
+            $totalOverdue = count($overdueList);
+
+            // 5. Sewa Jatuh Tempo Hari Ini (Due Today)
+            $dueTodayQuery = $db->query(
+                "SELECT rental_id, invoice_number, jenis_sewa, nama_pribadi, nama_perusahaan, 
+                        whatsapp, total_laptop, invoice_due_date, status
+                 FROM ci_rentals
+                 WHERE COALESCE(status, '') NOT IN ('completed', 'cancelled', 'masalah', 'returned', 'selesai')
+                   AND DATE(invoice_due_date) = ?",
+                [$today]
+            );
+            $dueTodayList = $dueTodayQuery ? $dueTodayQuery->getResultArray() : [];
+            $totalDueToday = count($dueTodayList);
+
+            // 6. Sewa Jatuh Tempo H-1 (Due Tomorrow)
+            $dueH1Query = $db->query(
+                "SELECT rental_id, invoice_number, jenis_sewa, nama_pribadi, nama_perusahaan, 
+                        whatsapp, total_laptop, invoice_due_date, status
+                 FROM ci_rentals
+                 WHERE COALESCE(status, '') NOT IN ('completed', 'cancelled', 'masalah', 'returned', 'selesai')
+                   AND DATE(invoice_due_date) = ?",
+                [$tomorrow]
+            );
+            $dueH1List = $dueH1Query ? $dueH1Query->getResultArray() : [];
+            $totalDueH1 = count($dueH1List);
+
+            // Helper format nama penyewa
+            $formatList = function($list) {
+                return array_map(function($item) {
+                    $clientName = ($item['jenis_sewa'] === 'perusahaan') 
+                        ? ($item['nama_perusahaan'] ?: $item['nama_pribadi'])
+                        : ($item['nama_pribadi'] ?: $item['nama_perusahaan']);
+                    $item['client_name'] = $clientName ?: 'Penyewa #' . $item['rental_id'];
+                    return $item;
+                }, $list);
+            };
+
+            $summary = [
+                'status' => true,
+                'data' => [
+                    'summary' => [
+                        'total_rentals'     => $totalAll,
+                        'total_active'      => $totalActive,
+                        'total_overdue'     => $totalOverdue,
+                        'total_due_today'   => $totalDueToday,
+                        'total_due_h1'      => $totalDueH1,
+                        'status_breakdown'  => $statusMap,
+                    ],
+                    'overdue_rentals'   => $formatList($overdueList),
+                    'due_today_rentals' => $formatList($dueTodayList),
+                    'due_h1_rentals'    => $formatList($dueH1List),
+                ]
+            ];
+
+            return $this->respond($summary);
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
 
     public function get_customer_dashboard()
     {
