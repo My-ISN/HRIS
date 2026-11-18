@@ -1682,6 +1682,9 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
               <i class="feather icon-refresh-cw mr-1"></i> Reset
             </a>
             <?php endif; ?>
+            <a href="<?= site_url('erp/rentals/export-excel') ?>?<?= http_build_query($request->getGet() ?? []) ?>" class="btn btn-success btn-sm" style="border-radius: 8px; font-weight: 600; padding: 7px 16px; font-size: 12px;" target="_blank">
+              <i class="feather icon-download mr-1"></i> Export Excel
+            </a>
           </div>
         </form>
       </div>

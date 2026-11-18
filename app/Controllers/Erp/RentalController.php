@@ -3469,6 +3469,162 @@
             return redirect()->back()->with('success', 'Data rental berhasil diperbarui.');
         }
 
+        /**
+         * Export rekapitulasi data sewa ke format Excel (.xlsx) (Task #5963)
+         * GET /erp/rentals/export-excel
+         */
+        public function export_excel()
+        {
+            $session = \Config\Services::session();
+            if (!$session->has('sup_username')) {
+                return redirect()->to(site_url('erp/login'));
+            }
+
+            $UsersModel = new \App\Models\UsersModel();
+            $usession = $session->get('sup_username');
+            $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+            $db = \Config\Database::connect();
+            $builder = $db->table('ci_rentals r')
+                ->select('r.*')
+                ->orderBy('r.rental_id', 'DESC');
+
+            // Filter Customer
+            if ($user_info['user_type'] === 'customer') {
+                $builder->where('r.renter_id', $user_info['user_id']);
+            }
+
+            // Filter Tanggal
+            $startDate = $this->request->getGet('start_date');
+            $endDate   = $this->request->getGet('end_date');
+            if (!empty($startDate)) {
+                $builder->where('r.invoice_date >=', $startDate);
+            }
+            if (!empty($endDate)) {
+                $builder->where('r.invoice_date <=', $endDate);
+            }
+
+            // Filter Pencarian Client
+            $searchClient = trim((string)($this->request->getGet('search_client') ?? ''));
+            if (!empty($searchClient)) {
+                $builder->groupStart()
+                    ->like('r.nama_pribadi', $searchClient)
+                    ->orLike('r.nama_perusahaan', $searchClient)
+                    ->orLike('r.invoice_number', $searchClient)
+                    ->orLike('r.whatsapp', $searchClient)
+                    ->groupEnd();
+            }
+
+            // Filter Status jika ada
+            $statusFilter = $this->request->getGet('status');
+            if (!empty($statusFilter)) {
+                $builder->where('r.status', $statusFilter);
+            }
+
+            $rentals = $builder->get()->getResultArray();
+
+            $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+            $sheet = $spreadsheet->getActiveSheet();
+            $sheet->setTitle('Rekapitulasi Sewa');
+
+            // Judul Dokumen
+            $sheet->setCellValue('A1', 'LAPORAN REKAPITULASI DATA SEWA LAPTOP');
+            $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
+            $sheet->setCellValue('A2', 'Dicetak pada: ' . date('d-m-Y H:i:s'));
+            $sheet->getStyle('A2')->getFont()->setItalic(true)->setSize(10);
+
+            // Table headers
+            $headers = [
+                'No',
+                'No. Invoice',
+                'Jenis Sewa',
+                'Nama Penyewa / Perusahaan',
+                'No. WhatsApp',
+                'Total Unit',
+                'Tgl Mulai',
+                'Tgl Berakhir',
+                'Lama (Hari)',
+                'Harga Harian (Rp)',
+                'Biaya Kirim (Rp)',
+                'Deposit (Rp)',
+                'Status Sewa',
+                'Status Pembayaran',
+                'Status Deposit',
+                'Tgl Dibuat'
+            ];
+
+            $headerRow = 4;
+            foreach ($headers as $colIdx => $title) {
+                $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 1);
+                $sheet->setCellValue($colLetter . $headerRow, $title);
+            }
+
+            // Styling Header Table
+            $lastColLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(count($headers));
+            $sheet->getStyle("A{$headerRow}:{$lastColLetter}{$headerRow}")->applyFromArray([
+                'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+                'fill' => [
+                    'fillType'   => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                    'startColor' => ['rgb' => '1E293B']
+                ],
+                'alignment' => [
+                    'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
+                    'vertical'   => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
+                ]
+            ]);
+
+            // Data Rows
+            $rowNum = $headerRow + 1;
+            $no = 1;
+            foreach ($rentals as $r) {
+                $clientName = ($r['jenis_sewa'] === 'perusahaan') 
+                    ? ($r['nama_perusahaan'] ?: $r['nama_pribadi'])
+                    : ($r['nama_pribadi'] ?: $r['nama_perusahaan']);
+
+                $sheet->setCellValue('A' . $rowNum, $no++);
+                $sheet->setCellValue('B' . $rowNum, $r['invoice_number'] ?? '-');
+                $sheet->setCellValue('C' . $rowNum, ucfirst($r['jenis_sewa'] ?? '-'));
+                $sheet->setCellValue('D' . $rowNum, $clientName ?? '-');
+                $sheet->setCellValue('E' . $rowNum, $r['whatsapp'] ?? '-');
+                $sheet->setCellValue('F' . $rowNum, (int)($r['total_laptop'] ?? 1));
+                $sheet->setCellValue('G' . $rowNum, $r['invoice_date'] ?? '-');
+                $sheet->setCellValue('H' . $rowNum, $r['invoice_due_date'] ?? '-');
+                $sheet->setCellValue('I' . $rowNum, (int)($r['lama_sewa'] ?? 0));
+                $sheet->setCellValue('J' . $rowNum, (float)($r['harga_harian'] ?? 0));
+                $sheet->setCellValue('K' . $rowNum, (float)($r['biaya_kirim'] ?? 0));
+                $sheet->setCellValue('L' . $rowNum, (float)($r['jumlah_deposit'] ?? 0));
+                $sheet->setCellValue('M' . $rowNum, strtoupper($r['status'] ?? '-'));
+                $sheet->setCellValue('N' . $rowNum, strtoupper($r['payment_status'] ?? '-'));
+                $sheet->setCellValue('O' . $rowNum, strtoupper($r['status_deposit'] ?? '-'));
+                $sheet->setCellValue('P' . $rowNum, $r['created_at'] ?? '-');
+
+                $rowNum++;
+            }
+
+            // Auto-size columns
+            foreach (range(1, count($headers)) as $colIdx) {
+                $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx);
+                $sheet->getColumnDimension($colLetter)->setAutoSize(true);
+            }
+
+            $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+
+            if (ini_get('zlib.output_compression')) {
+                @ini_set('zlib.output_compression', 'Off');
+            }
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+
+            $fileName = 'Rekapitulasi_Sewa_' . date('Ymd_His') . '.xlsx';
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header('Content-Disposition: attachment; filename="' . $fileName . '"');
+            header('Cache-Control: max-age=0');
+
+            $writer->save('php://output');
+            exit();
+        }
+
         public function getPriceByDuration()
         {
             $request     = \Config\Services::request();

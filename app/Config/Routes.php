@@ -1061,6 +1061,7 @@ $routes->get('erp/rentals/sp1/(:num)', 'RentalController::sp1/$1', ['namespace' 
 $routes->get('erp/rentals/sp3/(:num)', 'RentalController::sp3/$1', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/rentals-list/', 'RentalController::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals-list', 'RentalController::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals/export-excel', 'RentalController::export_excel', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/orders-history/', 'RentalController::transactions_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/orders-history', 'RentalController::transactions_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/app-orders/detail/(:num)', 'Orders::app_order_detail/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
