@@ -525,6 +525,14 @@ if ($usession) {
     body.xin-dark textarea {
       background:#334155 !important; border-color:#475569 !important; color:#f1f5f9 !important;
     }
+    /* Fix Task #5968: Penyesuaian modal popup agar tombol aksi (Simpan/Tutup) tidak tertutup navbar */
+    .modal { z-index: 1070 !important; }
+    .modal-backdrop { z-index: 1065 !important; }
+    .modal-dialog { margin-top: 3.5rem !important; margin-bottom: 3.5rem !important; }
+    .modal-content { max-height: calc(100vh - 7rem); display: flex; flex-direction: column; }
+    .modal-body { overflow-y: auto; max-height: calc(100vh - 210px); }
+    .modal-footer { position: sticky; bottom: 0; background: inherit; z-index: 10; border-top: 1px solid rgba(0,0,0,0.08); }
+
     body.xin-dark .modal-content { background:#1e293b !important; color:#f1f5f9 !important; }
     body.xin-dark .modal-header,body.xin-dark .modal-footer { border-color:#334155 !important; }
     body.xin-dark .dropdown-menu { background:#1e293b !important; border-color:#334155 !important; }
