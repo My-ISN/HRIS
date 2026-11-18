@@ -219,11 +219,16 @@ class Leave extends BaseController {
 			}
 			$duration = set_date_format($r['from_date']).' '.lang('Employees.dashboard_to').' '.set_date_format($r['to_date']);
 			$total_days = $idays;
-			// leave status
-			if($r['status']==1): $status = '<span class="badge badge-light-warning">'.lang('Main.xin_pending').'</span>';
-			elseif($r['status']==2): $status = '<span class="badge badge-light-success">'.lang('Main.xin_approved').'</span>';
-			elseif($r['status']==3): $status = '<span class="badge badge-light-danger">'.lang('Main.xin_rejected').'</span>';
-			else: $status = '<span class="badge badge-light-warning">'.lang('Main.xin_pending').'</span>'; endif;
+			// leave status badge (Task #5964)
+			if ($r['status'] == 1) {
+				$status = '<span class="badge badge-light-warning px-2 py-1"><i class="feather icon-clock mr-1"></i>'.lang('Main.xin_pending').'</span>';
+			} elseif ($r['status'] == 2) {
+				$status = '<span class="badge badge-light-success px-2 py-1"><i class="feather icon-check-circle mr-1"></i>'.lang('Main.xin_approved').'</span>';
+			} elseif ($r['status'] == 3) {
+				$status = '<span class="badge badge-light-danger px-2 py-1"><i class="feather icon-x-circle mr-1"></i>'.lang('Main.xin_rejected').'</span>';
+			} else {
+				$status = '<span class="badge badge-light-warning px-2 py-1"><i class="feather icon-clock mr-1"></i>'.lang('Main.xin_pending').'</span>';
+			}
 
 			// Approver tracking (Siapa yang ACC)
 			$acc_by = '<span class="text-muted"><i class="feather icon-clock mr-1"></i>Menunggu ACC</span>';
@@ -241,6 +246,15 @@ class Leave extends BaseController {
 				}
 			}
 
+			// Catatan approval (remarks - Task #5964)
+			$remarks_text = !empty($r['remarks']) ? trim($r['remarks']) : '';
+			if (!empty($remarks_text)) {
+				$short_remarks = (mb_strlen($remarks_text) > 40) ? mb_substr($remarks_text, 0, 40) . '...' : $remarks_text;
+				$remarks = '<span class="text-dark" style="font-size:12px; display:inline-block; max-width:220px;" title="'.esc($remarks_text).'"><i class="feather icon-file-text mr-1 text-muted"></i>'.esc($short_remarks).'</span>';
+			} else {
+				$remarks = '<span class="text-muted" style="font-size:12px;">-</span>';
+			}
+
 			$combhr = $edit.$view.$delete;
 			$icname = '
 				'.$uname.'
@@ -254,7 +268,8 @@ class Leave extends BaseController {
 				$total_days,
 				$applied_on,
 				$status,
-				$acc_by
+				$acc_by,
+				$remarks
 			);
 			
 		}

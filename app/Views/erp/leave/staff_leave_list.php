@@ -473,13 +473,14 @@ $all_leave_types = get_active_leave_types($comp_id);
           <tr>
             <th><?= lang('Dashboard.dashboard_employee');?></th>
             <th><?= lang('Leave.xin_leave_type');?></th>
-            <th><i class="fa fa-calendar"></i>
+            <th><i class="feather icon-calendar mr-1"></i>
               <?= lang('Leave.xin_leave_duration');?></th>
             <th><?= lang('Leave.xin_leave_days');?></th>
-            <th><i class="fa fa-calendar"></i>
+            <th><i class="feather icon-calendar mr-1"></i>
               <?= lang('Leave.xin_applied_on');?></th>
             <th><?= lang('Main.dashboard_xin_status');?></th>
-            <th><i class="feather icon-check-square"></i> Disetujui / ACC Oleh</th>
+            <th><i class="feather icon-check-square mr-1"></i> Disetujui / ACC Oleh</th>
+            <th><i class="feather icon-message-square mr-1"></i> Catatan Approval</th>
           </tr>
         </thead>
       </table>
