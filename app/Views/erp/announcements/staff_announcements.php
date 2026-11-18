@@ -279,9 +279,9 @@ if ($user_info['user_type'] == 'staff') {
             <th><?= lang('Dashboard.xin_title'); ?></th>
             <th><?= lang('Dashboard.left_department'); ?></th>
             <th><?= lang('Dashboard.left_designation'); ?></th>
-            <th><i class="fa fa-calendar small"></i>
+            <th><i class="feather icon-calendar mr-1"></i>
               <?= lang('Projects.xin_start_date'); ?></th>
-            <th><i class="fa fa-calendar small"></i>
+            <th><i class="feather icon-calendar mr-1"></i>
               <?= lang('Projects.xin_end_date'); ?></th>
           </tr>
         </thead>

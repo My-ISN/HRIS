@@ -278,6 +278,39 @@ if ($usession) {
 				}
 			}
 		});
+
+		// Task #5967: Standarisasi icon header tabel HRIS menggunakan Feather Icons yang seragam
+		function standardizeTableHeaderIcons() {
+			$('thead th i, .table th i').each(function() {
+				var $i = $(this);
+				var cls = $i.attr('class') || '';
+				if (cls.indexOf('feather') !== -1) return; // sudah feather icon
+
+				if (cls.indexOf('fa-calendar') !== -1) {
+					$i.attr('class', 'feather icon-calendar mr-1');
+				} else if (cls.indexOf('fa-user') !== -1) {
+					$i.attr('class', 'feather icon-user mr-1');
+				} else if (cls.indexOf('fa-clock') !== -1) {
+					$i.attr('class', 'feather icon-clock mr-1');
+				} else if (cls.indexOf('fa-check') !== -1) {
+					$i.attr('class', 'feather icon-check-circle mr-1');
+				} else if (cls.indexOf('fa-trash') !== -1) {
+					$i.attr('class', 'feather icon-trash-2 mr-1');
+				} else if (cls.indexOf('fa-edit') !== -1) {
+					$i.attr('class', 'feather icon-edit mr-1');
+				} else if (cls.indexOf('fa-file') !== -1) {
+					$i.attr('class', 'feather icon-file-text mr-1');
+				} else if (cls.indexOf('fa-tag') !== -1) {
+					$i.attr('class', 'feather icon-tag mr-1');
+				} else if (cls.indexOf('fa-filter') !== -1) {
+					$i.attr('class', 'feather icon-filter mr-1');
+				}
+			});
+		}
+		standardizeTableHeaderIcons();
+		$(document).ajaxComplete(function() {
+			standardizeTableHeaderIcons();
+		});
 	});
 </script>
 <?php if ($router->methodName() != 'reports'): ?>

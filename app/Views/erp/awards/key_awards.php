@@ -309,7 +309,7 @@ $get_animate = '';
               <tr>
                 <th width="200">
                   <?= lang('Employees.xin_award_type');?></th>
-                <th><i class="fa fa-user small"></i>
+                <th><i class="feather icon-user mr-1"></i>
                   <?= lang('Dashboard.dashboard_employee');?></th>
                 <th> <?= lang('Employees.xin_award_gift');?></th>
                 <th> <?= lang('Employees.xin_award_cash');?></th>

@@ -161,10 +161,10 @@ $get_animate = '';
           <tr>
             <th width="200"><?= lang('Main.xin_visitor_name');?></th>
             <th><?= lang('Dashboard.left_department');?></th>
-            <th><i class="fa fa-calendar small"></i>
+            <th><i class="feather icon-file-text mr-1"></i>
               <?= lang('Employees.xin_visit_purpose');?></th>
             <th><?= lang('Main.xin_phone');?></th>  
-            <th><i class="fa fa-calendar small"></i>
+            <th><i class="feather icon-calendar mr-1"></i>
               <?= lang('Main.xin_visit_date');?></th>
              <th><?= lang('Employees.xin_shift_in_time');?></th>
              <th><?= lang('Employees.xin_shift_out_time');?></th> 

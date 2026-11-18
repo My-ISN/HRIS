@@ -252,7 +252,7 @@ $get_animate = '';
             <th><?= lang('Employees.xin_visit_purpose');?></th>
             <th><?= lang('Employees.xin_arragement_type');?></th>
             <th> <?= lang('Employees.xin_actual_travel_budget');?></th>
-            <th><i class="fa fa-calendar"></i>
+            <th><i class="feather icon-calendar mr-1"></i>
               <?= lang('Projects.xin_end_date');?></th>
           </tr>
         </thead>

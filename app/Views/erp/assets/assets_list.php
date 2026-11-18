@@ -426,9 +426,9 @@ $get_animate = '';
                 <th><?= lang('Main.xin_qty'); ?></th>
                 <th><?= lang('Asset.xin_price'); ?></th>
                 <th><?= lang('Asset.xin_is_working'); ?></th>
-                <th><i class="fa fa-user small"></i>
+                <th><i class="feather icon-user mr-1"></i>
                   <?= lang('Dashboard.dashboard_employee'); ?></th>
-                <th><i class="far fa-calendar-alt small"></i>
+                <th><i class="feather icon-calendar mr-1"></i>
                   <?= lang('Main.xin_created_at'); ?></th>
               </tr>
             </thead>
