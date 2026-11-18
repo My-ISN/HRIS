@@ -242,6 +242,42 @@ if ($usession) {
 				form.submit();
 			}
 		});
+
+		// Task #5972: Global SweetAlert2 confirmation dialog before delete action
+		$(document).on('click', '.delete-confirm, [data-confirm-delete]', function(e) {
+			e.preventDefault();
+			var targetUrl = $(this).attr('href');
+			var formId = $(this).data('form');
+			if (typeof Swal !== 'undefined') {
+				Swal.fire({
+					title: 'Apakah Anda yakin?',
+					text: 'Data yang dihapus tidak dapat dikembalikan!',
+					icon: 'warning',
+					showCancelButton: true,
+					confirmButtonColor: '#e11d48',
+					cancelButtonColor: '#64748b',
+					confirmButtonText: 'Ya, Hapus!',
+					cancelButtonText: 'Batal',
+					reverseButtons: true
+				}).then(function(result) {
+					if (result.isConfirmed) {
+						if (formId && $('#' + formId).length) {
+							$('#' + formId).submit();
+						} else if (targetUrl && targetUrl !== '#' && targetUrl !== 'javascript:void(0);') {
+							window.location.href = targetUrl;
+						}
+					}
+				});
+			} else {
+				if (confirm('Apakah Anda yakin ingin menghapus data ini?')) {
+					if (formId && $('#' + formId).length) {
+						$('#' + formId).submit();
+					} else if (targetUrl && targetUrl !== '#' && targetUrl !== 'javascript:void(0);') {
+						window.location.href = targetUrl;
+					}
+				}
+			}
+		});
 	});
 </script>
 <?php if ($router->methodName() != 'reports'): ?>
