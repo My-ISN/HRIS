@@ -988,6 +988,17 @@ class Timesheet extends BaseController
 			}
 			return date("h:i a", $ts);
 		};
+
+		// Pre-fetch all employee users at once to eliminate N+1 queries (Task #5962)
+		$employee_ids = array_unique(array_filter(array_column($get_data, 'employee_id')));
+		$employees_map = [];
+		if (!empty($employee_ids)) {
+			$emp_users = $UsersModel->whereIn('user_id', $employee_ids)->findAll();
+			foreach ($emp_users as $eu) {
+				$employees_map[$eu['user_id']] = $eu;
+			}
+		}
+
 		foreach ($get_data as $r) {
 			// Inisialisasi variabel default
 			$view_info = '';
@@ -1014,8 +1025,8 @@ class Timesheet extends BaseController
 				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['time_attendance_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
 			}
 
-			// User Info (Employee Column)
-			$iuser = $UsersModel->where('user_id', $r['employee_id'])->first();
+			// User Info (Employee Column - Optimized from pre-fetched map)
+			$iuser = $employees_map[$r['employee_id']] ?? null;
 			if ($iuser) {
 				$uname = $iuser['first_name'] . ' ' . $iuser['last_name'];
 				$profile_photo = $iuser['profile_photo'];
@@ -1118,6 +1129,16 @@ class Timesheet extends BaseController
 		}
 		$data = array();
 
+		// Pre-fetch staff info to eliminate N+1 query (Task #5962)
+		$staff_ids = array_unique(array_filter(array_column($get_data, 'staff_id')));
+		$staff_map = [];
+		if (!empty($staff_ids)) {
+			$s_users = $UsersModel->whereIn('user_id', $staff_ids)->findAll();
+			foreach ($s_users as $su) {
+				$staff_map[$su['user_id']] = $su;
+			}
+		}
+
 		foreach ($get_data as $r) {
 
 			if (in_array('overtime_req3', staff_role_resource()) || $user_info['user_type'] == 'company') {
@@ -1131,8 +1152,8 @@ class Timesheet extends BaseController
 				$delete = '';
 			}
 
-			//get user info
-			$iuser = $UsersModel->where('user_id', $r['staff_id'])->first();
+			//get user info (Optimized from pre-fetched map)
+			$iuser = $staff_map[$r['staff_id']] ?? null;
 			if ($iuser) {
 				$uname = $iuser['first_name'] . ' ' . $iuser['last_name'];
 				$fname = '<div class="d-inline-block align-middle">
@@ -2121,9 +2142,19 @@ class Timesheet extends BaseController
 
 		$data = array();
 
+		// Pre-fetch employee users to eliminate N+1 query (Task #5962)
+		$emp_ids = array_unique(array_filter(array_column($get_data, 'employee_id')));
+		$emp_map = [];
+		if (!empty($emp_ids)) {
+			$emp_users = $UsersModel->whereIn('user_id', $emp_ids)->findAll();
+			foreach ($emp_users as $eu) {
+				$emp_map[$eu['user_id']] = $eu;
+			}
+		}
+
 		foreach ($get_data as $r) {
-			//get user info
-			$iuser = $UsersModel->where('user_id', $r['employee_id'])->first();
+			//get user info (Optimized from pre-fetched map)
+			$iuser = $emp_map[$r['employee_id']] ?? null;
 			if ($iuser) {
 				$uname = $iuser['first_name'] . ' ' . $iuser['last_name'];
 				$profile_photo = $iuser['profile_photo'];
