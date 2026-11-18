@@ -2928,6 +2928,8 @@
                 : $this->request->getFile('file_ktp_perusahaan');
 
             if ($ktpFile && $ktpFile->isValid()) {
+                $valErr = $this->validateUploadDocument($ktpFile, 'KTP');
+                if ($valErr) return redirect()->back()->withInput()->with('error', $valErr);
                 $newName = $ktpFile->getRandomName();
                 $ktpFile->move($uploadPath, $newName);
                 $rentalData['file_ktp'] = $newName; 
@@ -2940,9 +2942,13 @@
                 if (!$poFileCheck || !$poFileCheck->isValid()) {
                     return redirect()->back()->withInput()->with('error', 'Upload PO wajib diisi untuk penyewa Perusahaan.');
                 }
+                $valErr = $this->validateUploadDocument($poFileCheck, 'PO');
+                if ($valErr) return redirect()->back()->withInput()->with('error', $valErr);
 
                 $npwpFile = $this->request->getFile('file_npwp');
                 if ($npwpFile && $npwpFile->isValid()) {
+                    $valErr = $this->validateUploadDocument($npwpFile, 'NPWP');
+                    if ($valErr) return redirect()->back()->withInput()->with('error', $valErr);
                     $newName = $npwpFile->getRandomName();
                     $npwpFile->move($uploadPath, $newName);
                     $rentalData['file_npwp'] = $newName;
@@ -2957,6 +2963,8 @@
                 // Upload Domisili Perusahaan (opsional)
                 $domisiliFile = $this->request->getFile('file_domisili');
                 if ($domisiliFile && $domisiliFile->isValid()) {
+                    $valErr = $this->validateUploadDocument($domisiliFile, 'Surat Domisili');
+                    if ($valErr) return redirect()->back()->withInput()->with('error', $valErr);
                     $newName = $domisiliFile->getRandomName();
                     $domisiliFile->move($uploadPath, $newName);
                     $rentalData['domisili'] = $newName;
@@ -2967,6 +2975,8 @@
             for ($j = 1; $j <= 3; $j++) {
                 $jamFile = $this->request->getFile("foto_jaminan$j");
                 if ($jamFile && $jamFile->isValid() && !$jamFile->hasMoved()) {
+                    $valErr = $this->validateUploadDocument($jamFile, "Jaminan {$j}");
+                    if ($valErr) return redirect()->back()->withInput()->with('error', $valErr);
                     $newName = $jamFile->getRandomName();
                     $jamFile->move($uploadPath, $newName);
                     $rentalData["foto_jaminan$j"] = $newName;
@@ -3165,7 +3175,30 @@
             return redirect()->to(site_url('erp/rentals-list'))->with('success', 'Data sewa berhasil disimpan.');
         }
 
-
+        /**
+         * Validasi ukuran maks 5MB dan tipe file dokumen/surat jalan/jaminan (Task #5961)
+         * @param \CodeIgniter\HTTP\Files\UploadedFile|null $file
+         * @param string $label
+         * @return string|null Error message atau null jika valid
+         */
+        private function validateUploadDocument($file, $label = 'Dokumen')
+        {
+            if (!$file || !$file->isValid()) {
+                return null;
+            }
+            $maxSizeBytes = 5 * 1024 * 1024; // 5MB
+            if ($file->getSize() > $maxSizeBytes) {
+                return "Ukuran {$label} melebihi batas maksimum 5MB.";
+            }
+            $allowedExts  = ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
+            $allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'application/x-pdf'];
+            $ext  = strtolower($file->getClientExtension());
+            $mime = strtolower($file->getMimeType());
+            if (!in_array($ext, $allowedExts) && !in_array($mime, $allowedMimes)) {
+                return "Format {$label} tidak didukung. Harap upload file gambar (JPG, PNG, WEBP) atau PDF.";
+            }
+            return null;
+        }
 
         public function update_documents($id)
         {
@@ -3193,6 +3226,10 @@
             foreach ($fields as $input => $col) {
                 $file = $this->request->getFile($input);
                 if ($file && $file->isValid() && !$file->hasMoved()) {
+                    $valErr = $this->validateUploadDocument($file, "file {$input}");
+                    if ($valErr) {
+                        return redirect()->back()->with('error', $valErr);
+                    }
                     $newName = $file->getRandomName();
                     $file->move($uploadPath, $newName);
                     $updateData[$col] = $newName;

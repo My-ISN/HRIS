@@ -1977,7 +1977,17 @@
         document.querySelectorAll('#editDokumenModal .custom-file-input').forEach(function(input) {
             input.addEventListener('change', function() {
                 var label = this.nextElementSibling;
-                label.innerText = this.files[0] ? this.files[0].name : 'Pilih file baru...';
+                if (this.files && this.files[0]) {
+                    if (this.files[0].size > 5 * 1024 * 1024) {
+                        alert('Ukuran file "' + this.files[0].name + '" melebihi batas maksimum 5MB!');
+                        this.value = '';
+                        if (label) label.innerText = 'Pilih file baru...';
+                        return;
+                    }
+                    if (label) label.innerText = this.files[0].name;
+                } else {
+                    if (label) label.innerText = 'Pilih file baru...';
+                }
             });
         });
     </script>
