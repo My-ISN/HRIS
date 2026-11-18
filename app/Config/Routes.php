@@ -1496,6 +1496,8 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->get('get_rentals_summary', 'MobileApi::get_rentals_summary');
 	$routes->get('get_rental_extensions', 'MobileApi::get_rental_extensions');
 	$routes->get('get_rental_deposits', 'MobileApi::get_rental_deposits');
+	$routes->get('get_leave_quota', 'MobileApi::get_leave_quota');
+	$routes->get('get_monthly_attendance_summary', 'MobileApi::get_monthly_attendance_summary');
 	$routes->post('update_rent_plan_status', 'MobileApi::update_rent_plan_status');
 	$routes->post('update_rent_plan_detail', 'MobileApi::update_rent_plan_detail');
 	$routes->get('get_customer_dashboard', 'MobileApi::get_customer_dashboard');

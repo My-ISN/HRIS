@@ -69,6 +69,8 @@ class MobileApi extends BaseMobileController
         'clock_in'                  => \App\Controllers\Mobile\AttendanceController::class,
         'clock_break'               => \App\Controllers\Mobile\AttendanceController::class,
         'clock_out'                 => \App\Controllers\Mobile\AttendanceController::class,
+        'get_leave_quota'           => \App\Controllers\Mobile\AttendanceController::class,
+        'get_monthly_attendance_summary' => \App\Controllers\Mobile\AttendanceController::class,
 
         // EmployeesController
         'get_employees'             => \App\Controllers\Mobile\EmployeesController::class,

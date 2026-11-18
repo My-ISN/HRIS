@@ -885,6 +885,18 @@ class Payroll extends BaseController {
 					$company_id = $usession['sup_user_id'];
 				}
 				$payment_method = $this->request->getPost('payment_method', FILTER_SANITIZE_STRING) ?? 'cash';
+				// Validasi plafon pengajuan kasbon maksimal 50% dari gaji pokok (#5981)
+				$StaffdetailsModel = new StaffdetailsModel();
+				$staff_detail = $StaffdetailsModel->where('user_id', $staff_id)->first();
+				$basic_salary = (float)($staff_detail['basic_salary'] ?? 0);
+				if ($basic_salary > 0) {
+					$max_allowed = $basic_salary * 0.50;
+					if ((float)$advance_amount > $max_allowed) {
+						$Return['error'] = 'Plafon pengajuan kasbon maksimal 50% dari gaji pokok (Maks. Rp ' . number_format($max_allowed, 0, ',', '.') . ').';
+						$this->output($Return);
+						exit;
+					}
+				}
 				$data = [
 					'company_id'  => $company_id,
 					'employee_id' => $staff_id,
@@ -1198,6 +1210,18 @@ class Payroll extends BaseController {
 					$assigned_ids = $this->request->getPost('employee_id',FILTER_SANITIZE_STRING);
 					$staff_id = $assigned_ids;
 					$company_id = $usession['sup_user_id'];
+				}
+				// Validasi plafon pengajuan pinjaman maksimal 50% dari gaji pokok (#5981)
+				$StaffdetailsModel = new StaffdetailsModel();
+				$staff_detail = $StaffdetailsModel->where('user_id', $staff_id)->first();
+				$basic_salary = (float)($staff_detail['basic_salary'] ?? 0);
+				if ($basic_salary > 0) {
+					$max_allowed = $basic_salary * 0.50;
+					if ((float)$advance_amount > $max_allowed) {
+						$Return['error'] = 'Plafon pengajuan pinjaman maksimal 50% dari gaji pokok (Maks. Rp ' . number_format($max_allowed, 0, ',', '.') . ').';
+						$this->output($Return);
+						exit;
+					}
 				}
 				$data = [
 					'company_id'  => $company_id,

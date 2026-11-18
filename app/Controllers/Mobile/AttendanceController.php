@@ -164,6 +164,21 @@ class AttendanceController extends BaseMobileController
 
             if (!$shift) return $this->respond(['status' => false, 'message' => 'Shift tidak ditemukan'], 404);
 
+            // Validasi pencegahan double check-in masuk pada tanggal yang sama tanpa checkout (#5984)
+            $existingActive = $db->table('ci_timesheet')
+                ->where('employee_id', $userId)
+                ->where('attendance_date', $today)
+                ->where('clock_in_out', '0')
+                ->orderBy('time_attendance_id', 'DESC')
+                ->get()->getRow();
+
+            if ($existingActive) {
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'Anda sudah melakukan absensi masuk hari ini pada ' . date('H:i', strtotime($existingActive->clock_in)) . '. Silakan lakukan clock out terlebih dahulu jika ingin berganti sesi absensi.'
+                ], 400);
+            }
+
             // Calculate lateness
             $lateTime = '00:00';
             $dayName = strtolower(date('l'));
@@ -399,6 +414,149 @@ class AttendanceController extends BaseMobileController
             return $this->respond([
                 'status' => true,
                 'message' => "Berhasil absen pulang pada pukul $time. Total kerja: $totalWork jam."
+            ], 200);
+        } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Endpoint API sisa kuota dan hak cuti tahunan karyawan (#5980)
+     */
+    public function get_leave_quota()
+    {
+        try {
+            $userId = $this->request->getGet('user_id') ?? $this->request->getVar('user_id');
+            if (!$userId) {
+                return $this->respond(['status' => false, 'message' => 'user_id wajib diisi'], 400);
+            }
+
+            helper(['main_helper', 'leave_quota_helper']);
+            $db = \Config\Database::connect();
+            $user = $db->table('ci_erp_users')->where('user_id', $userId)->get()->getRow();
+            if (!$user) {
+                return $this->respond(['status' => false, 'message' => 'User tidak ditemukan'], 404);
+            }
+
+            $companyId = ($user->user_type === 'staff') ? ($user->company_id ?? $userId) : $userId;
+
+            $constantsModel = new \App\Models\ConstantsModel();
+            $leaveTypes = $constantsModel->where('type', 'leave_type')->findAll();
+
+            $quotaList = [];
+            $totalQuota = 0;
+            $totalUsed = 0;
+            $totalRemaining = 0;
+
+            foreach ($leaveTypes as $type) {
+                $typeId = (int)$type['constants_id'];
+                $fallback = (int)($type['field_one'] ?? 12);
+                $quota = get_leave_quota((int)$userId, $typeId, $fallback);
+                $used = (int)count_employee_leave((int)$userId, $typeId);
+                $remaining = max(0, $quota - $used);
+
+                $quotaList[] = [
+                    'leave_type_id'   => $typeId,
+                    'leave_type_name' => $type['category_name'],
+                    'quota'           => $quota,
+                    'used'            => $used,
+                    'remaining'       => $remaining
+                ];
+
+                $totalQuota += $quota;
+                $totalUsed += $used;
+                $totalRemaining += $remaining;
+            }
+
+            return $this->respond([
+                'status'  => true,
+                'message' => 'Data kuota cuti berhasil diambil',
+                'data'    => [
+                    'summary' => [
+                        'total_quota'     => $totalQuota,
+                        'total_used'      => $totalUsed,
+                        'total_remaining' => $totalRemaining
+                    ],
+                    'details' => $quotaList
+                ]
+            ], 200);
+        } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Endpoint API rekapitulasi kehadiran bulanan karyawan (#5982)
+     */
+    public function get_monthly_attendance_summary()
+    {
+        try {
+            $userId = $this->request->getGet('user_id') ?? $this->request->getVar('user_id');
+            if (!$userId) {
+                return $this->respond(['status' => false, 'message' => 'user_id wajib diisi'], 400);
+            }
+
+            $month = $this->request->getGet('month') ?? date('Y-m');
+            $db = \Config\Database::connect();
+
+            $records = $db->table('ci_timesheet')
+                ->where('employee_id', $userId)
+                ->like('attendance_date', $month, 'after')
+                ->orderBy('attendance_date', 'ASC')
+                ->get()->getResult();
+
+            $presentCount = 0;
+            $lateCount = 0;
+            $totalLateMinutes = 0;
+            $totalWorkSeconds = 0;
+
+            foreach ($records as $r) {
+                $presentCount++;
+                if (!empty($r->time_late) && $r->time_late !== '00:00') {
+                    $lateCount++;
+                    $parts = explode(':', $r->time_late);
+                    if (count($parts) === 2) {
+                        $totalLateMinutes += ((int)$parts[0] * 60) + (int)$parts[1];
+                    }
+                }
+                if (!empty($r->total_work)) {
+                    $parts = explode(':', $r->total_work);
+                    if (count($parts) === 2) {
+                        $totalWorkSeconds += ((int)$parts[0] * 3600) + ((int)$parts[1] * 60);
+                    }
+                }
+            }
+
+            // Total cuti / izin pada bulan tersebut
+            $leaves = $db->table('ci_leave_applications')
+                ->where('employee_id', $userId)
+                ->where('status', 2)
+                ->groupStart()
+                    ->like('from_date', $month, 'after')
+                    ->orLike('to_date', $month, 'after')
+                ->groupEnd()
+                ->get()->getResult();
+
+            $totalLeaveDays = 0;
+            foreach ($leaves as $lv) {
+                $diff = (strtotime($lv->to_date) - strtotime($lv->from_date)) / 86400;
+                $totalLeaveDays += max(1, (int)round($diff) + 1);
+            }
+
+            $totalWorkHours = sprintf('%02d:%02d', floor($totalWorkSeconds / 3600), floor(($totalWorkSeconds % 3600) / 60));
+
+            return $this->respond([
+                'status'  => true,
+                'message' => 'Rekapitulasi kehadiran bulan ' . $month . ' berhasil diambil',
+                'data'    => [
+                    'period'             => $month,
+                    'total_present_days'=> $presentCount,
+                    'total_late_days'   => $lateCount,
+                    'total_late_minutes'=> $totalLateMinutes,
+                    'total_work_hours'  => $totalWorkHours,
+                    'total_leave_days'  => $totalLeaveDays,
+                    'history'           => $records
+                ]
             ], 200);
         } catch (\Exception $e) {
             return $this->respond(['status' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
