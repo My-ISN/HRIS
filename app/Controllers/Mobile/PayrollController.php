@@ -645,4 +645,166 @@ class PayrollController extends BaseMobileController
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
     }
+
+    /**
+     * Endpoint API riwayat slip gaji bulanan staff beserta rincian potongan dan tunjangan (#5987)
+     */
+    public function get_payslip_history()
+    {
+        try {
+            $userId = $this->request->getGet('user_id') ?? $this->request->getVar('user_id');
+            if (!$userId) {
+                return $this->respond(['status' => false, 'message' => 'user_id wajib diisi'], 400);
+            }
+
+            $db = \Config\Database::connect();
+            $user = $db->table('ci_erp_users')->where('user_id', $userId)->get()->getRowArray();
+            if (!$user) {
+                return $this->respond(['status' => false, 'message' => 'User tidak ditemukan'], 404);
+            }
+
+            $month = $this->request->getGet('month');
+
+            $query = $db->table('ci_payslips p')
+                ->select('p.payslip_id, p.staff_id, p.salary_month, p.basic_salary, p.net_salary, p.total_allowances, p.total_deductions, p.total_commissions, p.total_other_payments, p.advance_salary_amount, p.loan_amount, p.payment_method, p.status, p.created_at')
+                ->where('p.staff_id', $userId);
+
+            if (!empty($month)) {
+                $query->where('p.salary_month', $month);
+            }
+
+            $payslips = $query->orderBy('p.salary_month', 'DESC')->get()->getResultArray();
+
+            $formatted = [];
+            foreach ($payslips as $ps) {
+                $formatted[] = [
+                    'payslip_id'          => (int)$ps['payslip_id'],
+                    'salary_month'        => $ps['salary_month'],
+                    'salary_month_label'  => date('F Y', strtotime($ps['salary_month'] . '-01')),
+                    'basic_salary'        => (float)$ps['basic_salary'],
+                    'net_salary'          => (float)$ps['net_salary'],
+                    'total_allowances'    => (float)$ps['total_allowances'],
+                    'total_deductions'    => (float)$ps['total_deductions'],
+                    'advance_salary_amount'=> (float)$ps['advance_salary_amount'],
+                    'loan_amount'         => (float)$ps['loan_amount'],
+                    'payment_method'      => $ps['payment_method'],
+                    'is_paid'             => (int)$ps['status'] === 1,
+                    'created_at'          => $ps['created_at']
+                ];
+            }
+
+            return $this->respond([
+                'status'  => true,
+                'message' => 'Riwayat slip gaji berhasil diambil',
+                'data'    => $formatted
+            ], 200);
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Endpoint API pengajuan kasbon atau advance salary langsung dari mobile (#5990)
+     */
+    public function request_advance_salary()
+    {
+        try {
+            $userId = $this->request->getPost('user_id') ?? $this->request->getVar('user_id');
+            $advanceAmount = (float)($this->request->getPost('advance_amount') ?? $this->request->getVar('advance_amount') ?? 0);
+            $reason = trim($this->request->getPost('reason') ?? $this->request->getVar('reason') ?? '');
+            $monthYear = $this->request->getPost('month_year') ?? $this->request->getVar('month_year') ?? date('Y-m');
+            $oneTimeDeduct = (int)($this->request->getPost('one_time_deduct') ?? $this->request->getVar('one_time_deduct') ?? 1);
+            $emiAmount = (float)($this->request->getPost('emi_amount') ?? $this->request->getVar('emi_amount') ?? 0);
+
+            if (!$userId) {
+                return $this->respond(['status' => false, 'message' => 'user_id wajib diisi'], 400);
+            }
+            if ($advanceAmount <= 0) {
+                return $this->respond(['status' => false, 'message' => 'Nominal pengajuan kasbon harus lebih dari 0'], 400);
+            }
+            if (empty($reason)) {
+                return $this->respond(['status' => false, 'message' => 'Alasan pengajuan kasbon wajib diisi'], 400);
+            }
+
+            $db = \Config\Database::connect();
+            $user = $db->table('ci_erp_users')->where('user_id', $userId)->get()->getRowArray();
+            if (!$user) {
+                return $this->respond(['status' => false, 'message' => 'User tidak ditemukan'], 404);
+            }
+
+            $companyId = ($user['user_type'] === 'staff') ? ($user['company_id'] ?? $userId) : $userId;
+
+            $staffDetail = $db->table('ci_staff_details')->where('user_id', $userId)->get()->getRowArray();
+            if (!$staffDetail) {
+                $staffDetail = $db->table('ci_erp_users_details')->where('user_id', $userId)->get()->getRowArray();
+            }
+
+            $basicSalary = (float)($staffDetail['basic_salary'] ?? 0);
+
+            // 1. Validasi plafon 50% gaji pokok (#5981)
+            if ($basicSalary > 0) {
+                $maxAllowed = $basicSalary * 0.50;
+                if ($advanceAmount > $maxAllowed) {
+                    return $this->respond([
+                        'status'  => false,
+                        'message' => 'Plafon pengajuan kasbon maksimal 50% dari gaji pokok (Maks. Rp ' . number_format($maxAllowed, 0, ',', '.') . ').'
+                    ], 400);
+                }
+            }
+
+            // 2. Validasi batas maksimal akumulasi sisa cicilan aktif (#5989)
+            $activeAdvances = $db->table('ci_advance_salary')
+                ->where('employee_id', $userId)
+                ->where('status', 1)
+                ->where('salary_type', 'advance')
+                ->get()->getResultArray();
+
+            $totalOutstanding = 0;
+            foreach ($activeAdvances as $adv) {
+                $totalOutstanding += max(0, (float)$adv['advance_amount'] - (float)$adv['total_paid']);
+            }
+
+            if ($basicSalary > 0 && ($totalOutstanding + $advanceAmount) > $basicSalary) {
+                return $this->respond([
+                    'status'  => false,
+                    'message' => 'Gagal: Total sisa kasbon aktif berjalan Anda (Rp ' . number_format($totalOutstanding, 0, ',', '.') . ') ditambah pengajuan baru melebihi batas 1 bulan gaji pokok.'
+                ], 400);
+            }
+
+            $installment = ($oneTimeDeduct === 1 || $emiAmount <= 0) ? $advanceAmount : $emiAmount;
+
+            $insertData = [
+                'company_id'             => $companyId,
+                'employee_id'            => $userId,
+                'month_year'             => $monthYear,
+                'salary_type'            => 'advance',
+                'payment_method'         => 'bank_transfer',
+                'advance_amount'         => $advanceAmount,
+                'one_time_deduct'        => $oneTimeDeduct,
+                'monthly_installment'    => $installment,
+                'total_paid'             => 0,
+                'reason'                 => $reason,
+                'status'                 => 0, // Pending
+                'is_deducted_from_salary'=> 0,
+                'created_at'             => date('d-m-Y H:i:s')
+            ];
+
+            $db->table('ci_advance_salary')->insert($insertData);
+            $newId = $db->insertID();
+
+            return $this->respond([
+                'status'  => true,
+                'message' => 'Pengajuan kasbon berhasil dikirim, menunggu persetujuan manajemen.',
+                'data'    => [
+                    'advance_salary_id'   => $newId,
+                    'advance_amount'      => $advanceAmount,
+                    'monthly_installment' => $installment,
+                    'month_year'          => $monthYear,
+                    'status'              => 'Pending'
+                ]
+            ], 201);
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
+        }
+    }
 }

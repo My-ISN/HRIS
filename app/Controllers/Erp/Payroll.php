@@ -897,6 +897,23 @@ class Payroll extends BaseController {
 						exit;
 					}
 				}
+
+				// Validasi batas maksimal akumulasi sisa cicilan kasbon aktif per karyawan (#5989)
+				$AdvancesalaryModel = new AdvancesalaryModel();
+				$active_advances = $AdvancesalaryModel
+					->where('employee_id', $staff_id)
+					->where('status', 1)
+					->where('salary_type', 'advance')
+					->findAll();
+				$total_outstanding = 0;
+				foreach ($active_advances as $adv) {
+					$total_outstanding += max(0, (float)$adv['advance_amount'] - (float)$adv['total_paid']);
+				}
+				if ($basic_salary > 0 && ($total_outstanding + (float)$advance_amount) > $basic_salary) {
+					$Return['error'] = 'Gagal: Total sisa kasbon aktif berjalan Anda (Rp ' . number_format($total_outstanding, 0, ',', '.') . ') ditambah pengajuan baru melebihi batas 1 bulan gaji pokok (Rp ' . number_format($basic_salary, 0, ',', '.') . ').';
+					$this->output($Return);
+					exit;
+				}
 				$data = [
 					'company_id'  => $company_id,
 					'employee_id' => $staff_id,
@@ -1394,6 +1411,13 @@ class Payroll extends BaseController {
             $UsersModel = new UsersModel();
             $PayrollModel = new PayrollModel();
             $AccountsModel = new AccountsModel();
+
+            // Validasi backend pencegahan double generate slip gaji staff pada periode bulan yang sama (#5986)
+            $existing_payslip = $PayrollModel->where('staff_id', $id)->where('salary_month', $salary_month)->first();
+            if ($existing_payslip) {
+                $Return['error'] = 'Gagal: Slip gaji karyawan ini untuk periode bulan ' . $salary_month . ' sudah pernah digenerate sebelumnya.';
+                $this->output($Return); exit;
+            }
 
             // Fetch User Details & Bank Info
             $user_detail = $StaffdetailsModel->where('user_id', $id)->first();

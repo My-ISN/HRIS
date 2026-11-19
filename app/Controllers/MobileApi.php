@@ -136,6 +136,8 @@ class MobileApi extends BaseMobileController
         'execute_payroll_payment'   => \App\Controllers\Mobile\PayrollController::class,
         'get_payroll_history'       => \App\Controllers\Mobile\PayrollController::class,
         'get_payslip_details'       => \App\Controllers\Mobile\PayrollController::class,
+        'get_payslip_history'       => \App\Controllers\Mobile\PayrollController::class,
+        'request_advance_salary'    => \App\Controllers\Mobile\PayrollController::class,
 
         // RentPlanController
         'get_rent_plans'            => \App\Controllers\Mobile\RentPlanController::class,
