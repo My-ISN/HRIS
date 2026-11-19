@@ -31,6 +31,7 @@
     use App\Models\WilayahModel;
     use App\Models\RentalModel;
     use App\Models\RentalItemModel;
+    use App\Libraries\RentalUnitValidator;
     use CodeIgniter\Controller;
 
     class RentalController extends BaseController
@@ -823,6 +824,18 @@
                 $data['jumlah_deposit'] = 0;
             } else {
                 $data['jumlah_deposit'] = (int)(!empty($currentRentalForGuard['jumlah_deposit']) ? $currentRentalForGuard['jumlah_deposit'] : 700000);
+            }
+        }
+
+        // Validasi unit: barcode yang sedang disewa/rusak tidak boleh dipilih (#5993)
+        if (!empty($post['barcode'])) {
+            $barcodeCheck = RentalUnitValidator::validateBarcodes(
+                RentalUnitValidator::splitBarcodes((string) $post['barcode']),
+                (int) $id,
+                $db
+            );
+            if (!$barcodeCheck['ok']) {
+                return redirect()->back()->withInput()->with('error', $barcodeCheck['message']);
             }
         }
 
@@ -2831,6 +2844,16 @@
 
             $uploadPath = FCPATH . 'uploads/rentals/';
             $post = $this->request->getPost();
+            $db   = \Config\Database::connect();
+
+            // Validasi unit: barcode yang sedang disewa/rusak tidak boleh dipilih (#5993)
+            $postedBarcodes = RentalUnitValidator::splitBarcodes($post['barcode'] ?? '');
+            if (!empty($postedBarcodes)) {
+                $barcodeCheck = RentalUnitValidator::validateBarcodes($postedBarcodes, null, $db);
+                if (!$barcodeCheck['ok']) {
+                    return redirect()->back()->withInput()->with('error', $barcodeCheck['message']);
+                }
+            }
 
             // 1. Get the Arrays from the Frontend Fix
             $laptop_codes = $post['kode_laptop_arr'] ?? [];
@@ -2889,6 +2912,7 @@
                 'desa_current'      => $post['village_current_name'] ?? '',
                 'total_laptop'      => $total_all_laptops,
                 'laptop_id'         => $primary_laptop,
+                'barcode'           => !empty($postedBarcodes) ? implode(',', $postedBarcodes) : null,
                 'jaminan_tambahan'  => json_encode($jaminan),
                 'lama_sewa'         => $lama_sewa,
                 'harga_harian'      => $harga_harian,

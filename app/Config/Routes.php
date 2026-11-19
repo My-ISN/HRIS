@@ -1525,6 +1525,12 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->post('extend_rental', 'MobileApi::extend_rental');
 	$routes->post('delete_rent_plan', 'MobileApi::delete_rent_plan');
 
+	// Aset, Inventaris & Maintenance
+	$routes->get('get_my_assets', 'MobileApi::get_my_assets');
+	$routes->post('report_asset_damage', 'MobileApi::report_asset_damage');
+	$routes->post('handover_asset', 'MobileApi::handover_asset');
+	$routes->get('get_asset_handover_history', 'MobileApi::get_asset_handover_history');
+
 	// Finance
 	$routes->get('get_finance_meta', 'MobileApi::get_finance_meta');
 	$routes->get('get_finance_dashboard', 'MobileApi::get_finance_dashboard');

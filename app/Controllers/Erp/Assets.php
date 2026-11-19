@@ -33,6 +33,7 @@ use App\Models\Moduleattributes;
 use App\Models\Moduleattributesval;
 use App\Models\Moduleattributesvalsel;
 use App\Models\AssetBorrowingModel;
+use App\Libraries\AssetHandoverLogger;
 
 class Assets extends BaseController
 {
@@ -472,9 +473,20 @@ class Assets extends BaseController
 				];
 				$AssetsModel = new AssetsModel();
 				$MainModel = new MainModel();
+				$previous_asset = $AssetsModel->find($id);
 				$result = $AssetsModel->update($id, $data);
 				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
+					// Catat otomatis riwayat serah terima bila pemegang aset berubah (#5996)
+					AssetHandoverLogger::logEmployeeChange(
+						(int) $id,
+						(int) ($previous_asset['employee_id'] ?? 0),
+						(int) ($staff_id ?? 0),
+						[
+							'company_id' => (int) $company_id,
+							'handled_by' => (int) $usession['sup_user_id'],
+						]
+					);
 					if ($count_module_attributes > 0) {
 						foreach ($module_attributes as $mattribute) {
 

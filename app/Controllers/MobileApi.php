@@ -185,6 +185,12 @@ class MobileApi extends BaseMobileController
         'submit_laptop_inspection'  => \App\Controllers\Mobile\RentPlanController::class,
         'get_laptop_inspection_history' => \App\Controllers\Mobile\RentPlanController::class,
 
+        // AssetController (Modul Aset, Inventaris & Maintenance)
+        'get_my_assets'             => \App\Controllers\Mobile\AssetController::class,
+        'report_asset_damage'       => \App\Controllers\Mobile\AssetController::class,
+        'handover_asset'            => \App\Controllers\Mobile\AssetController::class,
+        'get_asset_handover_history' => \App\Controllers\Mobile\AssetController::class,
+
         // FinanceController
         'get_finance_meta'          => \App\Controllers\Mobile\FinanceController::class,
         'get_finance_dashboard'     => \App\Controllers\Mobile\FinanceController::class,

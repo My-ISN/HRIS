@@ -5,6 +5,7 @@ namespace App\Controllers\Mobile;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use App\Libraries\FlipService;
+use App\Libraries\RentalUnitValidator;
 
 class RentPlanController extends BaseMobileController
 {
@@ -1799,6 +1800,16 @@ class RentPlanController extends BaseMobileController
 
             if (!$unit) {
                 return $this->respond(['status' => false, 'message' => 'Barcode laptop tidak terdaftar di sistem.']);
+            }
+
+            // Validasi unit: tolak unit yang sedang disewa atau berstatus rusak (#5993)
+            $availability = RentalUnitValidator::validateBarcode((string) $barcode, (int) $rental_id, $db);
+            if (!$availability['ok']) {
+                return $this->respond([
+                    'status'  => false,
+                    'code'    => $availability['code'],
+                    'message' => $availability['message'],
+                ], 409);
             }
 
             // Get old barcode first
