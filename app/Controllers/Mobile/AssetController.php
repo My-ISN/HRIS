@@ -78,8 +78,8 @@ class AssetController extends BaseMobileController
 
             $builder = $db->table('ci_assets a')
                 ->select('a.*, c.category_name AS category_name, b.category_name AS brand_name')
-                ->join('ci_constants c', 'a.assets_category_id = c.constants_id', 'left')
-                ->join('ci_constants b', 'a.brand_id = b.constants_id', 'left');
+                ->join('ci_erp_constants c', 'a.assets_category_id = c.constants_id', 'left')
+                ->join('ci_erp_constants b', 'a.brand_id = b.constants_id', 'left');
 
             if ($isCompany) {
                 $builder->where('a.company_id', $companyId);
@@ -87,8 +87,16 @@ class AssetController extends BaseMobileController
                 $builder->where('a.employee_id', $userId);
             }
 
-            $assets = $builder->orderBy('a.assets_id', 'DESC')->get()->getResultArray();
-            $assets = AssetMaintenanceScheduler::decorateAssets($assets);
+            $query  = $builder->orderBy('a.assets_id', 'DESC')->get();
+            if ($query === false) {
+                $error = $db->error();
+                return $this->respond([
+                    'status'  => false,
+                    'message' => 'Gagal mengambil daftar aset: ' . ($error['message'] ?? 'query error'),
+                ], 500);
+            }
+
+            $assets = AssetMaintenanceScheduler::decorateAssets($query->getResultArray());
 
             $items = [];
             foreach ($assets as $asset) {

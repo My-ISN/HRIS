@@ -91,8 +91,8 @@ class AssetMaintenanceScheduler
 
         $builder = $db->table('ci_assets a')
             ->select('a.*, c.category_name AS category_name, b.category_name AS brand_name')
-            ->join('ci_constants c', 'a.assets_category_id = c.constants_id', 'left')
-            ->join('ci_constants b', 'a.brand_id = b.constants_id', 'left');
+            ->join('ci_erp_constants c', 'a.assets_category_id = c.constants_id', 'left')
+            ->join('ci_erp_constants b', 'a.brand_id = b.constants_id', 'left');
 
         if ($companyId > 0) {
             $builder->where('a.company_id', $companyId);
@@ -128,15 +128,20 @@ class AssetMaintenanceScheduler
 
         $lastServices = [];
         if (!empty($assetIds)) {
-            $logs = $db->table('ci_asset_maintenance_logs')
-                ->select('asset_id, MAX(service_date) AS last_service_date')
-                ->whereIn('asset_id', $assetIds)
-                ->groupBy('asset_id')
-                ->get()
-                ->getResultArray();
+            try {
+                $logs = $db->table('ci_asset_maintenance_logs')
+                    ->select('asset_id, MAX(service_date) AS last_service_date')
+                    ->whereIn('asset_id', $assetIds)
+                    ->groupBy('asset_id')
+                    ->get()
+                    ->getResultArray();
 
-            foreach ($logs as $log) {
-                $lastServices[(int) $log['asset_id']] = $log['last_service_date'];
+                foreach ($logs as $log) {
+                    $lastServices[(int) $log['asset_id']] = $log['last_service_date'];
+                }
+            } catch (\Throwable $e) {
+                // Tanpa tabel log servis, jadwal tetap dihitung dari tanggal perolehan.
+                log_message('error', 'AssetMaintenanceScheduler::decorateAssets - ' . $e->getMessage());
             }
         }
 
