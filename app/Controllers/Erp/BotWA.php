@@ -76,7 +76,8 @@ class BotWA extends \App\Controllers\BaseController
                 'groq'     => ['api_key' => '', 'model' => 'llama-3.1-8b-instant', 'endpoint' => 'https://api.groq.com/openai/v1/chat/completions'],
                 'openai'   => ['api_key' => '', 'model' => 'gpt-4o-mini',           'endpoint' => 'https://api.openai.com/v1/chat/completions'],
                 'gemini'   => ['api_key' => '', 'model' => 'gemini-1.5-flash',      'endpoint' => 'https://generativelanguage.googleapis.com/v1/openai/chat/completions'],
-                'deepseek' => ['api_key' => '', 'model' => 'deepseek-chat',         'endpoint' => 'https://api.deepseek.com/v1/chat/completions'],
+                'deepseek'   => ['api_key' => '', 'model' => 'deepseek-chat',         'endpoint' => 'https://api.deepseek.com/v1/chat/completions'],
+                'ninerouter' => ['api_key' => 'sk-f6c36293801b3be8-vsmqo7-68cffaee', 'model' => 'VISION_OCR', 'endpoint' => 'http://103.197.189.173:20129/v1/chat/completions'],
             ],
             'wablas_token'        => '',
             'wablas_url'          => 'https://sby.wablas.com',
@@ -189,7 +190,7 @@ class BotWA extends \App\Controllers\BaseController
         $cfg['bot_active'] = $request->getPost('bot_active') === '1';
         $cfg['provider']   = $request->getPost('provider') ?? $cfg['provider'];
 
-        foreach (['groq', 'openai', 'gemini', 'deepseek'] as $prov) {
+        foreach (['groq', 'openai', 'gemini', 'deepseek', 'ninerouter'] as $prov) {
             $key      = $request->getPost("api_key_{$prov}");
             $model    = $request->getPost("model_{$prov}");
             $endpoint = $request->getPost("endpoint_{$prov}");
@@ -3627,7 +3628,7 @@ function botLoadConfig() {
         }
     }
     // Jika provider belum ada atau Gemini API key kosong di file fisik, sinkronkan dari database ci_bot_wa_config
-    if (empty($cfg['providers']['gemini']['api_key']) || empty($cfg['provider'])) {
+    if (empty($cfg['providers']['gemini']['api_key']) || empty($cfg['provider']) || empty($cfg['providers']['ninerouter'])) {
         try {
             $db = \Config\Database::connect();
             $row = $db->table('ci_bot_wa_config')->orderBy('id', 'ASC')->get()->getFirstRow('array');
@@ -6775,7 +6776,17 @@ function botReadImageAndExtractText($imageUrl, $cfg = []) {
 
     $base64Image = 'data:' . $mime . ';base64,' . base64_encode($rawImage);
 
-    // 2. Strategi A: Cek apakah ada Gemini Vision di konfigurasi
+    // 1. Strategi Utama: 9router Vision In-House VPS (100% Free & Cepat)
+    $nineEndpoint = $cfg['providers']['ninerouter']['endpoint'] ?? 'http://103.197.189.173:20129/v1/chat/completions';
+    $nineKey      = $cfg['providers']['ninerouter']['api_key'] ?? 'sk-f6c36293801b3be8-vsmqo7-68cffaee';
+    logIt("BOT IMAGE READ: Mencoba membaca gambar menggunakan 9router Vision VPS (Free)...");
+    $nineText = callNineRouterVision($base64Image, $nineEndpoint, $nineKey);
+    if (!empty($nineText)) {
+        logIt("BOT IMAGE READ: Sukses via 9router Vision (" . strlen($nineText) . " chars)");
+        return $nineText;
+    }
+
+    // 2. Strategi Fallback 1: Cek apakah ada Gemini Vision di konfigurasi
     $geminiKey = $cfg['providers']['gemini']['api_key'] ?? '';
     if (!empty($geminiKey)) {
         logIt("BOT IMAGE READ: Mencoba membaca gambar menggunakan Google Gemini Vision...");
@@ -6865,6 +6876,97 @@ function callOcrSpaceApi($base64Image) {
         $json = json_decode($res, true);
         if (!empty($json['ParsedResults'][0]['ParsedText'])) {
             return trim($json['ParsedResults'][0]['ParsedText']);
+        }
+    }
+
+    return '';
+}
+
+// ── 9router Multimodal Vision API (100% Free In-House VPS) ──
+function callNineRouterVision($base64DataUrl, $endpoint = '', $apiKey = '') {
+    if (empty($endpoint)) {
+        $endpoint = 'http://103.197.189.173:20129/v1/chat/completions';
+    }
+    if (empty($apiKey)) {
+        $apiKey = 'sk-f6c36293801b3be8-vsmqo7-68cffaee';
+    }
+
+    // Model vision gratis 9router secara berurutan (prioritaskan model free)
+    $models = ['VISION_OCR', 'oc/glm-5.3-flash-free', 'oc/nemotron-3.5-super-vl-free', 'oc/mimo-v2.6-flash-free', 'oc/deepseek-v4.1-flash-free'];
+
+    $prompt = "Kamu adalah sistem AI Vision & OCR profesional untuk toko komputer & IT (Istana Komputer).\n"
+            . "Tugasmu: Analisis gambar/dokumen ini dengan sangat teliti dan rinci:\n\n"
+            . "1. BUKTI TRANSFER / PEMBAYARAN BANK / E-WALLET / QRIS:\n"
+            . "Jika gambar adalah bukti transfer (BCA, Mandiri, BRI, BNI, BSI, CIMB, Jago, Seabank, Blu, QRIS, Dana, OVO, Gopay, ShopeePay, dll), ekstrak informasi berikut:\n"
+            . "- TIPE: BUKTI_TRANSFER\n"
+            . "- BANK/E-WALLET PENGIRIM: (nama bank/aplikasi pengirim)\n"
+            . "- BANK/E-WALLET TUJUAN: (nama bank tujuan atau QRIS)\n"
+            . "- NAMA PENGIRIM: (nama pemilik rekening asal jika ada)\n"
+            . "- NAMA PENERIMA: (nama tujuan transfer, misal ISTANA KOMPUTER / RIDWAN / dll)\n"
+            . "- NOMOR REKENING TUJUAN: (nomor rekening jika ada)\n"
+            . "- NOMINAL: (jumlah uang Rp yang ditransfer)\n"
+            . "- TANGGAL & WAKTU: (tanggal dan jam transaksi)\n"
+            . "- STATUS: (BERHASIL / SUKSES / PENDING / GAGAL)\n"
+            . "- NO REFERENSI / ID TRANSAKSI: (kode jurnal atau no referensi)\n\n"
+            . "2. DOKUMEN IDENTITAS / SYARAT SEWA (KTP/SIM/NPWP/NIB/Surat Instansi):\n"
+            . "- Ekstrak nama lengkap, nomor identitas/NIK, alamat, instansi/perusahaan, dan keperluan sewa.\n\n"
+            . "3. FOTO LAPTOP / SPESIFIKASI / SCREENSHOT ERROR / NOTA:\n"
+            . "- Transkripsikan semua teks, merk, spesifikasi teknis (Prosesor, RAM, SSD/HDD), seri model, atau pesan error di layar.\n\n"
+            . "4. FOTO PRODUK / PERTANYAAN LAIN:\n"
+            . "- Jelaskan isi gambar secara faktual, ringkas, dan jelas dalam Bahasa Indonesia.";
+
+    foreach ($models as $model) {
+        $payload = [
+            'model'       => $model,
+            'messages'    => [
+                [
+                    'role'    => 'user',
+                    'content' => [
+                        [
+                            'type' => 'text',
+                            'text' => $prompt
+                        ],
+                        [
+                            'type'      => 'image_url',
+                            'image_url' => [
+                                'url' => $base64DataUrl
+                            ]
+                        ]
+                    ]
+                ]
+            ],
+            'max_tokens'  => 1200,
+            'temperature' => 0.1,
+            'stream'      => false
+        ];
+
+        $ch = curl_init($endpoint);
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => json_encode($payload),
+            CURLOPT_HTTPHEADER     => [
+                'Content-Type: application/json',
+                'Authorization: Bearer ' . $apiKey
+            ],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 35,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => 0
+        ]);
+        $res = curl_exec($ch);
+        $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlErr = curl_error($ch);
+        curl_close($ch);
+
+        if ($http === 200 && !empty($res)) {
+            $json = json_decode($res, true);
+            $text = trim($json['choices'][0]['message']['content'] ?? '');
+            if (!empty($text)) {
+                logIt("9ROUTER VISION: Berhasil diproses dengan model $model (" . strlen($text) . " chars)");
+                return $text;
+            }
+        } else {
+            logIt("9ROUTER VISION WARNING: Model $model mengembalikan HTTP $http (err=$curlErr), mencoba model berikutnya...");
         }
     }
 
