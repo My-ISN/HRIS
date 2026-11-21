@@ -46,3 +46,16 @@ jobs:
             tests/**
             phpunit.xml.dist
             README.md
+
+      - name: 🚀 Upload TikTok Verification File to Root public_html
+        if: hashFiles('tiktokibi02KNuQF9CehLnoOYeLMLEHj6wJd7x.txt') != ''
+        run: |
+          python -c "
+          import ftplib
+          ftp = ftplib.FTP('${{ secrets.FTP_SERVER }}', '${{ secrets.FTP_USERNAME }}', '${{ secrets.FTP_PASSWORD }}')
+          ftp.cwd('/domains/istanakomputer.com/public_html')
+          with open('tiktokibi02KNuQF9CehLnoOYeLMLEHj6wJd7x.txt', 'rb') as f:
+              ftp.storbinary('STOR tiktokibi02KNuQF9CehLnoOYeLMLEHj6wJd7x.txt', f)
+          ftp.quit()
+          print('TIKTOK VERIFICATION FILE UPLOADED TO ROOT PUBLIC_HTML')
+          "
