@@ -3873,7 +3873,7 @@ function isCrmOrBroadcastRecipient($pdo, string $phone): bool {
             UNION ALL
             (SELECT lead_id AS id FROM ci_leads WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(contact_number, ' ', ''), '-', ''), '+', ''), '(', ''), ')', '') LIKE :tail2 LIMIT 1)
             UNION ALL
-            (SELECT id FROM ci_broadcast_log WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', ''), '(', ''), ')', '') LIKE :tail3 LIMIT 1)
+            (SELECT id FROM ci_broadcast_log WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', ''), '(', ''), ')', '') LIKE :tail3 AND broadcast_key <> 'follow_up_sewa' LIMIT 1)
             UNION ALL
             (SELECT id FROM ci_wa_outbox WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', ''), '(', ''), ')', '') LIKE :tail4 LIMIT 1)
             LIMIT 1
