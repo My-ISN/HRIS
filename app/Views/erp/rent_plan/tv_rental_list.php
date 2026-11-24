@@ -7,55 +7,55 @@
     <link rel="icon" type="image/x-icon" href="<?= base_url('favicon.ico') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= base_url('assets/fonts/feather.css') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/fonts/fontawesome.css') ?>">
     <style>
-        /* ── HRIS ERP Design System (Benchmark: Views/erp/bugs) ── */
+        /* ── HRIS ERP Design System (Clean Executive TV Display) ── */
         :root {
-            --bg-body: #f4f6f9;
+            --bg-body: #f1f5f9;
             --bg-card: #ffffff;
             --bg-subtle: #f8fafc;
             --border-color: #e2e8f0;
-            --border-card: #e2e8f0;
-            --text-main: #1a202c;
-            --text-heading: #2e3a59;
-            --text-muted: #8492a6;
-            --primary: #1890ff;
-            --primary-bg: #e6f7ff;
-            --danger: #ff4d4f;
-            --danger-bg: #fff1f0;
-            --danger-border: #ffccc7;
-            --warning: #ffa940;
-            --warning-bg: #fff7e6;
-            --warning-border: #ffe7ba;
-            --warning-orange: #f97316;
-            --warning-orange-bg: #fff2e8;
-            --warning-orange-border: #ffd591;
-            --success: #22c55e;
-            --success-bg: #f6ffed;
-            --success-border: #b7eb8f;
+            --border-card: #cbd5e1;
+            --text-main: #334155;
+            --text-heading: #0f172a;
+            --text-muted: #64748b;
+            --primary: #2563eb;
+            --primary-bg: #eff6ff;
+            --danger: #dc2626;
+            --danger-bg: #fef2f2;
+            --danger-border: #fecaca;
+            --warning: #d97706;
+            --warning-bg: #fffbeb;
+            --warning-border: #fde68a;
+            --warning-orange: #ea580c;
+            --warning-orange-bg: #fff7ed;
+            --warning-orange-border: #fed7aa;
+            --success: #16a34a;
+            --success-bg: #f0fdf4;
+            --success-border: #bbf7d0;
         }
 
-        /* Dark mode support (Clean flat slate, strictly NO gradients/glows) */
+        /* Dark mode support (Executive Command Center) */
         body.dark-theme {
-            --bg-body: #0b1120;
-            --bg-card: #131d33;
-            --bg-subtle: #0f172a;
-            --border-color: #1e293b;
-            --border-card: #1e293b;
-            --text-main: #f1f5f9;
-            --text-heading: #f8fafc;
+            --bg-body: #0b0f19;
+            --bg-card: #111827;
+            --bg-subtle: #1a2234;
+            --border-color: #1f2937;
+            --border-card: #27354f;
+            --text-main: #e2e8f0;
+            --text-heading: #ffffff;
             --text-muted: #94a3b8;
             --primary-bg: #1e293b;
-            --danger-bg: #451a1a;
-            --danger-border: #7f1d1d;
-            --warning-bg: #422006;
-            --warning-border: #78350f;
-            --warning-orange-bg: #431407;
-            --warning-orange-border: #7c2d12;
-            --success-bg: #052e16;
-            --success-border: #14532d;
+            --danger-bg: rgba(220, 38, 38, 0.16);
+            --danger-border: rgba(220, 38, 38, 0.35);
+            --warning-bg: rgba(217, 119, 6, 0.16);
+            --warning-border: rgba(217, 119, 6, 0.35);
+            --warning-orange-bg: rgba(234, 88, 12, 0.16);
+            --warning-orange-border: rgba(234, 88, 12, 0.35);
+            --success-bg: rgba(22, 163, 74, 0.16);
+            --success-border: rgba(22, 163, 74, 0.35);
         }
 
         * {
@@ -191,10 +191,11 @@
         }
 
         .exp-stat-value {
-            font-size: 22px;
+            font-size: 24px;
             font-weight: 800;
             line-height: 1;
             font-family: 'JetBrains Mono', monospace;
+            font-feature-settings: 'tnum' on;
         }
 
         .stat-unit {
@@ -291,137 +292,190 @@
             z-index: 2;
         }
 
-        /* ── 6 Rental Cards Grid (Clean ERP Craft) ── */
+        /* ── 6 Rental Cards Grid (Command Center TV Display) ── */
         .rental-card {
             background: var(--bg-card);
             border: 1px solid var(--border-card);
-            border-radius: 12px;
-            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+            border-radius: 14px;
+            box-shadow: 0 4px 14px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.03);
             padding: 16px 18px;
             display: flex;
             flex-direction: column;
-            justify-content: space-between;
+            gap: 12px;
             height: 100%;
             min-height: 0;
             min-width: 0;
             overflow: hidden;
+            transition: border-color 0.2s ease, transform 0.15s ease;
         }
 
-        /* Card Top: Invoice & Urgency Status */
+        /* Card Top: Baris 1 - Tag Invoice + Jenis Sewa & Status Badge */
         .card-top {
             display: flex;
-            align-items: flex-start;
+            align-items: center;
             justify-content: space-between;
             gap: 10px;
-            margin-bottom: 6px;
             min-width: 0;
         }
 
-        .renter-meta-box {
-            flex: 1;
+        .card-tags {
+            display: flex;
+            align-items: center;
+            gap: 6px;
             min-width: 0;
         }
 
         .invoice-pill {
             font-family: 'JetBrains Mono', monospace;
-            font-size: 0.72rem;
+            font-size: 0.74rem;
             color: var(--primary);
             background: var(--primary-bg);
-            padding: 2px 8px;
+            border: 1px solid rgba(37, 99, 235, 0.25);
+            padding: 3px 8px;
             border-radius: 6px;
-            display: inline-block;
-            font-weight: 600;
-            margin-bottom: 4px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-weight: 700;
         }
 
-        /* Nama Penyewa Capital Smua */
+        .jenis-pill {
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            padding: 3px 8px;
+            border-radius: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        /* Solid High-Visibility Status Pill */
+        .badge-status {
+            padding: 5px 12px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+            line-height: 1;
+        }
+
+        .badge-status .val {
+            font-size: 0.95rem;
+            font-weight: 800;
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: -0.02em;
+        }
+
+        .badge-status .lbl {
+            font-size: 0.68rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding-left: 6px;
+            border-left: 1px solid currentColor;
+        }
+
+        .badge-overdue {
+            background: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+        }
+
+        .badge-today {
+            background: #fff7ed;
+            color: #ea580c;
+            border: 1px solid #fed7aa;
+        }
+
+        .badge-urgent {
+            background: #fffbeb;
+            color: #d97706;
+            border: 1px solid #fde68a;
+        }
+
+        .badge-safe {
+            background: #f0fdf4;
+            color: #16a34a;
+            border: 1px solid #bbf7d0;
+        }
+
+        body.dark-theme .badge-overdue {
+            background: rgba(220, 38, 38, 0.18);
+            color: #f87171;
+            border-color: rgba(220, 38, 38, 0.35);
+        }
+
+        body.dark-theme .badge-today {
+            background: rgba(234, 88, 12, 0.18);
+            color: #fb923c;
+            border-color: rgba(234, 88, 12, 0.35);
+        }
+
+        body.dark-theme .badge-urgent {
+            background: rgba(217, 119, 6, 0.18);
+            color: #fbbf24;
+            border-color: rgba(217, 119, 6, 0.35);
+        }
+
+        body.dark-theme .badge-safe {
+            background: rgba(22, 163, 74, 0.18);
+            color: #4ade80;
+            border-color: rgba(22, 163, 74, 0.35);
+        }
+
+        /* Card Renter Section */
+        .renter-header-block {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+
         .renter-name {
-            font-size: 1.25rem;
+            font-size: 1.35rem;
             font-weight: 800;
             color: var(--text-heading);
             line-height: 1.25;
             text-transform: uppercase;
-            letter-spacing: 0.3px;
+            letter-spacing: -0.015em;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
 
-        .renter-subtitle {
-            font-size: 0.78rem;
+        .renter-meta-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.82rem;
             color: var(--text-muted);
-            margin-top: 3px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
 
-        /* Solid Flat Badges (Anti-AI: NO gradient, NO pulsing) */
-        .badge-status {
-            padding: 8px 12px;
-            border-radius: 8px;
-            text-align: center;
-            flex-shrink: 0;
-            display: flex;
-            flex-direction: column;
+        .renter-meta-item {
+            display: inline-flex;
             align-items: center;
-            justify-content: center;
-            min-width: 100px;
+            gap: 5px;
+            font-weight: 500;
         }
 
-        .badge-status .val {
-            font-size: 1.2rem;
-            font-weight: 800;
-            line-height: 1;
-            font-family: 'JetBrains Mono', monospace;
-        }
-
-        .badge-status .lbl {
-            font-size: 0.65rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-top: 2px;
-        }
-
-        .badge-overdue {
-            background: var(--danger-bg);
-            color: var(--danger);
-            border: 1px solid var(--danger-border);
-        }
-
-        .badge-today {
-            background: var(--warning-orange-bg);
-            color: var(--warning-orange);
-            border: 1px solid var(--warning-orange-border);
-        }
-
-        .badge-urgent {
-            background: var(--warning-bg);
-            color: var(--warning);
-            border: 1px solid var(--warning-border);
-        }
-
-        .badge-safe {
-            background: var(--success-bg);
-            color: var(--success);
-            border: 1px solid var(--success-border);
-        }
-
-        /* ── Card Middle: Alamat Box (Ganti Unit Laptop sesuai arahan Pak Ridwan) ── */
+        /* ── Card Middle: Alamat Box ── */
         .card-address-box {
             background: var(--bg-subtle);
             border: 1px solid var(--border-color);
-            border-radius: 8px;
+            border-radius: 10px;
             padding: 10px 14px;
-            margin: 8px 0;
-            min-height: 62px;
+            flex: 1;
+            min-height: 64px;
             display: flex;
             flex-direction: column;
             justify-content: center;
+            gap: 4px;
             min-width: 0;
         }
 
@@ -430,15 +484,14 @@
             align-items: center;
             justify-content: space-between;
             gap: 8px;
-            margin-bottom: 4px;
             min-width: 0;
         }
 
         .address-label {
-            font-size: 0.72rem;
+            font-size: 0.7rem;
             font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.6px;
             color: var(--text-muted);
             display: flex;
             align-items: center;
@@ -451,17 +504,18 @@
             background: var(--bg-card);
             border: 1px solid var(--border-color);
             color: var(--primary);
-            padding: 2px 7px;
+            padding: 2px 8px;
             border-radius: 4px;
             white-space: nowrap;
             flex-shrink: 0;
+            letter-spacing: 0.3px;
         }
 
         .address-text {
-            font-size: 0.84rem;
+            font-size: 0.86rem;
             color: var(--text-main);
             font-weight: 500;
-            line-height: 1.35;
+            line-height: 1.4;
             display: -webkit-box;
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
@@ -470,40 +524,74 @@
             word-break: break-word;
         }
 
-        /* Card Bottom: Due Date & Payment */
-        .card-bottom {
-            display: flex;
+        /* ── Card Bottom: Operational Meta Strip ── */
+        .card-bottom-strip {
+            display: grid;
+            grid-template-columns: 1fr auto;
             align-items: center;
-            justify-content: space-between;
-            padding-top: 8px;
-            border-top: 1px solid var(--border-color);
+            gap: 12px;
+            padding: 10px 14px;
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
             font-size: 0.82rem;
             min-width: 0;
         }
 
-        .due-date-info {
+        .due-box {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+
+        .due-label {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 700;
+            color: var(--text-muted);
             display: flex;
             align-items: center;
-            gap: 6px;
-            color: var(--text-muted);
+            gap: 4px;
+        }
+
+        .due-val {
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: var(--text-heading);
+            font-family: 'JetBrains Mono', monospace;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
 
-        .due-date-info strong {
-            color: var(--text-heading);
+        .pay-box {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+
+        .pay-label {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
             font-weight: 700;
+            color: var(--text-muted);
         }
 
         .payment-pill {
             font-size: 0.72rem;
-            font-weight: 700;
-            padding: 3px 8px;
+            font-weight: 800;
+            padding: 4px 10px;
             border-radius: 6px;
             text-transform: uppercase;
-            letter-spacing: 0.3px;
-            flex-shrink: 0;
+            letter-spacing: 0.4px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
         }
 
         .payment-pill.paid {
@@ -628,12 +716,12 @@
                 gap: 8px;
             }
             .stat-icon-wrap {
-                width: 30px;
-                height: 30px;
+                width: 32px;
+                height: 32px;
                 font-size: 14px;
             }
             .exp-stat-value {
-                font-size: 18px;
+                font-size: 20px;
             }
             main {
                 padding: 12px 16px;
@@ -642,21 +730,18 @@
                 gap: 12px;
             }
             .rental-card {
-                padding: 12px 14px;
+                padding: 14px 16px;
+                gap: 10px;
             }
             .renter-name {
-                font-size: 1.05rem;
+                font-size: 1.15rem;
             }
-            .badge-status {
-                min-width: 86px;
-                padding: 6px 10px;
-            }
-            .badge-status .val {
-                font-size: 1.1rem;
+            .card-bottom-strip {
+                padding: 8px 10px;
             }
             .card-address-box {
                 padding: 8px 12px;
-                margin: 6px 0;
+                min-height: 56px;
             }
             .address-text {
                 font-size: 0.8rem;
@@ -673,6 +758,7 @@
             .header-stats {
                 gap: 6px;
                 overflow-x: auto;
+                width: 100%;
             }
             .exp-stat-card {
                 padding: 4px 8px;
@@ -680,32 +766,35 @@
                 gap: 6px;
             }
             .stat-icon-wrap {
-                width: 26px;
-                height: 26px;
+                width: 28px;
+                height: 28px;
                 font-size: 12px;
             }
             .exp-stat-value {
-                font-size: 15px;
+                font-size: 16px;
             }
             .clock-time {
-                font-size: 1.2rem;
+                font-size: 1.25rem;
             }
             .slide-page {
                 gap: 10px;
             }
+            .rental-card {
+                padding: 10px 12px;
+                gap: 8px;
+            }
             .renter-name {
-                font-size: 0.95rem;
+                font-size: 1rem;
             }
             .badge-status {
-                min-width: 78px;
                 padding: 4px 8px;
             }
             .badge-status .val {
-                font-size: 0.95rem;
+                font-size: 0.85rem;
             }
             .card-address-box {
                 padding: 6px 10px;
-                min-height: 52px;
+                min-height: 50px;
             }
             .address-text {
                 font-size: 0.76rem;
@@ -844,52 +933,59 @@
                                 $namaKapital = strtoupper($row['nama_penyewa'] ?: 'PENYEWA UNIT');
                             ?>
                             <div class="rental-card">
-                                <div>
-                                    <div class="card-top">
-                                        <div class="renter-meta-box">
-                                            <span class="invoice-pill"><?= esc($row['invoice_number']) ?></span>
-                                            <div class="renter-name" title="<?= esc($namaKapital) ?>">
-                                                <?= esc($namaKapital) ?>
-                                            </div>
-                                            <div class="renter-subtitle">
-                                                <span><i class="feather icon-user mr-1"></i><?= esc(ucfirst($row['jenis_sewa'] ?? 'Pribadi')) ?></span>
-                                                <?php if (!empty($row['whatsapp'])): ?>
-                                                    <span>•</span>
-                                                    <span><i class="feather icon-phone mr-1"></i><?= esc($row['whatsapp']) ?></span>
-                                                <?php endif; ?>
-                                            </div>
-                                        </div>
-
-                                        <div class="badge-status <?= $badgeClass ?>">
-                                            <span class="val"><?= $badgeVal ?></span>
-                                            <span class="lbl"><?= $badgeLbl ?></span>
-                                        </div>
+                                <div class="card-top">
+                                    <div class="card-tags">
+                                        <span class="invoice-pill"><i class="feather icon-file-text"></i><?= esc($row['invoice_number']) ?></span>
+                                        <span class="jenis-pill"><?= esc(ucfirst($row['jenis_sewa'] ?? 'Pribadi')) ?></span>
                                     </div>
-
-                                    <!-- Box Alamat Domisili -->
-                                    <div class="card-address-box">
-                                        <div class="address-header-row">
-                                            <div class="address-label">
-                                                <i class="feather icon-map-pin text-primary"></i>
-                                                <span>Alamat Domisili</span>
-                                            </div>
-                                            <?php if (!empty($row['kota']) && $row['kota'] !== '-'): ?>
-                                                <span class="city-tag"><?= esc(strtoupper($row['kota'])) ?></span>
-                                            <?php endif; ?>
-                                        </div>
-                                        <div class="address-text" title="<?= esc($row['alamat']) ?>">
-                                            <?= esc($row['alamat'] !== '-' ? $row['alamat'] : 'Alamat domisili belum diisi') ?>
-                                        </div>
+                                    <div class="badge-status <?= $badgeClass ?>">
+                                        <span class="val"><?= $badgeVal ?></span>
+                                        <span class="lbl"><?= $badgeLbl ?></span>
                                     </div>
                                 </div>
 
-                                <div class="card-bottom">
-                                    <div class="due-date-info">
-                                        <i class="feather icon-calendar text-primary"></i>
-                                        <span>Jatuh Tempo:</span>
-                                        <strong><?= date('d M Y', strtotime($row['invoice_due_date'])) ?></strong>
+                                <div class="renter-header-block">
+                                    <div class="renter-name" title="<?= esc($namaKapital) ?>">
+                                        <?= esc($namaKapital) ?>
                                     </div>
-                                    <div>
+                                    <div class="renter-meta-row">
+                                        <?php if (!empty($row['whatsapp'])): ?>
+                                            <span class="renter-meta-item">
+                                                <i class="feather icon-phone text-success"></i><?= esc($row['whatsapp']) ?>
+                                            </span>
+                                        <?php endif; ?>
+                                        <?php if (!empty($row['total_laptop']) && (int)$row['total_laptop'] > 0): ?>
+                                            <span class="renter-meta-item">
+                                                <i class="feather icon-cpu text-primary"></i><?= esc($row['total_laptop']) ?> Unit
+                                            </span>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+
+                                <!-- Box Alamat Domisili -->
+                                <div class="card-address-box">
+                                    <div class="address-header-row">
+                                        <div class="address-label">
+                                            <i class="feather icon-map-pin text-primary"></i>
+                                            <span>Alamat Domisili</span>
+                                        </div>
+                                        <?php if (!empty($row['kota']) && $row['kota'] !== '-'): ?>
+                                            <span class="city-tag"><?= esc(strtoupper($row['kota'])) ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <div class="address-text" title="<?= esc($row['alamat']) ?>">
+                                        <?= esc($row['alamat'] !== '-' ? $row['alamat'] : 'Alamat domisili belum diisi') ?>
+                                    </div>
+                                </div>
+
+                                <!-- Operational Meta Strip -->
+                                <div class="card-bottom-strip">
+                                    <div class="due-box">
+                                        <span class="due-label"><i class="feather icon-calendar"></i> Jatuh Tempo</span>
+                                        <span class="due-val"><?= date('d M Y', strtotime($row['invoice_due_date'])) ?></span>
+                                    </div>
+                                    <div class="pay-box">
+                                        <span class="pay-label">Status Bayar</span>
                                         <span class="payment-pill <?= $payClass ?>"><?= $payText ?></span>
                                     </div>
                                 </div>
@@ -1052,51 +1148,54 @@
                 const namaKapital = (row.nama_penyewa || 'PENYEWA UNIT').toUpperCase();
                 const kota = row.kota && row.kota !== '-' ? row.kota.toUpperCase() : '';
                 const alamat = row.alamat && row.alamat !== '-' ? row.alamat : 'Alamat domisili belum diisi';
-                const wa = row.whatsapp ? `<span>•</span><span><i class="feather icon-phone mr-1"></i>${escapeHtml(row.whatsapp)}</span>` : '';
+                const wa = row.whatsapp ? `<span class="renter-meta-item"><i class="feather icon-phone text-success"></i>${escapeHtml(row.whatsapp)}</span>` : '';
+                const unitCount = row.total_laptop && parseInt(row.total_laptop, 10) > 0 ? `<span class="renter-meta-item"><i class="feather icon-cpu text-primary"></i>${escapeHtml(row.total_laptop)} Unit</span>` : '';
                 const jenis = capitalizeFirst(row.jenis_sewa || 'Pribadi');
                 const dueDateStr = formatDateIndo(row.invoice_due_date);
 
                 return `
                 <div class="rental-card">
-                    <div>
-                        <div class="card-top">
-                            <div class="renter-meta-box">
-                                <span class="invoice-pill">${escapeHtml(row.invoice_number)}</span>
-                                <div class="renter-name" title="${escapeHtml(namaKapital)}">
-                                    ${escapeHtml(namaKapital)}
-                                </div>
-                                <div class="renter-subtitle">
-                                    <span><i class="feather icon-user mr-1"></i>${escapeHtml(jenis)}</span>
-                                    ${wa}
-                                </div>
-                            </div>
-                            <div class="badge-status ${badgeClass}">
-                                <span class="val">${badgeVal}</span>
-                                <span class="lbl">${badgeLbl}</span>
-                            </div>
+                    <div class="card-top">
+                        <div class="card-tags">
+                            <span class="invoice-pill"><i class="feather icon-file-text"></i>${escapeHtml(row.invoice_number)}</span>
+                            <span class="jenis-pill">${escapeHtml(jenis)}</span>
                         </div>
-
-                        <div class="card-address-box">
-                            <div class="address-header-row">
-                                <div class="address-label">
-                                    <i class="feather icon-map-pin text-primary"></i>
-                                    <span>Alamat Domisili</span>
-                                </div>
-                                ${kota ? `<span class="city-tag">${escapeHtml(kota)}</span>` : ''}
-                            </div>
-                            <div class="address-text" title="${escapeHtml(alamat)}">
-                                ${escapeHtml(alamat)}
-                            </div>
+                        <div class="badge-status ${badgeClass}">
+                            <span class="val">${badgeVal}</span>
+                            <span class="lbl">${badgeLbl}</span>
                         </div>
                     </div>
 
-                    <div class="card-bottom">
-                        <div class="due-date-info">
-                            <i class="feather icon-calendar text-primary"></i>
-                            <span>Jatuh Tempo:</span>
-                            <strong>${dueDateStr}</strong>
+                    <div class="renter-header-block">
+                        <div class="renter-name" title="${escapeHtml(namaKapital)}">
+                            ${escapeHtml(namaKapital)}
                         </div>
-                        <div>
+                        <div class="renter-meta-row">
+                            ${wa}
+                            ${unitCount}
+                        </div>
+                    </div>
+
+                    <div class="card-address-box">
+                        <div class="address-header-row">
+                            <div class="address-label">
+                                <i class="feather icon-map-pin text-primary"></i>
+                                <span>Alamat Domisili</span>
+                            </div>
+                            ${kota ? `<span class="city-tag">${escapeHtml(kota)}</span>` : ''}
+                        </div>
+                        <div class="address-text" title="${escapeHtml(alamat)}">
+                            ${escapeHtml(alamat)}
+                        </div>
+                    </div>
+
+                    <div class="card-bottom-strip">
+                        <div class="due-box">
+                            <span class="due-label"><i class="feather icon-calendar"></i> Jatuh Tempo</span>
+                            <span class="due-val">${dueDateStr}</span>
+                        </div>
+                        <div class="pay-box">
+                            <span class="pay-label">Status Bayar</span>
                             <span class="payment-pill ${payClass}">${payText}</span>
                         </div>
                     </div>
