@@ -298,7 +298,7 @@
             border: 1px solid var(--border-card);
             border-radius: 14px;
             box-shadow: 0 4px 14px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.03);
-            padding: 16px 18px;
+            padding: 18px 22px;
             display: flex;
             flex-direction: column;
             gap: 12px;
@@ -309,7 +309,7 @@
             transition: border-color 0.2s ease, transform 0.15s ease;
         }
 
-        /* Card Top: Baris 1 - Tag Invoice + Jenis Sewa & Status Badge */
+        /* Card Top: Jenis Sewa & Status Badge (Tanpa Invoice agar lega) */
         .card-top {
             display: flex;
             align-items: center;
@@ -321,34 +321,36 @@
         .card-tags {
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 8px;
             min-width: 0;
         }
 
-        .invoice-pill {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.74rem;
-            color: var(--primary);
-            background: var(--primary-bg);
-            border: 1px solid rgba(37, 99, 235, 0.25);
-            padding: 3px 8px;
-            border-radius: 6px;
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            font-weight: 700;
-        }
-
         .jenis-pill {
-            font-size: 0.7rem;
+            font-size: 0.74rem;
             font-weight: 700;
             color: var(--text-muted);
             background: var(--bg-subtle);
             border: 1px solid var(--border-color);
-            padding: 3px 8px;
+            padding: 4px 10px;
             border-radius: 6px;
             text-transform: uppercase;
-            letter-spacing: 0.3px;
+            letter-spacing: 0.4px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .unit-pill {
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: var(--primary);
+            background: var(--primary-bg);
+            border: 1px solid rgba(37, 99, 235, 0.2);
+            padding: 4px 10px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
         }
 
         /* Solid High-Visibility Status Pill */
@@ -435,7 +437,7 @@
         }
 
         .renter-name {
-            font-size: 1.35rem;
+            font-size: 1.25rem;
             font-weight: 800;
             color: var(--text-heading);
             line-height: 1.25;
@@ -469,7 +471,7 @@
             background: var(--bg-subtle);
             border: 1px solid var(--border-color);
             border-radius: 10px;
-            padding: 10px 14px;
+            padding: 11px 14px;
             flex: 1;
             min-height: 64px;
             display: flex;
@@ -499,8 +501,8 @@
         }
 
         .city-tag {
-            font-size: 0.68rem;
-            font-weight: 700;
+            font-size: 0.72rem;
+            font-weight: 600;
             background: var(--bg-card);
             border: 1px solid var(--border-color);
             color: var(--primary);
@@ -508,14 +510,15 @@
             border-radius: 4px;
             white-space: nowrap;
             flex-shrink: 0;
-            letter-spacing: 0.3px;
+            letter-spacing: 0.2px;
         }
 
         .address-text {
-            font-size: 0.86rem;
+            font-size: 0.88rem;
             color: var(--text-main);
             font-weight: 500;
-            line-height: 1.4;
+            line-height: 1.45;
+            text-transform: lowercase; /* Lowercase sesuai permintaan user agar muat dan lega */
             display: -webkit-box;
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
@@ -524,62 +527,32 @@
             word-break: break-word;
         }
 
-        /* ── Card Bottom: Operational Meta Strip ── */
-        .card-bottom-strip {
-            display: grid;
-            grid-template-columns: 1fr auto;
-            align-items: center;
-            gap: 12px;
-            padding: 10px 14px;
-            background: var(--bg-subtle);
-            border: 1px solid var(--border-color);
-            border-radius: 10px;
-            font-size: 0.82rem;
-            min-width: 0;
-        }
-
-        .due-box {
+        /* ── Card Bottom: Clean Footer Bar (Lega & Tidak Berdesakan) ── */
+        .card-footer-row {
             display: flex;
-            flex-direction: column;
-            gap: 2px;
+            align-items: center;
+            justify-content: space-between;
+            padding-top: 10px;
+            border-top: 1px solid var(--border-color);
+            margin-top: auto;
             min-width: 0;
         }
 
-        .due-label {
-            font-size: 0.68rem;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            font-weight: 700;
+        .due-info-inline {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.84rem;
             color: var(--text-muted);
-            display: flex;
-            align-items: center;
-            gap: 4px;
-        }
-
-        .due-val {
-            font-size: 0.92rem;
-            font-weight: 700;
-            color: var(--text-heading);
-            font-family: 'JetBrains Mono', monospace;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
 
-        .pay-box {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-            gap: 2px;
-            flex-shrink: 0;
-        }
-
-        .pay-label {
-            font-size: 0.68rem;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
+        .due-info-inline strong {
+            color: var(--text-heading);
             font-weight: 700;
-            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
         }
 
         .payment-pill {
@@ -592,6 +565,7 @@
             display: inline-flex;
             align-items: center;
             gap: 4px;
+            flex-shrink: 0;
         }
 
         .payment-pill.paid {
@@ -736,15 +710,15 @@
             .renter-name {
                 font-size: 1.15rem;
             }
-            .card-bottom-strip {
-                padding: 8px 10px;
+            .card-footer-row {
+                padding-top: 8px;
             }
             .card-address-box {
                 padding: 8px 12px;
                 min-height: 56px;
             }
             .address-text {
-                font-size: 0.8rem;
+                font-size: 0.82rem;
             }
         }
 
@@ -935,8 +909,10 @@
                             <div class="rental-card">
                                 <div class="card-top">
                                     <div class="card-tags">
-                                        <span class="invoice-pill"><i class="feather icon-file-text"></i><?= esc($row['invoice_number']) ?></span>
-                                        <span class="jenis-pill"><?= esc(ucfirst($row['jenis_sewa'] ?? 'Pribadi')) ?></span>
+                                        <span class="jenis-pill"><i class="feather icon-user"></i><?= esc(ucfirst($row['jenis_sewa'] ?? 'Pribadi')) ?></span>
+                                        <?php if (!empty($row['total_laptop']) && (int)$row['total_laptop'] > 0): ?>
+                                            <span class="unit-pill"><i class="feather icon-cpu"></i><?= esc($row['total_laptop']) ?> Unit</span>
+                                        <?php endif; ?>
                                     </div>
                                     <div class="badge-status <?= $badgeClass ?>">
                                         <span class="val"><?= $badgeVal ?></span>
@@ -948,21 +924,16 @@
                                     <div class="renter-name" title="<?= esc($namaKapital) ?>">
                                         <?= esc($namaKapital) ?>
                                     </div>
-                                    <div class="renter-meta-row">
-                                        <?php if (!empty($row['whatsapp'])): ?>
+                                    <?php if (!empty($row['whatsapp'])): ?>
+                                        <div class="renter-meta-row">
                                             <span class="renter-meta-item">
                                                 <i class="feather icon-phone text-success"></i><?= esc($row['whatsapp']) ?>
                                             </span>
-                                        <?php endif; ?>
-                                        <?php if (!empty($row['total_laptop']) && (int)$row['total_laptop'] > 0): ?>
-                                            <span class="renter-meta-item">
-                                                <i class="feather icon-cpu text-primary"></i><?= esc($row['total_laptop']) ?> Unit
-                                            </span>
-                                        <?php endif; ?>
-                                    </div>
+                                        </div>
+                                    <?php endif; ?>
                                 </div>
 
-                                <!-- Box Alamat Domisili -->
+                                <!-- Box Alamat Domisili (Lowercase agar muat banyak dan tidak sesak) -->
                                 <div class="card-address-box">
                                     <div class="address-header-row">
                                         <div class="address-label">
@@ -970,22 +941,22 @@
                                             <span>Alamat Domisili</span>
                                         </div>
                                         <?php if (!empty($row['kota']) && $row['kota'] !== '-'): ?>
-                                            <span class="city-tag"><?= esc(strtoupper($row['kota'])) ?></span>
+                                            <span class="city-tag"><?= esc(ucwords(strtolower($row['kota']))) ?></span>
                                         <?php endif; ?>
                                     </div>
                                     <div class="address-text" title="<?= esc($row['alamat']) ?>">
-                                        <?= esc($row['alamat'] !== '-' ? $row['alamat'] : 'Alamat domisili belum diisi') ?>
+                                        <?= esc($row['alamat'] !== '-' ? strtolower($row['alamat']) : 'alamat domisili belum diisi') ?>
                                     </div>
                                 </div>
 
-                                <!-- Operational Meta Strip -->
-                                <div class="card-bottom-strip">
-                                    <div class="due-box">
-                                        <span class="due-label"><i class="feather icon-calendar"></i> Jatuh Tempo</span>
-                                        <span class="due-val"><?= date('d M Y', strtotime($row['invoice_due_date'])) ?></span>
+                                <!-- Clean Footer Row (Lega tanpa kotak bertingkat) -->
+                                <div class="card-footer-row">
+                                    <div class="due-info-inline">
+                                        <i class="feather icon-calendar text-primary"></i>
+                                        <span>Jatuh Tempo:</span>
+                                        <strong><?= date('d M Y', strtotime($row['invoice_due_date'])) ?></strong>
                                     </div>
-                                    <div class="pay-box">
-                                        <span class="pay-label">Status Bayar</span>
+                                    <div>
                                         <span class="payment-pill <?= $payClass ?>"><?= $payText ?></span>
                                     </div>
                                 </div>
@@ -1146,10 +1117,11 @@
                 }
 
                 const namaKapital = (row.nama_penyewa || 'PENYEWA UNIT').toUpperCase();
-                const kota = row.kota && row.kota !== '-' ? row.kota.toUpperCase() : '';
-                const alamat = row.alamat && row.alamat !== '-' ? row.alamat : 'Alamat domisili belum diisi';
-                const wa = row.whatsapp ? `<span class="renter-meta-item"><i class="feather icon-phone text-success"></i>${escapeHtml(row.whatsapp)}</span>` : '';
-                const unitCount = row.total_laptop && parseInt(row.total_laptop, 10) > 0 ? `<span class="renter-meta-item"><i class="feather icon-cpu text-primary"></i>${escapeHtml(row.total_laptop)} Unit</span>` : '';
+                const kota = row.kota && row.kota !== '-' ? row.kota : '';
+                const kotaTitle = kota ? kota.toLowerCase().replace(/\b\w/g, l => l.toUpperCase()) : '';
+                const alamat = row.alamat && row.alamat !== '-' ? row.alamat.toLowerCase() : 'alamat domisili belum diisi';
+                const wa = row.whatsapp ? `<div class="renter-meta-row"><span class="renter-meta-item"><i class="feather icon-phone text-success"></i>${escapeHtml(row.whatsapp)}</span></div>` : '';
+                const unitCount = row.total_laptop && parseInt(row.total_laptop, 10) > 0 ? `<span class="unit-pill"><i class="feather icon-cpu"></i>${escapeHtml(row.total_laptop)} Unit</span>` : '';
                 const jenis = capitalizeFirst(row.jenis_sewa || 'Pribadi');
                 const dueDateStr = formatDateIndo(row.invoice_due_date);
 
@@ -1157,8 +1129,8 @@
                 <div class="rental-card">
                     <div class="card-top">
                         <div class="card-tags">
-                            <span class="invoice-pill"><i class="feather icon-file-text"></i>${escapeHtml(row.invoice_number)}</span>
-                            <span class="jenis-pill">${escapeHtml(jenis)}</span>
+                            <span class="jenis-pill"><i class="feather icon-user"></i>${escapeHtml(jenis)}</span>
+                            ${unitCount}
                         </div>
                         <div class="badge-status ${badgeClass}">
                             <span class="val">${badgeVal}</span>
@@ -1170,10 +1142,7 @@
                         <div class="renter-name" title="${escapeHtml(namaKapital)}">
                             ${escapeHtml(namaKapital)}
                         </div>
-                        <div class="renter-meta-row">
-                            ${wa}
-                            ${unitCount}
-                        </div>
+                        ${wa}
                     </div>
 
                     <div class="card-address-box">
@@ -1182,20 +1151,20 @@
                                 <i class="feather icon-map-pin text-primary"></i>
                                 <span>Alamat Domisili</span>
                             </div>
-                            ${kota ? `<span class="city-tag">${escapeHtml(kota)}</span>` : ''}
+                            ${kotaTitle ? `<span class="city-tag">${escapeHtml(kotaTitle)}</span>` : ''}
                         </div>
                         <div class="address-text" title="${escapeHtml(alamat)}">
                             ${escapeHtml(alamat)}
                         </div>
                     </div>
 
-                    <div class="card-bottom-strip">
-                        <div class="due-box">
-                            <span class="due-label"><i class="feather icon-calendar"></i> Jatuh Tempo</span>
-                            <span class="due-val">${dueDateStr}</span>
+                    <div class="card-footer-row">
+                        <div class="due-info-inline">
+                            <i class="feather icon-calendar text-primary"></i>
+                            <span>Jatuh Tempo:</span>
+                            <strong>${dueDateStr}</strong>
                         </div>
-                        <div class="pay-box">
-                            <span class="pay-label">Status Bayar</span>
+                        <div>
                             <span class="payment-pill ${payClass}">${payText}</span>
                         </div>
                     </div>
