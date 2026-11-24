@@ -111,37 +111,96 @@
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
         }
 
-        /* Stat Cards: Exact Benchmark from Views/erp/bugs */
+        /* Stat Cards: High-Craft Executive Metric Chips */
         .header-stats {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 12px;
             flex-wrap: nowrap;
         }
 
         .exp-stat-card {
-            background: var(--bg-subtle);
+            background: var(--bg-card);
+            border: 1px solid var(--border-card);
             border-radius: 10px;
-            padding: 8px 16px;
-            border: 1px solid var(--border-color);
-            min-width: 96px;
-            text-align: center;
+            padding: 8px 14px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 140px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+            transition: border-color 0.2s ease, transform 0.15s ease;
+        }
+
+        .stat-icon-wrap {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+
+        .stat-icon-total {
+            background: rgba(24, 144, 255, 0.12);
+            color: var(--primary);
+        }
+
+        .stat-icon-overdue {
+            background: rgba(255, 77, 79, 0.14);
+            color: var(--danger);
+        }
+
+        .stat-icon-today {
+            background: rgba(249, 115, 22, 0.14);
+            color: var(--warning-orange);
+        }
+
+        .stat-icon-urgent {
+            background: rgba(255, 169, 64, 0.14);
+            color: var(--warning);
+        }
+
+        .stat-icon-safe {
+            background: rgba(34, 197, 94, 0.14);
+            color: var(--success);
+        }
+
+        .stat-content-wrap {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
         }
 
         .exp-stat-label {
-            font-size: 10px;
+            font-size: 11px;
             color: var(--text-muted);
             font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
+            letter-spacing: 0.3px;
+            line-height: 1.2;
+            white-space: nowrap;
+        }
+
+        .stat-value-row {
+            display: flex;
+            align-items: baseline;
+            gap: 4px;
+            margin-top: 2px;
         }
 
         .exp-stat-value {
-            font-size: 20px;
-            font-weight: 700;
-            line-height: 1.2;
-            margin-top: 2px;
+            font-size: 22px;
+            font-weight: 800;
+            line-height: 1;
             font-family: 'JetBrains Mono', monospace;
+        }
+
+        .stat-unit {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
         }
 
         /* Clock & Action Controls */
@@ -564,8 +623,14 @@
                 padding: 0 16px;
             }
             .exp-stat-card {
-                padding: 6px 12px;
-                min-width: 80px;
+                padding: 6px 10px;
+                min-width: 110px;
+                gap: 8px;
+            }
+            .stat-icon-wrap {
+                width: 30px;
+                height: 30px;
+                font-size: 14px;
             }
             .exp-stat-value {
                 font-size: 18px;
@@ -611,10 +676,16 @@
             }
             .exp-stat-card {
                 padding: 4px 8px;
-                min-width: 70px;
+                min-width: 90px;
+                gap: 6px;
+            }
+            .stat-icon-wrap {
+                width: 26px;
+                height: 26px;
+                font-size: 12px;
             }
             .exp-stat-value {
-                font-size: 16px;
+                font-size: 15px;
             }
             .clock-time {
                 font-size: 1.2rem;
@@ -651,27 +722,57 @@
 
     <!-- Header (Bersih: Hanya Stat Cards & Clock/Controls) -->
     <header>
-        <!-- 5 Standar Stat Cards (Views/erp/bugs Pattern) -->
+        <!-- 5 Standar Stat Cards (High-Craft Executive Metric Chips) -->
         <div class="header-stats">
             <div class="exp-stat-card">
-                <div class="exp-stat-label">Total Sewa</div>
-                <div class="exp-stat-value" style="color: var(--primary);" id="statTotal"><?= esc($stats['total'] ?? 0) ?></div>
+                <div class="stat-icon-wrap stat-icon-total"><i class="feather icon-layers"></i></div>
+                <div class="stat-content-wrap">
+                    <div class="exp-stat-label">Total Sewa</div>
+                    <div class="stat-value-row">
+                        <span class="exp-stat-value" style="color: var(--primary);" id="statTotal"><?= esc($stats['total'] ?? 0) ?></span>
+                        <span class="stat-unit">unit</span>
+                    </div>
+                </div>
             </div>
             <div class="exp-stat-card">
-                <div class="exp-stat-label">Telat</div>
-                <div class="exp-stat-value" style="color: var(--danger);" id="statOverdue"><?= esc($stats['overdue'] ?? 0) ?></div>
+                <div class="stat-icon-wrap stat-icon-overdue"><i class="feather icon-alert-circle"></i></div>
+                <div class="stat-content-wrap">
+                    <div class="exp-stat-label">Telat</div>
+                    <div class="stat-value-row">
+                        <span class="exp-stat-value" style="color: var(--danger);" id="statOverdue"><?= esc($stats['overdue'] ?? 0) ?></span>
+                        <span class="stat-unit">unit</span>
+                    </div>
+                </div>
             </div>
             <div class="exp-stat-card">
-                <div class="exp-stat-label">Hari Ini</div>
-                <div class="exp-stat-value" style="color: var(--warning-orange);" id="statToday"><?= esc($stats['today'] ?? 0) ?></div>
+                <div class="stat-icon-wrap stat-icon-today"><i class="feather icon-clock"></i></div>
+                <div class="stat-content-wrap">
+                    <div class="exp-stat-label">Hari Ini</div>
+                    <div class="stat-value-row">
+                        <span class="exp-stat-value" style="color: var(--warning-orange);" id="statToday"><?= esc($stats['today'] ?? 0) ?></span>
+                        <span class="stat-unit">unit</span>
+                    </div>
+                </div>
             </div>
             <div class="exp-stat-card">
-                <div class="exp-stat-label">H-1 s/d H-3</div>
-                <div class="exp-stat-value" style="color: var(--warning);" id="statUrgent"><?= esc($stats['urgent'] ?? 0) ?></div>
+                <div class="stat-icon-wrap stat-icon-urgent"><i class="feather icon-alert-triangle"></i></div>
+                <div class="stat-content-wrap">
+                    <div class="exp-stat-label">H-1 s/d H-3</div>
+                    <div class="stat-value-row">
+                        <span class="exp-stat-value" style="color: var(--warning);" id="statUrgent"><?= esc($stats['urgent'] ?? 0) ?></span>
+                        <span class="stat-unit">unit</span>
+                    </div>
+                </div>
             </div>
             <div class="exp-stat-card">
-                <div class="exp-stat-label">Aman (>7h)</div>
-                <div class="exp-stat-value" style="color: var(--success);" id="statSafe"><?= esc($stats['safe'] ?? 0) ?></div>
+                <div class="stat-icon-wrap stat-icon-safe"><i class="feather icon-check-circle"></i></div>
+                <div class="stat-content-wrap">
+                    <div class="exp-stat-label">Aman (>7h)</div>
+                    <div class="stat-value-row">
+                        <span class="exp-stat-value" style="color: var(--success);" id="statSafe"><?= esc($stats['safe'] ?? 0) ?></span>
+                        <span class="stat-unit">unit</span>
+                    </div>
+                </div>
             </div>
         </div>
 
