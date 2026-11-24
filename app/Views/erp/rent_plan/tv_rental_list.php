@@ -94,10 +94,10 @@
             height: 100%;
             width: 0%;
             background: var(--primary);
-            transition: width 0.1s linear;
+            transition: width 0.08s linear;
         }
 
-        /* ── Header Area (Tanpa Logo & Judul sesuai instruksi) ── */
+        /* ── Header Area (Bersih: Hanya Stat Cards & Controls) ── */
         header {
             height: 76px;
             padding: 0 24px;
@@ -191,7 +191,7 @@
             background: var(--border-color);
         }
 
-        /* ── Main Display Viewport (Tablet Responsive Grid) ── */
+        /* ── Main Display Viewport & Slide Container ("Kegeser" Animation) ── */
         main {
             flex: 1;
             min-height: 0;
@@ -200,12 +200,19 @@
             overflow: hidden;
         }
 
+        .slide-viewport {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            overflow: hidden;
+        }
+
         .slide-page {
             position: absolute;
-            top: 16px;
-            bottom: 16px;
-            left: 20px;
-            right: 20px;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            right: 0;
             display: grid;
             grid-template-columns: repeat(3, minmax(0, 1fr));
             grid-template-rows: repeat(2, minmax(0, 1fr));
@@ -213,13 +220,15 @@
             opacity: 0;
             visibility: hidden;
             pointer-events: none;
-            transition: opacity 0.3s ease;
+            transform: translateX(100%);
+            transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.35s ease;
         }
 
         .slide-page.active {
             opacity: 1;
             visibility: visible;
             pointer-events: auto;
+            transform: translateX(0);
             z-index: 2;
         }
 
@@ -343,7 +352,7 @@
             border: 1px solid var(--success-border);
         }
 
-        /* ── Card Middle: Alamat Box (Ganti Unit Laptop) ── */
+        /* ── Card Middle: Alamat Box (Ganti Unit Laptop sesuai arahan Pak Ridwan) ── */
         .card-address-box {
             background: var(--bg-subtle);
             border: 1px solid var(--border-color);
@@ -565,10 +574,6 @@
                 padding: 12px 16px;
             }
             .slide-page {
-                top: 12px;
-                bottom: 12px;
-                left: 16px;
-                right: 16px;
                 gap: 12px;
             }
             .rental-card {
@@ -644,7 +649,7 @@
         <div id="timerBar" class="timer-progress-bar"></div>
     </div>
 
-    <!-- Header (Bersih: Hanya Stat Cards & Clock/Controls, Logo & Judul Dihapus) -->
+    <!-- Header (Bersih: Hanya Stat Cards & Clock/Controls) -->
     <header>
         <!-- 5 Standar Stat Cards (Views/erp/bugs Pattern) -->
         <div class="header-stats">
@@ -685,112 +690,114 @@
         </div>
     </header>
 
-    <!-- Main Viewport: Exactly 6 Cards per Slide -->
+    <!-- Main Viewport: Exactly 6 Cards per Slide with Slide Animation -->
     <main>
-        <?php if (empty($slides)): ?>
-            <div class="slide-page active">
-                <div class="empty-box">
-                    <i class="feather icon-inbox"></i>
-                    <h3 style="color: var(--text-heading); margin-bottom: 4px;">Tidak Ada Data Sewa Aktif</h3>
-                    <p>Semua penyewaan saat ini sudah selesai atau belum ada tagihan berjalan.</p>
+        <div class="slide-viewport" id="slideViewport">
+            <?php if (empty($slides)): ?>
+                <div class="slide-page active" data-index="0">
+                    <div class="empty-box">
+                        <i class="feather icon-inbox"></i>
+                        <h3 style="color: var(--text-heading); margin-bottom: 4px;">Tidak Ada Data Sewa Aktif</h3>
+                        <p>Semua penyewaan saat ini sudah selesai atau belum ada tagihan berjalan.</p>
+                    </div>
                 </div>
-            </div>
-        <?php else: ?>
-            <?php foreach ($slides as $pageIdx => $items): ?>
-                <div class="slide-page <?= $pageIdx === 0 ? 'active' : '' ?>" data-index="<?= $pageIdx ?>">
-                    <?php foreach ($items as $row): ?>
-                        <?php 
-                            $sisa = (int)$row['sisa_hari'];
-                            $badgeClass = 'badge-safe';
-                            $badgeVal = $sisa . ' HARI';
-                            $badgeLbl = 'SISA SEWA';
-
-                            if ($sisa < 0) {
-                                $badgeClass = 'badge-overdue';
-                                $badgeVal = abs($sisa) . ' HARI';
-                                $badgeLbl = 'TELAT';
-                            } elseif ($sisa === 0) {
-                                $badgeClass = 'badge-today';
-                                $badgeVal = 'HARI INI';
-                                $badgeLbl = 'JATUH TEMPO';
-                            } elseif ($sisa <= 3) {
-                                $badgeClass = 'badge-urgent';
-                                $badgeVal = 'H-' . $sisa;
-                                $badgeLbl = 'SEGERA HABIS';
-                            } elseif ($sisa <= 7) {
-                                $badgeClass = 'badge-urgent';
+            <?php else: ?>
+                <?php foreach ($slides as $pageIdx => $items): ?>
+                    <div class="slide-page <?= $pageIdx === 0 ? 'active' : '' ?>" data-index="<?= $pageIdx ?>" style="<?= $pageIdx === 0 ? 'transform: translateX(0); opacity: 1; visibility: visible;' : 'transform: translateX(100%); opacity: 0; visibility: hidden;' ?>">
+                        <?php foreach ($items as $row): ?>
+                            <?php 
+                                $sisa = (int)$row['sisa_hari'];
+                                $badgeClass = 'badge-safe';
                                 $badgeVal = $sisa . ' HARI';
-                                $badgeLbl = 'MENDEKATI';
-                            }
+                                $badgeLbl = 'SISA SEWA';
 
-                            $payStatus = strtolower($row['status_pembayaran'] ?? 'belum');
-                            $payClass = 'unpaid';
-                            $payText = 'Belum Lunas';
-                            if ($payStatus === 'sudah' || $payStatus === 'paid') {
-                                $payClass = 'paid';
-                                $payText = 'Lunas';
-                            } elseif ($payStatus === 'sebagian' || $payStatus === 'half-paid') {
-                                $payClass = 'half';
-                                $payText = 'Sebagian';
-                            }
+                                if ($sisa < 0) {
+                                    $badgeClass = 'badge-overdue';
+                                    $badgeVal = abs($sisa) . ' HARI';
+                                    $badgeLbl = 'TELAT';
+                                } elseif ($sisa === 0) {
+                                    $badgeClass = 'badge-today';
+                                    $badgeVal = 'HARI INI';
+                                    $badgeLbl = 'JATUH TEMPO';
+                                } elseif ($sisa <= 3) {
+                                    $badgeClass = 'badge-urgent';
+                                    $badgeVal = 'H-' . $sisa;
+                                    $badgeLbl = 'SEGERA HABIS';
+                                } elseif ($sisa <= 7) {
+                                    $badgeClass = 'badge-urgent';
+                                    $badgeVal = $sisa . ' HARI';
+                                    $badgeLbl = 'MENDEKATI';
+                                }
 
-                            $namaKapital = strtoupper($row['nama_penyewa'] ?: 'PENYEWA UNIT');
-                        ?>
-                        <div class="rental-card">
-                            <div>
-                                <div class="card-top">
-                                    <div class="renter-meta-box">
-                                        <span class="invoice-pill"><?= esc($row['invoice_number']) ?></span>
-                                        <div class="renter-name" title="<?= esc($namaKapital) ?>">
-                                            <?= esc($namaKapital) ?>
+                                $payStatus = strtolower($row['status_pembayaran'] ?? 'belum');
+                                $payClass = 'unpaid';
+                                $payText = 'Belum Lunas';
+                                if ($payStatus === 'sudah' || $payStatus === 'paid') {
+                                    $payClass = 'paid';
+                                    $payText = 'Lunas';
+                                } elseif ($payStatus === 'sebagian' || $payStatus === 'half-paid') {
+                                    $payClass = 'half';
+                                    $payText = 'Sebagian';
+                                }
+
+                                $namaKapital = strtoupper($row['nama_penyewa'] ?: 'PENYEWA UNIT');
+                            ?>
+                            <div class="rental-card">
+                                <div>
+                                    <div class="card-top">
+                                        <div class="renter-meta-box">
+                                            <span class="invoice-pill"><?= esc($row['invoice_number']) ?></span>
+                                            <div class="renter-name" title="<?= esc($namaKapital) ?>">
+                                                <?= esc($namaKapital) ?>
+                                            </div>
+                                            <div class="renter-subtitle">
+                                                <span><i class="feather icon-user mr-1"></i><?= esc(ucfirst($row['jenis_sewa'] ?? 'Pribadi')) ?></span>
+                                                <?php if (!empty($row['whatsapp'])): ?>
+                                                    <span>•</span>
+                                                    <span><i class="feather icon-phone mr-1"></i><?= esc($row['whatsapp']) ?></span>
+                                                <?php endif; ?>
+                                            </div>
                                         </div>
-                                        <div class="renter-subtitle">
-                                            <span><i class="feather icon-user mr-1"></i><?= esc(ucfirst($row['jenis_sewa'] ?? 'Pribadi')) ?></span>
-                                            <?php if (!empty($row['whatsapp'])): ?>
-                                                <span>•</span>
-                                                <span><i class="feather icon-phone mr-1"></i><?= esc($row['whatsapp']) ?></span>
+
+                                        <div class="badge-status <?= $badgeClass ?>">
+                                            <span class="val"><?= $badgeVal ?></span>
+                                            <span class="lbl"><?= $badgeLbl ?></span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Box Alamat Domisili -->
+                                    <div class="card-address-box">
+                                        <div class="address-header-row">
+                                            <div class="address-label">
+                                                <i class="feather icon-map-pin text-primary"></i>
+                                                <span>Alamat Domisili</span>
+                                            </div>
+                                            <?php if (!empty($row['kota']) && $row['kota'] !== '-'): ?>
+                                                <span class="city-tag"><?= esc(strtoupper($row['kota'])) ?></span>
                                             <?php endif; ?>
                                         </div>
-                                    </div>
-
-                                    <div class="badge-status <?= $badgeClass ?>">
-                                        <span class="val"><?= $badgeVal ?></span>
-                                        <span class="lbl"><?= $badgeLbl ?></span>
-                                    </div>
-                                </div>
-
-                                <!-- Box Alamat Domisili (Menggantikan Unit Laptop sesuai arahan Pak Ridwan) -->
-                                <div class="card-address-box">
-                                    <div class="address-header-row">
-                                        <div class="address-label">
-                                            <i class="feather icon-map-pin text-primary"></i>
-                                            <span>Alamat Domisili</span>
+                                        <div class="address-text" title="<?= esc($row['alamat']) ?>">
+                                            <?= esc($row['alamat'] !== '-' ? $row['alamat'] : 'Alamat domisili belum diisi') ?>
                                         </div>
-                                        <?php if (!empty($row['kota']) && $row['kota'] !== '-'): ?>
-                                            <span class="city-tag"><?= esc(strtoupper($row['kota'])) ?></span>
-                                        <?php endif; ?>
-                                    </div>
-                                    <div class="address-text" title="<?= esc($row['alamat']) ?>">
-                                        <?= esc($row['alamat'] !== '-' ? $row['alamat'] : 'Alamat domisili belum diisi') ?>
                                     </div>
                                 </div>
-                            </div>
 
-                            <div class="card-bottom">
-                                <div class="due-date-info">
-                                    <i class="feather icon-calendar text-primary"></i>
-                                    <span>Jatuh Tempo:</span>
-                                    <strong><?= date('d M Y', strtotime($row['invoice_due_date'])) ?></strong>
-                                </div>
-                                <div>
-                                    <span class="payment-pill <?= $payClass ?>"><?= $payText ?></span>
+                                <div class="card-bottom">
+                                    <div class="due-date-info">
+                                        <i class="feather icon-calendar text-primary"></i>
+                                        <span>Jatuh Tempo:</span>
+                                        <strong><?= date('d M Y', strtotime($row['invoice_due_date'])) ?></strong>
+                                    </div>
+                                    <div>
+                                        <span class="payment-pill <?= $payClass ?>"><?= $payText ?></span>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            <?php endforeach; ?>
-        <?php endif; ?>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </div>
     </main>
 
     <!-- Footer Controls -->
@@ -823,20 +830,23 @@
         </div>
     </footer>
 
-    <!-- Logic Script -->
+    <!-- Logic Script: Live Data Update Tiap Slide & Smooth "Kegeser" Transition -->
     <script>
         (function() {
             let currentIndex = 0;
-            let totalSlides = <?= count($slides) ?>;
+            let slidesData = <?= json_encode($slides) ?>;
+            let totalSlides = slidesData.length;
             let isPaused = false;
-            const slideDuration = 10000; // 10 Detik sesuai instruksi user
+            let isTransitioning = false;
+            const slideDuration = 10000; // 10 Detik
             const tickRate = 50; // Update progress bar tiap 50ms
             let elapsed = 0;
 
             const timerBar = document.getElementById('timerBar');
             const lblCurrentPage = document.getElementById('lblCurrentPage');
-            const dots = document.querySelectorAll('.dot-nav');
-            const pages = document.querySelectorAll('.slide-page');
+            const lblTotalPage = document.getElementById('lblTotalPage');
+            const dotsContainer = document.getElementById('dotsContainer');
+            const slideViewport = document.getElementById('slideViewport');
             const btnPause = document.getElementById('btnPause');
             const pauseIcon = document.getElementById('pauseIcon');
             const pauseText = document.getElementById('pauseText');
@@ -879,28 +889,281 @@
             setInterval(updateClock, 1000);
             updateClock();
 
-            // 3. Slide Switcher
-            function setSlide(idx) {
-                if (totalSlides <= 0) return;
-                if (idx >= totalSlides) idx = 0;
-                if (idx < 0) idx = totalSlides - 1;
-
-                currentIndex = idx;
-
-                pages.forEach((p, i) => {
-                    p.classList.toggle('active', i === currentIndex);
-                });
-
-                dots.forEach((d, i) => {
-                    d.classList.toggle('active', i === currentIndex);
-                });
-
-                lblCurrentPage.textContent = currentIndex + 1;
-                elapsed = 0;
-                timerBar.style.width = '0%';
+            // 3. Helper: Escape HTML & Date Formatter
+            function escapeHtml(text) {
+                if (!text) return '';
+                return String(text)
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#039;");
             }
 
-            // 4. Timer 10s
+            function formatDateIndo(dateStr) {
+                if (!dateStr) return '-';
+                const parts = dateStr.split('-');
+                if (parts.length === 3) {
+                    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+                    const mIdx = parseInt(parts[1], 10) - 1;
+                    return `${parseInt(parts[2], 10)} ${months[mIdx] || parts[1]} ${parts[0]}`;
+                }
+                return dateStr;
+            }
+
+            function capitalizeFirst(str) {
+                if (!str) return '';
+                return str.charAt(0).toUpperCase() + str.slice(1);
+            }
+
+            // 4. HTML Generator for a single Rental Card
+            function createCardHtml(row) {
+                const sisa = parseInt(row.sisa_hari, 10);
+                let badgeClass = 'badge-safe';
+                let badgeVal = sisa + ' HARI';
+                let badgeLbl = 'SISA SEWA';
+
+                if (sisa < 0) {
+                    badgeClass = 'badge-overdue';
+                    badgeVal = Math.abs(sisa) + ' HARI';
+                    badgeLbl = 'TELAT';
+                } else if (sisa === 0) {
+                    badgeClass = 'badge-today';
+                    badgeVal = 'HARI INI';
+                    badgeLbl = 'JATUH TEMPO';
+                } else if (sisa <= 3) {
+                    badgeClass = 'badge-urgent';
+                    badgeVal = 'H-' + sisa;
+                    badgeLbl = 'SEGERA HABIS';
+                } else if (sisa <= 7) {
+                    badgeClass = 'badge-urgent';
+                    badgeVal = sisa + ' HARI';
+                    badgeLbl = 'MENDEKATI';
+                }
+
+                const payStatus = (row.status_pembayaran || 'belum').toLowerCase();
+                let payClass = 'unpaid';
+                let payText = 'Belum Lunas';
+                if (payStatus === 'sudah' || payStatus === 'paid') {
+                    payClass = 'paid';
+                    payText = 'Lunas';
+                } else if (payStatus === 'sebagian' || payStatus === 'half-paid') {
+                    payClass = 'half';
+                    payText = 'Sebagian';
+                }
+
+                const namaKapital = (row.nama_penyewa || 'PENYEWA UNIT').toUpperCase();
+                const kota = row.kota && row.kota !== '-' ? row.kota.toUpperCase() : '';
+                const alamat = row.alamat && row.alamat !== '-' ? row.alamat : 'Alamat domisili belum diisi';
+                const wa = row.whatsapp ? `<span>•</span><span><i class="feather icon-phone mr-1"></i>${escapeHtml(row.whatsapp)}</span>` : '';
+                const jenis = capitalizeFirst(row.jenis_sewa || 'Pribadi');
+                const dueDateStr = formatDateIndo(row.invoice_due_date);
+
+                return `
+                <div class="rental-card">
+                    <div>
+                        <div class="card-top">
+                            <div class="renter-meta-box">
+                                <span class="invoice-pill">${escapeHtml(row.invoice_number)}</span>
+                                <div class="renter-name" title="${escapeHtml(namaKapital)}">
+                                    ${escapeHtml(namaKapital)}
+                                </div>
+                                <div class="renter-subtitle">
+                                    <span><i class="feather icon-user mr-1"></i>${escapeHtml(jenis)}</span>
+                                    ${wa}
+                                </div>
+                            </div>
+                            <div class="badge-status ${badgeClass}">
+                                <span class="val">${badgeVal}</span>
+                                <span class="lbl">${badgeLbl}</span>
+                            </div>
+                        </div>
+
+                        <div class="card-address-box">
+                            <div class="address-header-row">
+                                <div class="address-label">
+                                    <i class="feather icon-map-pin text-primary"></i>
+                                    <span>Alamat Domisili</span>
+                                </div>
+                                ${kota ? `<span class="city-tag">${escapeHtml(kota)}</span>` : ''}
+                            </div>
+                            <div class="address-text" title="${escapeHtml(alamat)}">
+                                ${escapeHtml(alamat)}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card-bottom">
+                        <div class="due-date-info">
+                            <i class="feather icon-calendar text-primary"></i>
+                            <span>Jatuh Tempo:</span>
+                            <strong>${dueDateStr}</strong>
+                        </div>
+                        <div>
+                            <span class="payment-pill ${payClass}">${payText}</span>
+                        </div>
+                    </div>
+                </div>
+                `;
+            }
+
+            // 5. Ensure Container & Dots
+            function ensureSlideContainers(count) {
+                totalSlides = count;
+                lblTotalPage.textContent = Math.max(1, totalSlides);
+
+                // Re-render dots
+                let dotsHtml = '';
+                for (let i = 0; i < totalSlides; i++) {
+                    dotsHtml += `<div class="dot-nav ${i === currentIndex ? 'active' : ''}" data-index="${i}"></div>`;
+                }
+                dotsContainer.innerHTML = dotsHtml;
+
+                // Bind click events to new dots
+                dotsContainer.querySelectorAll('.dot-nav').forEach(d => {
+                    d.addEventListener('click', function() {
+                        const idx = parseInt(this.getAttribute('data-index'), 10);
+                        if (idx !== currentIndex) {
+                            goToSlide(idx, idx > currentIndex ? 'next' : 'prev');
+                        }
+                    });
+                });
+            }
+
+            function updateDots(activeIdx) {
+                const dots = dotsContainer.querySelectorAll('.dot-nav');
+                dots.forEach((d, i) => {
+                    d.classList.toggle('active', i === activeIdx);
+                });
+            }
+
+            // 6. Real-time Background Sync (Dipanggil setiap kali halaman kegeser)
+            async function fetchFreshData(targetSlideIdx) {
+                try {
+                    const resp = await fetch('<?= site_url('rental-list/data') ?>?_=' + Date.now());
+                    const data = await resp.json();
+                    if (data && data.status === 'success') {
+                        // Perbarui angka stat cards di header
+                        document.getElementById('statTotal').textContent = data.stats.total;
+                        document.getElementById('statOverdue').textContent = data.stats.overdue;
+                        document.getElementById('statToday').textContent = data.stats.today;
+                        document.getElementById('statUrgent').textContent = data.stats.urgent;
+                        document.getElementById('statSafe').textContent = data.stats.safe;
+
+                        slidesData = data.slides || [];
+                        if (slidesData.length !== totalSlides) {
+                            ensureSlideContainers(slidesData.length);
+                        }
+
+                        // Update isi kartu untuk slide tujuan agar data yang muncul selalu yang teranyar
+                        if (slidesData[targetSlideIdx]) {
+                            let targetEl = document.querySelector(`.slide-page[data-index="${targetSlideIdx}"]`);
+                            if (!targetEl) {
+                                targetEl = document.createElement('div');
+                                targetEl.className = 'slide-page';
+                                targetEl.setAttribute('data-index', targetSlideIdx);
+                                slideViewport.appendChild(targetEl);
+                            }
+                            let cardsHtml = '';
+                            slidesData[targetSlideIdx].forEach(row => {
+                                cardsHtml += createCardHtml(row);
+                            });
+                            targetEl.innerHTML = cardsHtml;
+                        }
+
+                        const d = new Date();
+                        const hh = String(d.getHours()).padStart(2, '0');
+                        const mm = String(d.getMinutes()).padStart(2, '0');
+                        const ss = String(d.getSeconds()).padStart(2, '0');
+                        lblLastSync.textContent = `Sinkronisasi: ${hh}:${mm}:${ss} WIB`;
+                    }
+                } catch(err) {
+                    console.error('Data sync error:', err);
+                }
+            }
+
+            // 7. Smooth "Kegeser" Slide Transition
+            function goToSlide(targetIdx, direction = 'next') {
+                if (isTransitioning || totalSlides <= 0) return;
+
+                if (targetIdx >= totalSlides) targetIdx = 0;
+                if (targetIdx < 0) targetIdx = totalSlides - 1;
+                if (targetIdx === currentIndex && totalSlides > 1) return;
+
+                isTransitioning = true;
+                const fromIdx = currentIndex;
+
+                // Sync data terbaru ke slide tujuan secara realtime sebelum bergeser
+                fetchFreshData(targetIdx);
+
+                let oldPage = document.querySelector(`.slide-page[data-index="${fromIdx}"]`);
+                let newPage = document.querySelector(`.slide-page[data-index="${targetIdx}"]`);
+
+                if (!newPage) {
+                    newPage = document.createElement('div');
+                    newPage.className = 'slide-page';
+                    newPage.setAttribute('data-index', targetIdx);
+                    if (slidesData[targetIdx]) {
+                        let cardsHtml = '';
+                        slidesData[targetIdx].forEach(row => {
+                            cardsHtml += createCardHtml(row);
+                        });
+                        newPage.innerHTML = cardsHtml;
+                    }
+                    slideViewport.appendChild(newPage);
+                }
+
+                // Posisi awal slide baru sebelum animasi bergeser
+                newPage.style.transition = 'none';
+                newPage.style.transform = direction === 'next' ? 'translateX(100%)' : 'translateX(-100%)';
+                newPage.style.opacity = '1';
+                newPage.style.visibility = 'visible';
+                newPage.style.zIndex = '2';
+
+                // Force browser reflow
+                void newPage.offsetWidth;
+
+                // Animasi bergeser horizontal (Slide Across)
+                const animCurve = 'transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.35s ease';
+                newPage.style.transition = animCurve;
+                if (oldPage) {
+                    oldPage.style.transition = animCurve;
+                    oldPage.style.zIndex = '1';
+                    oldPage.style.transform = direction === 'next' ? 'translateX(-100%)' : 'translateX(100%)';
+                    oldPage.style.opacity = '0';
+                }
+
+                newPage.style.transform = 'translateX(0)';
+
+                setTimeout(() => {
+                    document.querySelectorAll('.slide-page').forEach(p => {
+                        const pIdx = parseInt(p.getAttribute('data-index'), 10);
+                        if (pIdx === targetIdx) {
+                            p.classList.add('active');
+                            p.style.transform = 'translateX(0)';
+                            p.style.opacity = '1';
+                            p.style.visibility = 'visible';
+                            p.style.zIndex = '2';
+                        } else {
+                            p.classList.remove('active');
+                            p.style.transform = 'translateX(100%)';
+                            p.style.opacity = '0';
+                            p.style.visibility = 'hidden';
+                            p.style.zIndex = '1';
+                        }
+                        p.style.transition = '';
+                    });
+
+                    currentIndex = targetIdx;
+                    lblCurrentPage.textContent = currentIndex + 1;
+                    updateDots(currentIndex);
+                    elapsed = 0;
+                    timerBar.style.width = '0%';
+                    isTransitioning = false;
+                }, 620);
+            }
+
+            // 8. Timer 10s Loop (Tiap berganti, data otomatis keupdate dan layar kegeser)
             setInterval(function() {
                 if (!isPaused && totalSlides > 1) {
                     elapsed += tickRate;
@@ -908,7 +1171,7 @@
                     timerBar.style.width = pct + '%';
 
                     if (elapsed >= slideDuration) {
-                        setSlide(currentIndex + 1);
+                        goToSlide(currentIndex + 1, 'next');
                     }
                 }
             }, tickRate);
@@ -925,22 +1188,24 @@
                 }
             });
 
-            btnPrev.addEventListener('click', () => setSlide(currentIndex - 1));
-            btnNext.addEventListener('click', () => setSlide(currentIndex + 1));
+            btnPrev.addEventListener('click', () => goToSlide(currentIndex - 1, 'prev'));
+            btnNext.addEventListener('click', () => goToSlide(currentIndex + 1, 'next'));
 
-            dots.forEach(d => {
+            dotsContainer.querySelectorAll('.dot-nav').forEach(d => {
                 d.addEventListener('click', function() {
                     const idx = parseInt(this.getAttribute('data-index'), 10);
-                    setSlide(idx);
+                    if (idx !== currentIndex) {
+                        goToSlide(idx, idx > currentIndex ? 'next' : 'prev');
+                    }
                 });
             });
 
-            // Keyboard navigation
+            // Keyboard navigation (TV Remote / Arrow Keys)
             document.addEventListener('keydown', function(e) {
                 if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
-                    setSlide(currentIndex + 1);
+                    goToSlide(currentIndex + 1, 'next');
                 } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
-                    setSlide(currentIndex - 1);
+                    goToSlide(currentIndex - 1, 'prev');
                 } else if (e.key === 'f' || e.key === 'F11') {
                     toggleFullscreen();
                 }
@@ -957,32 +1222,10 @@
             }
             btnFullscreen.addEventListener('click', toggleFullscreen);
 
-            // 5. Background Poller (tiap 90 detik perbarui angka stats)
-            setInterval(function() {
-                fetch('<?= site_url('rental-list/data') ?>')
-                    .then(r => r.json())
-                    .then(res => {
-                        if (res && res.status === 'success') {
-                            document.getElementById('statTotal').textContent = res.stats.total;
-                            document.getElementById('statOverdue').textContent = res.stats.overdue;
-                            document.getElementById('statToday').textContent = res.stats.today;
-                            document.getElementById('statUrgent').textContent = res.stats.urgent;
-                            document.getElementById('statSafe').textContent = res.stats.safe;
-
-                            const d = new Date();
-                            const hh = String(d.getHours()).padStart(2, '0');
-                            const mm = String(d.getMinutes()).padStart(2, '0');
-                            const ss = String(d.getSeconds()).padStart(2, '0');
-                            lblLastSync.textContent = `Sinkronisasi: ${hh}:${mm}:${ss} WIB`;
-                        }
-                    })
-                    .catch(() => {});
-            }, 90000);
-
-            // Auto reload halaman tiap 15 menit agar memory browser TV tetap bersih
+            // Auto reload halaman tiap 30 menit sebagai pengaman memori TV jangka panjang
             setTimeout(function() {
                 window.location.reload();
-            }, 900000);
+            }, 1800000);
 
         })();
     </script>
