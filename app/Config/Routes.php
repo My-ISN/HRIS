@@ -53,6 +53,10 @@ $routes->get('erp/rentalcron/outbox', 'RentalCron::outbox', ['namespace' => 'App
 $routes->get('erp/reminder-sewa-h1', 'SewaHabisReminder::index', ['namespace' => 'App\\Controllers\\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/reminder-sewa-h1/setelan', 'SewaHabisReminder::setelan', ['namespace' => 'App\\Controllers\\Erp', 'filter' => 'checklogin']);
 
+// TV Display - Rental List Monitoring (#6009)
+$routes->get('rental-list', 'RentalList::index', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->get('rental-list/data', 'RentalList::get_data', ['namespace' => 'App\\Controllers\\Erp']);
+
 
 // Load the system's routing file first, so that the app and ENVIRONMENT
 // can override as needed.
