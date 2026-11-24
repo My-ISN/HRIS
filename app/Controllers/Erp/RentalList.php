@@ -86,10 +86,8 @@ class RentalList extends BaseController
         // 1 page / slide = persis 6 data sesuai permintaan user
         $slides = array_chunk($rentals, 6);
 
-        $SystemModel = new SystemModel();
-        $xin_system = $SystemModel->where('setting_id', 1)->first();
-        $logo_filename = !empty($xin_system['logo']) ? $xin_system['logo'] : 'ChatGPT_Image_Sep_25__2026__08_35_02_AM-removebg-preview.png';
-        $logo_url = base_url('uploads/logo/' . $logo_filename);
+        // Icon resmi ISKOM (3 heksagon) tanpa teks
+        $logo_url = base_url('assets/images/iskom_icon.png');
 
         $data = [
             'title' => 'Monitoring Penyewa Unit - Istana Komputer',

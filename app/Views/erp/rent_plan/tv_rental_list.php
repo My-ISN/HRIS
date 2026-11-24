@@ -120,20 +120,16 @@
         .brand-logo-wrap {
             display: flex;
             align-items: center;
+            justify-content: center;
             height: 48px;
         }
 
         .brand-logo-img {
-            height: 46px;
-            max-width: 180px;
+            height: 42px;
+            width: auto;
+            max-width: 50px;
             object-fit: contain;
             display: block;
-        }
-
-        body.dark-theme .brand-logo-img {
-            background: #ffffff;
-            padding: 4px 8px;
-            border-radius: 8px;
         }
 
         .brand-divider {
@@ -580,7 +576,7 @@
     <header>
         <div class="header-brand">
             <div class="brand-logo-wrap">
-                <img src="<?= esc($logo_url ?? base_url('uploads/logo/ChatGPT_Image_Sep_25__2026__08_35_02_AM-removebg-preview.png')) ?>" alt="Istana Komputer" class="brand-logo-img">
+                <img src="<?= esc($logo_url ?? base_url('assets/images/iskom_icon.png')) ?>" alt="Istana Komputer" class="brand-logo-img">
             </div>
             <div class="brand-divider"></div>
             <div class="brand-title">
