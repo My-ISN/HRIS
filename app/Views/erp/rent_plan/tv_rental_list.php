@@ -821,10 +821,6 @@
             </div>
         </div>
 
-        <div class="footer-center">
-            Halaman <strong id="lblCurrentPage">1</strong> dari <strong id="lblTotalPage"><?= max(1, count($slides)) ?></strong>
-        </div>
-
         <div class="footer-right" id="lblLastSync">
             Sinkronisasi: <?= date('H:i:s') ?> WIB
         </div>
@@ -1010,7 +1006,7 @@
             // 5. Ensure Container & Dots
             function ensureSlideContainers(count) {
                 totalSlides = count;
-                lblTotalPage.textContent = Math.max(1, totalSlides);
+                if (lblTotalPage) lblTotalPage.textContent = Math.max(1, totalSlides);
 
                 // Re-render dots
                 let dotsHtml = '';
@@ -1155,7 +1151,7 @@
                     });
 
                     currentIndex = targetIdx;
-                    lblCurrentPage.textContent = currentIndex + 1;
+                    if (lblCurrentPage) lblCurrentPage.textContent = currentIndex + 1;
                     updateDots(currentIndex);
                     elapsed = 0;
                     timerBar.style.width = '0%';
