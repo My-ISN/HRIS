@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= esc($title ?? 'Monitoring Penyewa Unit - Istana Komputer') ?></title>
+    <title><?= esc($title ?? 'Monitoring Sewa Unit - Istana Komputer') ?></title>
     <link rel="icon" type="image/x-icon" href="<?= base_url('favicon.ico') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -97,9 +97,9 @@
             transition: width 0.1s linear;
         }
 
-        /* ── Header Area ── */
+        /* ── Header Area (Tanpa Logo & Judul sesuai instruksi) ── */
         header {
-            height: 84px;
+            height: 76px;
             padding: 0 24px;
             background: var(--bg-card);
             border-bottom: 1px solid var(--border-color);
@@ -111,52 +111,12 @@
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
         }
 
-        .header-brand {
-            display: flex;
-            align-items: center;
-            gap: 14px;
-        }
-
-        .brand-logo-wrap {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            height: 48px;
-        }
-
-        .brand-logo-img {
-            height: 42px;
-            width: auto;
-            max-width: 50px;
-            object-fit: contain;
-            display: block;
-        }
-
-        .brand-divider {
-            width: 1px;
-            height: 38px;
-            background: var(--border-color);
-        }
-
-        .brand-title h1 {
-            font-size: 1.25rem;
-            font-weight: 800;
-            color: var(--text-heading);
-            line-height: 1.2;
-        }
-
-        .brand-title p {
-            font-size: 0.78rem;
-            color: var(--text-muted);
-            font-weight: 500;
-            margin-top: 2px;
-        }
-
         /* Stat Cards: Exact Benchmark from Views/erp/bugs */
         .header-stats {
             display: flex;
             align-items: center;
             gap: 10px;
+            flex-wrap: nowrap;
         }
 
         .exp-stat-card {
@@ -189,6 +149,7 @@
             display: flex;
             align-items: center;
             gap: 14px;
+            flex-shrink: 0;
         }
 
         .clock-box {
@@ -230,25 +191,25 @@
             background: var(--border-color);
         }
 
-        /* ── Main Display Viewport ── */
+        /* ── Main Display Viewport (Tablet Responsive Grid) ── */
         main {
             flex: 1;
             min-height: 0;
             position: relative;
-            padding: 18px 24px;
+            padding: 16px 20px;
             overflow: hidden;
         }
 
         .slide-page {
             position: absolute;
-            top: 18px;
-            bottom: 18px;
-            left: 24px;
-            right: 24px;
+            top: 16px;
+            bottom: 16px;
+            left: 20px;
+            right: 20px;
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            grid-template-rows: repeat(2, 1fr);
-            gap: 18px;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-rows: repeat(2, minmax(0, 1fr));
+            gap: 16px;
             opacity: 0;
             visibility: hidden;
             pointer-events: none;
@@ -268,12 +229,14 @@
             border: 1px solid var(--border-card);
             border-radius: 12px;
             box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
-            padding: 16px 20px;
+            padding: 16px 18px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
             height: 100%;
             min-height: 0;
+            min-width: 0;
+            overflow: hidden;
         }
 
         /* Card Top: Invoice & Urgency Status */
@@ -281,8 +244,9 @@
             display: flex;
             align-items: flex-start;
             justify-content: space-between;
-            gap: 12px;
-            margin-bottom: 8px;
+            gap: 10px;
+            margin-bottom: 6px;
+            min-width: 0;
         }
 
         .renter-meta-box {
@@ -302,28 +266,34 @@
             margin-bottom: 4px;
         }
 
+        /* Nama Penyewa Capital Smua */
         .renter-name {
             font-size: 1.25rem;
-            font-weight: 700;
+            font-weight: 800;
             color: var(--text-heading);
             line-height: 1.25;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
 
         .renter-subtitle {
-            font-size: 0.8rem;
+            font-size: 0.78rem;
             color: var(--text-muted);
             margin-top: 3px;
             display: flex;
             align-items: center;
             gap: 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
-        /* Solid Flat Badges (Anti-AI: NO gradient, NO pulsing, clean solid borders) */
+        /* Solid Flat Badges (Anti-AI: NO gradient, NO pulsing) */
         .badge-status {
-            padding: 8px 14px;
+            padding: 8px 12px;
             border-radius: 8px;
             text-align: center;
             flex-shrink: 0;
@@ -331,11 +301,11 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            min-width: 105px;
+            min-width: 100px;
         }
 
         .badge-status .val {
-            font-size: 1.25rem;
+            font-size: 1.2rem;
             font-weight: 800;
             line-height: 1;
             font-family: 'JetBrains Mono', monospace;
@@ -349,7 +319,6 @@
             margin-top: 2px;
         }
 
-        /* Solid Color Scheme for Status */
         .badge-overdue {
             background: var(--danger-bg);
             color: var(--danger);
@@ -374,53 +343,63 @@
             border: 1px solid var(--success-border);
         }
 
-        /* Card Middle: Unit Box */
-        .card-unit-box {
+        /* ── Card Middle: Alamat Box (Ganti Unit Laptop) ── */
+        .card-address-box {
             background: var(--bg-subtle);
             border: 1px solid var(--border-color);
             border-radius: 8px;
             padding: 10px 14px;
             margin: 8px 0;
+            min-height: 62px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-width: 0;
         }
 
-        .unit-header-row {
+        .address-header-row {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 8px;
+            margin-bottom: 4px;
+            min-width: 0;
         }
 
-        .laptop-title {
-            font-size: 0.96rem;
+        .address-label {
+            font-size: 0.72rem;
             font-weight: 700;
-            color: var(--text-heading);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 5px;
         }
 
-        .barcode-tag {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.72rem;
+        .city-tag {
+            font-size: 0.68rem;
+            font-weight: 700;
             background: var(--bg-card);
             border: 1px solid var(--border-color);
-            color: var(--text-muted);
-            padding: 2px 8px;
+            color: var(--primary);
+            padding: 2px 7px;
             border-radius: 4px;
-            font-weight: 600;
+            white-space: nowrap;
             flex-shrink: 0;
         }
 
-        .laptop-spec {
-            font-size: 0.8rem;
-            color: var(--text-muted);
-            margin-top: 4px;
-            white-space: nowrap;
+        .address-text {
+            font-size: 0.84rem;
+            color: var(--text-main);
+            font-weight: 500;
+            line-height: 1.35;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
             overflow: hidden;
             text-overflow: ellipsis;
+            word-break: break-word;
         }
 
         /* Card Bottom: Due Date & Payment */
@@ -431,6 +410,7 @@
             padding-top: 8px;
             border-top: 1px solid var(--border-color);
             font-size: 0.82rem;
+            min-width: 0;
         }
 
         .due-date-info {
@@ -438,6 +418,9 @@
             align-items: center;
             gap: 6px;
             color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .due-date-info strong {
@@ -452,6 +435,7 @@
             border-radius: 6px;
             text-transform: uppercase;
             letter-spacing: 0.3px;
+            flex-shrink: 0;
         }
 
         .payment-pill.paid {
@@ -474,7 +458,7 @@
 
         /* ── Footer Navigation ── */
         footer {
-            height: 52px;
+            height: 50px;
             padding: 0 24px;
             background: var(--bg-card);
             border-top: 1px solid var(--border-color);
@@ -494,9 +478,9 @@
             background: var(--bg-subtle);
             border: 1px solid var(--border-color);
             color: var(--text-main);
-            padding: 6px 14px;
+            padding: 5px 12px;
             border-radius: 6px;
-            font-size: 0.82rem;
+            font-size: 0.8rem;
             font-weight: 600;
             cursor: pointer;
             display: flex;
@@ -563,6 +547,94 @@
             margin-bottom: 12px;
             color: var(--border-color);
         }
+
+        /* ── Responsive Tablet Breakpoints ── */
+        @media (max-width: 1280px) {
+            header {
+                height: 70px;
+                padding: 0 16px;
+            }
+            .exp-stat-card {
+                padding: 6px 12px;
+                min-width: 80px;
+            }
+            .exp-stat-value {
+                font-size: 18px;
+            }
+            main {
+                padding: 12px 16px;
+            }
+            .slide-page {
+                top: 12px;
+                bottom: 12px;
+                left: 16px;
+                right: 16px;
+                gap: 12px;
+            }
+            .rental-card {
+                padding: 12px 14px;
+            }
+            .renter-name {
+                font-size: 1.05rem;
+            }
+            .badge-status {
+                min-width: 86px;
+                padding: 6px 10px;
+            }
+            .badge-status .val {
+                font-size: 1.1rem;
+            }
+            .card-address-box {
+                padding: 8px 12px;
+                margin: 6px 0;
+            }
+            .address-text {
+                font-size: 0.8rem;
+            }
+        }
+
+        @media (max-width: 992px) {
+            header {
+                height: auto;
+                padding: 10px 14px;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            .header-stats {
+                gap: 6px;
+                overflow-x: auto;
+            }
+            .exp-stat-card {
+                padding: 4px 8px;
+                min-width: 70px;
+            }
+            .exp-stat-value {
+                font-size: 16px;
+            }
+            .clock-time {
+                font-size: 1.2rem;
+            }
+            .slide-page {
+                gap: 10px;
+            }
+            .renter-name {
+                font-size: 0.95rem;
+            }
+            .badge-status {
+                min-width: 78px;
+                padding: 4px 8px;
+            }
+            .badge-status .val {
+                font-size: 0.95rem;
+            }
+            .card-address-box {
+                padding: 6px 10px;
+                min-height: 52px;
+            }
+            .address-text {
+                font-size: 0.76rem;
+            }
+        }
     </style>
 </head>
 <body>
@@ -572,19 +644,8 @@
         <div id="timerBar" class="timer-progress-bar"></div>
     </div>
 
-    <!-- Header -->
+    <!-- Header (Bersih: Hanya Stat Cards & Clock/Controls, Logo & Judul Dihapus) -->
     <header>
-        <div class="header-brand">
-            <div class="brand-logo-wrap">
-                <img src="<?= esc($logo_url ?? base_url('assets/images/iskom_icon.png')) ?>" alt="Istana Komputer" class="brand-logo-img">
-            </div>
-            <div class="brand-divider"></div>
-            <div class="brand-title">
-                <h1>Monitoring Sewa Unit</h1>
-                <p>Status Masa Sewa & Jadwal Jatuh Tempo • PT Istana Komputer</p>
-            </div>
-        </div>
-
         <!-- 5 Standar Stat Cards (Views/erp/bugs Pattern) -->
         <div class="header-stats">
             <div class="exp-stat-card">
@@ -673,15 +734,15 @@
                                 $payText = 'Sebagian';
                             }
 
-                            $unitCode = ($row['barcode'] !== '-' && !empty($row['barcode'])) ? $row['barcode'] : $row['kode_unit'];
+                            $namaKapital = strtoupper($row['nama_penyewa'] ?: 'PENYEWA UNIT');
                         ?>
                         <div class="rental-card">
                             <div>
                                 <div class="card-top">
                                     <div class="renter-meta-box">
                                         <span class="invoice-pill"><?= esc($row['invoice_number']) ?></span>
-                                        <div class="renter-name" title="<?= esc($row['nama_penyewa']) ?>">
-                                            <?= esc($row['nama_penyewa'] ?: 'Penyewa Unit') ?>
+                                        <div class="renter-name" title="<?= esc($namaKapital) ?>">
+                                            <?= esc($namaKapital) ?>
                                         </div>
                                         <div class="renter-subtitle">
                                             <span><i class="feather icon-user mr-1"></i><?= esc(ucfirst($row['jenis_sewa'] ?? 'Pribadi')) ?></span>
@@ -698,17 +759,20 @@
                                     </div>
                                 </div>
 
-                                <div class="card-unit-box">
-                                    <div class="unit-header-row">
-                                        <div class="laptop-title" title="<?= esc($row['nama_laptop']) ?>">
-                                            <i class="feather icon-monitor text-primary"></i>
-                                            <?= esc($row['nama_laptop'] ?: 'Unit Laptop') ?>
+                                <!-- Box Alamat Domisili (Menggantikan Unit Laptop sesuai arahan Pak Ridwan) -->
+                                <div class="card-address-box">
+                                    <div class="address-header-row">
+                                        <div class="address-label">
+                                            <i class="feather icon-map-pin text-primary"></i>
+                                            <span>Alamat Domisili</span>
                                         </div>
-                                        <span class="barcode-tag"><?= esc($unitCode) ?></span>
+                                        <?php if (!empty($row['kota']) && $row['kota'] !== '-'): ?>
+                                            <span class="city-tag"><?= esc(strtoupper($row['kota'])) ?></span>
+                                        <?php endif; ?>
                                     </div>
-                                    <?php if (!empty($row['spek_laptop'])): ?>
-                                        <div class="laptop-spec"><?= esc($row['spek_laptop']) ?></div>
-                                    <?php endif; ?>
+                                    <div class="address-text" title="<?= esc($row['alamat']) ?>">
+                                        <?= esc($row['alamat'] !== '-' ? $row['alamat'] : 'Alamat domisili belum diisi') ?>
+                                    </div>
                                 </div>
                             </div>
 

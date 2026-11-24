@@ -27,6 +27,14 @@ class RentalList extends BaseController
             r.status,
             r.status_pembayaran,
             DATEDIFF(r.invoice_due_date, CURDATE()) AS sisa_hari,
+            CASE
+                WHEN r.domisili IS NOT NULL AND r.domisili NOT LIKE '%.pdf' AND r.domisili NOT LIKE '%.jpg' AND r.domisili NOT LIKE '%.png' AND TRIM(r.domisili) != '' THEN TRIM(r.domisili)
+                WHEN r.desa_current IS NOT NULL OR r.kecamatan_current IS NOT NULL OR r.kabupaten_current IS NOT NULL THEN TRIM(CONCAT_WS(', ', NULLIF(r.desa_current, ''), NULLIF(r.kecamatan_current, ''), NULLIF(r.kabupaten_current, '')))
+                WHEN r.desa IS NOT NULL OR r.kecamatan IS NOT NULL OR r.kabupaten IS NOT NULL THEN TRIM(CONCAT_WS(', ', NULLIF(r.desa, ''), NULLIF(r.kecamatan, ''), NULLIF(r.kabupaten, '')))
+                WHEN r.lokasi IS NOT NULL AND TRIM(r.lokasi) != '' THEN TRIM(r.lokasi)
+                ELSE '-'
+            END AS alamat,
+            COALESCE(NULLIF(r.kabupaten_current, ''), NULLIF(r.kabupaten, ''), '-') AS kota,
             COALESCE(ml.nama_laptop, ml2.nama_laptop, i.product_name, 'Unit Laptop') AS nama_laptop,
             COALESCE(ml.kode_laptop, ml2.kode_laptop, '-') AS kode_unit,
             CONCAT_WS(' / ', NULLIF(COALESCE(ml.procesor, ml2.procesor), ''), NULLIF(COALESCE(ml.ram, ml2.ram), ''), NULLIF(COALESCE(ml.hardisk, ml2.hardisk), '')) AS spek_laptop
