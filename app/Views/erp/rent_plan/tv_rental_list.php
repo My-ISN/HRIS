@@ -4,25 +4,58 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= esc($title ?? 'Monitoring Penyewa Unit - Istana Komputer') ?></title>
-    <link rel="icon" type="image/png" href="<?= base_url('favicon.ico') ?>">
+    <link rel="icon" type="image/x-icon" href="<?= base_url('favicon.ico') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="<?= base_url('assets/fonts/feather.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/fonts/fontawesome.css') ?>">
     <style>
+        /* ── HRIS ERP Design System (Benchmark: Views/erp/bugs) ── */
         :root {
-            --bg-main: #070b14;
-            --bg-card: #0f172a;
-            --bg-card-hover: #16223d;
-            --border-card: #1e293b;
-            --text-primary: #f8fafc;
-            --text-secondary: #94a3b8;
-            --text-muted: #64748b;
-            --accent-blue: #3b82f6;
-            --accent-cyan: #06b6d4;
-            --danger-red: #ef4444;
-            --warning-amber: #f59e0b;
+            --bg-body: #f4f6f9;
+            --bg-card: #ffffff;
+            --bg-subtle: #f8fafc;
+            --border-color: #e2e8f0;
+            --border-card: #e2e8f0;
+            --text-main: #1a202c;
+            --text-heading: #2e3a59;
+            --text-muted: #8492a6;
+            --primary: #1890ff;
+            --primary-bg: #e6f7ff;
+            --danger: #ff4d4f;
+            --danger-bg: #fff1f0;
+            --danger-border: #ffccc7;
+            --warning: #ffa940;
+            --warning-bg: #fff7e6;
+            --warning-border: #ffe7ba;
             --warning-orange: #f97316;
-            --success-green: #10b981;
+            --warning-orange-bg: #fff2e8;
+            --warning-orange-border: #ffd591;
+            --success: #22c55e;
+            --success-bg: #f6ffed;
+            --success-border: #b7eb8f;
+        }
+
+        /* Dark mode support (Clean flat slate, strictly NO gradients/glows) */
+        body.dark-theme {
+            --bg-body: #0b1120;
+            --bg-card: #131d33;
+            --bg-subtle: #0f172a;
+            --border-color: #1e293b;
+            --border-card: #1e293b;
+            --text-main: #f1f5f9;
+            --text-heading: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary-bg: #1e293b;
+            --danger-bg: #451a1a;
+            --danger-border: #7f1d1d;
+            --warning-bg: #422006;
+            --warning-border: #78350f;
+            --warning-orange-bg: #431407;
+            --warning-orange-border: #7c2d12;
+            --success-bg: #052e16;
+            --success-border: #14532d;
         }
 
         * {
@@ -31,14 +64,17 @@
             padding: 0;
         }
 
-        body {
-            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-            background-color: var(--bg-main);
-            color: var(--text-primary);
-            min-height: 100vh;
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
             display: flex;
             flex-direction: column;
-            overflow: hidden;
+            background-color: var(--bg-body);
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: var(--text-main);
             user-select: none;
             -webkit-user-select: none;
         }
@@ -46,33 +82,33 @@
         /* Top Progress Bar for 10s Timer */
         .timer-progress-wrap {
             width: 100%;
-            height: 5px;
-            background: rgba(255, 255, 255, 0.08);
+            height: 4px;
+            background: var(--border-color);
             position: fixed;
             top: 0;
             left: 0;
-            z-index: 100;
+            z-index: 1000;
         }
 
         .timer-progress-bar {
             height: 100%;
             width: 0%;
-            background: linear-gradient(90deg, #3b82f6, #06b6d4, #10b981);
-            box-shadow: 0 0 12px rgba(6, 182, 212, 0.8);
+            background: var(--primary);
             transition: width 0.1s linear;
         }
 
-        /* TV Header */
+        /* ── Header Area ── */
         header {
-            padding: 14px 24px 10px 24px;
-            background: rgba(15, 23, 42, 0.85);
-            backdrop-filter: blur(16px);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            height: 84px;
+            padding: 0 24px;
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border-color);
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 16px;
             flex-shrink: 0;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
         }
 
         .header-brand {
@@ -82,296 +118,207 @@
         }
 
         .brand-badge {
-            background: linear-gradient(135deg, #1e3a8a, #0284c7);
+            background: var(--primary);
             color: #ffffff;
-            font-weight: 800;
-            font-size: 1.1rem;
+            font-weight: 700;
+            font-size: 1.05rem;
             padding: 8px 14px;
-            border-radius: 10px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
             letter-spacing: 0.5px;
-            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35);
-            display: flex;
-            align-items: center;
-            gap: 8px;
         }
 
-        .brand-badge svg {
-            width: 20px;
-            height: 20px;
-            fill: currentColor;
-        }
-
-        .brand-text h1 {
-            font-size: 1.35rem;
+        .brand-title h1 {
+            font-size: 1.25rem;
             font-weight: 800;
-            letter-spacing: -0.3px;
-            color: #ffffff;
+            color: var(--text-heading);
             line-height: 1.2;
-            display: flex;
-            align-items: center;
-            gap: 8px;
         }
 
-        .brand-text p {
-            font-size: 0.82rem;
-            color: var(--text-secondary);
+        .brand-title p {
+            font-size: 0.78rem;
+            color: var(--text-muted);
             font-weight: 500;
+            margin-top: 2px;
         }
 
-        /* Stat Counter Strips */
+        /* Stat Cards: Exact Benchmark from Views/erp/bugs */
         .header-stats {
             display: flex;
             align-items: center;
             gap: 10px;
         }
 
-        .stat-pill {
-            background: rgba(30, 41, 59, 0.7);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+        .exp-stat-card {
+            background: var(--bg-subtle);
             border-radius: 10px;
-            padding: 6px 14px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            min-width: 86px;
+            padding: 8px 16px;
+            border: 1px solid var(--border-color);
+            min-width: 96px;
+            text-align: center;
         }
 
-        .stat-pill .num {
-            font-size: 1.35rem;
-            font-weight: 800;
-            line-height: 1;
+        .exp-stat-label {
+            font-size: 10px;
+            color: var(--text-muted);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .exp-stat-value {
+            font-size: 20px;
+            font-weight: 700;
+            line-height: 1.2;
+            margin-top: 2px;
             font-family: 'JetBrains Mono', monospace;
         }
-
-        .stat-pill .label {
-            font-size: 0.68rem;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            font-weight: 600;
-            margin-top: 3px;
-            color: var(--text-secondary);
-        }
-
-        .stat-pill.pill-total .num { color: #38bdf8; }
-        .stat-pill.pill-overdue {
-            border-color: rgba(239, 68, 68, 0.4);
-            background: rgba(239, 68, 68, 0.12);
-        }
-        .stat-pill.pill-overdue .num { color: #f87171; }
-        .stat-pill.pill-today {
-            border-color: rgba(249, 115, 22, 0.4);
-            background: rgba(249, 115, 22, 0.12);
-        }
-        .stat-pill.pill-today .num { color: #fb923c; }
-        .stat-pill.pill-urgent {
-            border-color: rgba(234, 179, 8, 0.4);
-            background: rgba(234, 179, 8, 0.12);
-        }
-        .stat-pill.pill-urgent .num { color: #facc15; }
-        .stat-pill.pill-safe .num { color: #34d399; }
 
         /* Clock & Action Controls */
         .header-right {
             display: flex;
             align-items: center;
-            gap: 16px;
+            gap: 14px;
         }
 
-        .clock-widget {
+        .clock-box {
             text-align: right;
         }
 
         .clock-time {
             font-family: 'JetBrains Mono', monospace;
-            font-size: 1.6rem;
-            font-weight: 800;
-            color: #ffffff;
-            letter-spacing: 1px;
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: var(--text-heading);
             line-height: 1;
         }
 
         .clock-date {
-            font-size: 0.8rem;
-            color: var(--text-secondary);
+            font-size: 0.75rem;
+            color: var(--text-muted);
             font-weight: 500;
-            margin-top: 2px;
+            margin-top: 3px;
         }
 
-        .btn-icon-tv {
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            color: #ffffff;
-            width: 42px;
-            height: 42px;
-            border-radius: 10px;
+        .btn-header {
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            height: 38px;
+            padding: 0 12px;
+            border-radius: 8px;
+            font-size: 0.82rem;
+            font-weight: 600;
             cursor: pointer;
             display: flex;
             align-items: center;
-            justify-content: center;
-            transition: all 0.2s ease;
+            gap: 6px;
+            transition: background 0.15s ease;
         }
 
-        .btn-icon-tv:hover {
-            background: rgba(255, 255, 255, 0.2);
-            transform: scale(1.05);
+        .btn-header:hover {
+            background: var(--border-color);
         }
 
-        .btn-icon-tv svg {
-            width: 20px;
-            height: 20px;
-            fill: currentColor;
-        }
-
-        /* Main Display Screen */
+        /* ── Main Display Viewport ── */
         main {
             flex: 1;
-            padding: 16px 24px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
+            min-height: 0;
             position: relative;
+            padding: 18px 24px;
             overflow: hidden;
-        }
-
-        /* Slide Viewport */
-        .slider-viewport {
-            width: 100%;
-            height: 100%;
-            position: relative;
         }
 
         .slide-page {
             position: absolute;
-            inset: 0;
+            top: 18px;
+            bottom: 18px;
+            left: 24px;
+            right: 24px;
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             grid-template-rows: repeat(2, 1fr);
-            gap: 16px;
+            gap: 18px;
             opacity: 0;
             visibility: hidden;
-            transform: scale(0.97) translateY(12px);
-            transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+            pointer-events: none;
+            transition: opacity 0.3s ease;
         }
 
         .slide-page.active {
             opacity: 1;
             visibility: visible;
-            transform: scale(1) translateY(0);
+            pointer-events: auto;
+            z-index: 2;
         }
 
-        /* 6 Rental Cards Grid */
+        /* ── 6 Rental Cards Grid (Clean ERP Craft) ── */
         .rental-card {
             background: var(--bg-card);
-            border: 1.5px solid var(--border-card);
-            border-radius: 16px;
+            border: 1px solid var(--border-card);
+            border-radius: 12px;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
             padding: 16px 20px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            position: relative;
-            overflow: hidden;
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
-            transition: transform 0.25s ease, border-color 0.25s ease;
-        }
-
-        /* Accent glows based on urgency */
-        .rental-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 6px;
             height: 100%;
-            border-radius: 16px 0 0 16px;
+            min-height: 0;
         }
 
-        .card-overdue {
-            border-color: rgba(239, 68, 68, 0.5);
-            background: linear-gradient(145deg, #190e15, #0f172a);
-        }
-        .card-overdue::before {
-            background: #ef4444;
-            box-shadow: 0 0 12px #ef4444;
-        }
-
-        .card-today {
-            border-color: rgba(249, 115, 22, 0.5);
-            background: linear-gradient(145deg, #1c140d, #0f172a);
-        }
-        .card-today::before {
-            background: #f97316;
-            box-shadow: 0 0 12px #f97316;
-        }
-
-        .card-urgent {
-            border-color: rgba(234, 179, 8, 0.45);
-            background: linear-gradient(145deg, #1a180d, #0f172a);
-        }
-        .card-urgent::before {
-            background: #eab308;
-            box-shadow: 0 0 12px #eab308;
-        }
-
-        .card-safe {
-            border-color: rgba(16, 185, 129, 0.35);
-            background: linear-gradient(145deg, #091717, #0f172a);
-        }
-        .card-safe::before {
-            background: #10b981;
-        }
-
-        /* Card Header */
+        /* Card Top: Invoice & Urgency Status */
         .card-top {
             display: flex;
             align-items: flex-start;
             justify-content: space-between;
             gap: 12px;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
         }
 
-        .card-renter-info {
+        .renter-meta-box {
             flex: 1;
             min-width: 0;
         }
 
-        .invoice-tag {
+        .invoice-pill {
             font-family: 'JetBrains Mono', monospace;
-            font-size: 0.76rem;
-            color: #38bdf8;
-            font-weight: 700;
-            background: rgba(56, 189, 248, 0.12);
-            padding: 3px 8px;
+            font-size: 0.72rem;
+            color: var(--primary);
+            background: var(--primary-bg);
+            padding: 2px 8px;
             border-radius: 6px;
             display: inline-block;
+            font-weight: 600;
             margin-bottom: 4px;
         }
 
         .renter-name {
             font-size: 1.25rem;
-            font-weight: 800;
-            color: #ffffff;
+            font-weight: 700;
+            color: var(--text-heading);
             line-height: 1.25;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
 
-        .renter-meta {
+        .renter-subtitle {
             font-size: 0.8rem;
-            color: var(--text-secondary);
-            margin-top: 2px;
+            color: var(--text-muted);
+            margin-top: 3px;
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 8px;
         }
 
-        /* Urgency Badge */
-        .badge-countdown {
+        /* Solid Flat Badges (Anti-AI: NO gradient, NO pulsing, clean solid borders) */
+        .badge-status {
             padding: 8px 14px;
-            border-radius: 12px;
+            border-radius: 8px;
             text-align: center;
             flex-shrink: 0;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -379,239 +326,220 @@
             min-width: 105px;
         }
 
-        .badge-countdown .days-val {
-            font-size: 1.35rem;
-            font-weight: 900;
+        .badge-status .val {
+            font-size: 1.25rem;
+            font-weight: 800;
             line-height: 1;
             font-family: 'JetBrains Mono', monospace;
         }
 
-        .badge-countdown .days-lbl {
-            font-size: 0.68rem;
-            font-weight: 800;
+        .badge-status .lbl {
+            font-size: 0.65rem;
+            font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 0.6px;
+            letter-spacing: 0.5px;
             margin-top: 2px;
         }
 
+        /* Solid Color Scheme for Status */
         .badge-overdue {
-            background: linear-gradient(135deg, #dc2626, #991b1b);
-            color: #ffffff;
-            animation: pulse-danger 2s infinite ease-in-out;
+            background: var(--danger-bg);
+            color: var(--danger);
+            border: 1px solid var(--danger-border);
         }
 
         .badge-today {
-            background: linear-gradient(135deg, #ea580c, #c2410c);
-            color: #ffffff;
-            animation: pulse-warning 1.8s infinite ease-in-out;
+            background: var(--warning-orange-bg);
+            color: var(--warning-orange);
+            border: 1px solid var(--warning-orange-border);
         }
 
         .badge-urgent {
-            background: linear-gradient(135deg, #ca8a04, #a16207);
-            color: #ffffff;
-        }
-
-        .badge-warning {
-            background: linear-gradient(135deg, #0284c7, #0369a1);
-            color: #ffffff;
+            background: var(--warning-bg);
+            color: var(--warning);
+            border: 1px solid var(--warning-border);
         }
 
         .badge-safe {
-            background: linear-gradient(135deg, #059669, #047857);
-            color: #ffffff;
+            background: var(--success-bg);
+            color: var(--success);
+            border: 1px solid var(--success-border);
         }
 
-        @keyframes pulse-danger {
-            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
-            50% { box-shadow: 0 0 20px 4px rgba(239, 68, 68, 0.45); }
-        }
-
-        @keyframes pulse-warning {
-            0%, 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.7); }
-            50% { box-shadow: 0 0 18px 4px rgba(249, 115, 22, 0.4); }
-        }
-
-        /* Card Middle: Unit Details */
+        /* Card Middle: Unit Box */
         .card-unit-box {
-            background: rgba(0, 0, 0, 0.25);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            border-radius: 10px;
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
             padding: 10px 14px;
             margin: 8px 0;
         }
 
-        .laptop-name-row {
+        .unit-header-row {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 8px;
         }
 
-        .laptop-name {
-            font-size: 0.98rem;
+        .laptop-title {
+            font-size: 0.96rem;
             font-weight: 700;
-            color: #e2e8f0;
+            color: var(--text-heading);
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .barcode-tag {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: 600;
+            flex-shrink: 0;
         }
 
         .laptop-spec {
             font-size: 0.8rem;
-            color: var(--text-secondary);
-            margin-top: 3px;
+            color: var(--text-muted);
+            margin-top: 4px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
 
-        .barcode-pill {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.76rem;
-            background: rgba(255, 255, 255, 0.08);
-            color: #cbd5e1;
-            padding: 2px 7px;
-            border-radius: 4px;
-            flex-shrink: 0;
-        }
-
-        /* Card Bottom: Dates & Payment Status */
+        /* Card Bottom: Due Date & Payment */
         .card-bottom {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding-top: 6px;
-            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            padding-top: 8px;
+            border-top: 1px solid var(--border-color);
             font-size: 0.82rem;
         }
 
-        .date-range {
+        .due-date-info {
             display: flex;
             align-items: center;
             gap: 6px;
-            color: var(--text-secondary);
+            color: var(--text-muted);
         }
 
-        .date-range strong {
-            color: #f1f5f9;
-        }
-
-        .status-pill-wrap {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .pill-pay {
-            font-size: 0.7rem;
+        .due-date-info strong {
+            color: var(--text-heading);
             font-weight: 700;
-            text-transform: uppercase;
+        }
+
+        .payment-pill {
+            font-size: 0.72rem;
+            font-weight: 700;
             padding: 3px 8px;
             border-radius: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
         }
 
-        .pill-pay.paid {
-            background: rgba(16, 185, 129, 0.2);
-            color: #34d399;
-            border: 1px solid rgba(16, 185, 129, 0.3);
+        .payment-pill.paid {
+            background: var(--success-bg);
+            color: var(--success);
+            border: 1px solid var(--success-border);
         }
 
-        .pill-pay.unpaid {
-            background: rgba(239, 68, 68, 0.2);
-            color: #f87171;
-            border: 1px solid rgba(239, 68, 68, 0.3);
+        .payment-pill.unpaid {
+            background: var(--danger-bg);
+            color: var(--danger);
+            border: 1px solid var(--danger-border);
         }
 
-        .pill-pay.half {
-            background: rgba(234, 179, 8, 0.2);
-            color: #facc15;
-            border: 1px solid rgba(234, 179, 8, 0.3);
+        .payment-pill.half {
+            background: var(--warning-bg);
+            color: var(--warning);
+            border: 1px solid var(--warning-border);
         }
 
-        /* Footer TV Navigation */
+        /* ── Footer Navigation ── */
         footer {
-            padding: 10px 24px 14px 24px;
-            background: rgba(15, 23, 42, 0.85);
-            backdrop-filter: blur(16px);
-            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            height: 52px;
+            padding: 0 24px;
+            background: var(--bg-card);
+            border-top: 1px solid var(--border-color);
             display: flex;
             align-items: center;
             justify-content: space-between;
             flex-shrink: 0;
         }
 
-        .slider-controls {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .page-dots {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .dot {
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            background: rgba(255, 255, 255, 0.2);
-            transition: all 0.3s ease;
-            cursor: pointer;
-        }
-
-        .dot.active {
-            width: 32px;
-            border-radius: 8px;
-            background: linear-gradient(90deg, #3b82f6, #06b6d4);
-            box-shadow: 0 0 10px rgba(6, 182, 212, 0.6);
-        }
-
-        .slider-info {
-            font-size: 0.92rem;
-            color: var(--text-secondary);
-            font-weight: 600;
-        }
-
-        .slider-info span {
-            color: #ffffff;
-            font-weight: 800;
-        }
-
-        .footer-actions {
+        .footer-left {
             display: flex;
             align-items: center;
             gap: 10px;
         }
 
         .btn-ctrl {
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            color: #ffffff;
-            padding: 8px 14px;
-            border-radius: 8px;
-            font-size: 0.85rem;
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 0.82rem;
             font-weight: 600;
             cursor: pointer;
             display: flex;
             align-items: center;
             gap: 6px;
-            transition: all 0.2s;
+            transition: background 0.15s;
         }
 
         .btn-ctrl:hover {
-            background: rgba(255, 255, 255, 0.2);
+            background: var(--border-color);
         }
 
-        .btn-ctrl svg {
-            width: 16px;
-            height: 16px;
-            fill: currentColor;
+        .dots-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: 8px;
+        }
+
+        .dot-nav {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--border-color);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .dot-nav.active {
+            width: 24px;
+            border-radius: 5px;
+            background: var(--primary);
+        }
+
+        .footer-center {
+            font-size: 0.84rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .footer-center strong {
+            color: var(--text-heading);
+        }
+
+        .footer-right {
+            font-size: 0.78rem;
+            color: var(--text-muted);
         }
 
         /* Empty state */
-        .empty-state {
+        .empty-box {
             grid-column: 1 / -1;
             grid-row: 1 / -1;
             display: flex;
@@ -622,346 +550,331 @@
             text-align: center;
         }
 
-        .empty-state svg {
-            width: 64px;
-            height: 64px;
+        .empty-box i {
+            font-size: 48px;
             margin-bottom: 12px;
-            opacity: 0.4;
+            color: var(--border-color);
         }
     </style>
 </head>
 <body>
 
-    <!-- Progress bar for 10s slide cycle -->
+    <!-- Top 10-Second Progress Line -->
     <div class="timer-progress-wrap">
-        <div id="timerProgressBar" class="timer-progress-bar"></div>
+        <div id="timerBar" class="timer-progress-bar"></div>
     </div>
 
     <!-- Header -->
     <header>
         <div class="header-brand">
             <div class="brand-badge">
-                <svg viewBox="0 0 24 24"><path d="M20 18c1.1 0 1.99-.9 1.99-2L22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z"/></svg>
+                <i class="feather icon-tv"></i>
                 ISKOM
             </div>
-            <div class="brand-text">
-                <h1>MONITORING SEWA UNIT TV</h1>
+            <div class="brand-title">
+                <h1>Monitoring Sewa Unit</h1>
                 <p>Status Masa Sewa & Jadwal Jatuh Tempo • PT Istana Komputer</p>
             </div>
         </div>
 
+        <!-- 5 Standar Stat Cards (Views/erp/bugs Pattern) -->
         <div class="header-stats">
-            <div class="stat-pill pill-total">
-                <div class="num" id="statTotal"><?= esc($stats['total'] ?? 0) ?></div>
-                <div class="label">Total Sewa</div>
+            <div class="exp-stat-card">
+                <div class="exp-stat-label">Total Sewa</div>
+                <div class="exp-stat-value" style="color: var(--primary);" id="statTotal"><?= esc($stats['total'] ?? 0) ?></div>
             </div>
-            <div class="stat-pill pill-overdue">
-                <div class="num" id="statOverdue"><?= esc($stats['overdue'] ?? 0) ?></div>
-                <div class="label">Telat</div>
+            <div class="exp-stat-card">
+                <div class="exp-stat-label">Telat</div>
+                <div class="exp-stat-value" style="color: var(--danger);" id="statOverdue"><?= esc($stats['overdue'] ?? 0) ?></div>
             </div>
-            <div class="stat-pill pill-today">
-                <div class="num" id="statToday"><?= esc($stats['today'] ?? 0) ?></div>
-                <div class="label">Hari Ini</div>
+            <div class="exp-stat-card">
+                <div class="exp-stat-label">Hari Ini</div>
+                <div class="exp-stat-value" style="color: var(--warning-orange);" id="statToday"><?= esc($stats['today'] ?? 0) ?></div>
             </div>
-            <div class="stat-pill pill-urgent">
-                <div class="num" id="statUrgent"><?= esc($stats['urgent'] ?? 0) ?></div>
-                <div class="label">H-1 s/d H-3</div>
+            <div class="exp-stat-card">
+                <div class="exp-stat-label">H-1 s/d H-3</div>
+                <div class="exp-stat-value" style="color: var(--warning);" id="statUrgent"><?= esc($stats['urgent'] ?? 0) ?></div>
             </div>
-            <div class="stat-pill pill-safe">
-                <div class="num" id="statSafe"><?= esc($stats['safe'] ?? 0) ?></div>
-                <div class="label">Aman (>7h)</div>
+            <div class="exp-stat-card">
+                <div class="exp-stat-label">Aman (>7h)</div>
+                <div class="exp-stat-value" style="color: var(--success);" id="statSafe"><?= esc($stats['safe'] ?? 0) ?></div>
             </div>
         </div>
 
+        <!-- Header Right: Clock & Actions -->
         <div class="header-right">
-            <div class="clock-widget">
-                <div class="clock-time" id="liveClock">--:--:--</div>
-                <div class="clock-date" id="liveDate">Memuat waktu...</div>
+            <div class="clock-box">
+                <div class="clock-time" id="clockTime">--:--:--</div>
+                <div class="clock-date" id="clockDate">Memuat tanggal...</div>
             </div>
-            <button class="btn-icon-tv" id="btnFullscreen" title="Toggle Fullscreen (F11)">
-                <svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+            <button class="btn-header" id="btnThemeToggle" title="Ganti Tema Tampilan">
+                <i class="feather icon-moon" id="themeIcon"></i>
+            </button>
+            <button class="btn-header" id="btnFullscreen" title="Layar Penuh (F11)">
+                <i class="feather icon-maximize"></i>
             </button>
         </div>
     </header>
 
-    <!-- Main TV Viewport -->
+    <!-- Main Viewport: Exactly 6 Cards per Slide -->
     <main>
-        <div class="slider-viewport" id="sliderViewport">
-            <?php if (empty($slides)): ?>
-                <div class="slide-page active">
-                    <div class="empty-state">
-                        <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zM7 10h2v7H7zm4-3h2v10h-2zm4 6h2v4h-2z"/></svg>
-                        <h2 style="font-size: 1.4rem; color: #cbd5e1; margin-bottom: 6px;">Tidak Ada Data Sewa Berjalan</h2>
-                        <p>Semua unit sewa saat ini dalam status selesai atau belum ada tagihan aktif.</p>
-                    </div>
+        <?php if (empty($slides)): ?>
+            <div class="slide-page active">
+                <div class="empty-box">
+                    <i class="feather icon-inbox"></i>
+                    <h3 style="color: var(--text-heading); margin-bottom: 4px;">Tidak Ada Data Sewa Aktif</h3>
+                    <p>Semua penyewaan saat ini sudah selesai atau belum ada tagihan berjalan.</p>
                 </div>
-            <?php else: ?>
-                <?php foreach ($slides as $pageIdx => $pageItems): ?>
-                    <div class="slide-page <?= $pageIdx === 0 ? 'active' : '' ?>" data-index="<?= $pageIdx ?>">
-                        <?php foreach ($pageItems as $item): ?>
-                            <?php 
-                                $sisa = (int)$item['sisa_hari'];
-                                $cardClass = 'card-safe';
-                                $badgeClass = 'badge-safe';
-                                $badgeDaysText = $sisa . ' HARI';
-                                $badgeLabelText = 'SISA SEWA';
+            </div>
+        <?php else: ?>
+            <?php foreach ($slides as $pageIdx => $items): ?>
+                <div class="slide-page <?= $pageIdx === 0 ? 'active' : '' ?>" data-index="<?= $pageIdx ?>">
+                    <?php foreach ($items as $row): ?>
+                        <?php 
+                            $sisa = (int)$row['sisa_hari'];
+                            $badgeClass = 'badge-safe';
+                            $badgeVal = $sisa . ' HARI';
+                            $badgeLbl = 'SISA SEWA';
 
-                                if ($sisa < 0) {
-                                    $cardClass = 'card-overdue';
-                                    $badgeClass = 'badge-overdue';
-                                    $badgeDaysText = abs($sisa) . ' HARI';
-                                    $badgeLabelText = 'TELAT';
-                                } elseif ($sisa === 0) {
-                                    $cardClass = 'card-today';
-                                    $badgeClass = 'badge-today';
-                                    $badgeDaysText = 'HARI INI';
-                                    $badgeLabelText = 'JATUH TEMPO';
-                                } elseif ($sisa <= 3) {
-                                    $cardClass = 'card-urgent';
-                                    $badgeClass = 'badge-urgent';
-                                    $badgeDaysText = 'H-' . $sisa;
-                                    $badgeLabelText = 'SEGERA HABIS';
-                                } elseif ($sisa <= 7) {
-                                    $cardClass = 'card-urgent';
-                                    $badgeClass = 'badge-warning';
-                                    $badgeDaysText = $sisa . ' HARI';
-                                    $badgeLabelText = 'MENDEKATI';
-                                }
+                            if ($sisa < 0) {
+                                $badgeClass = 'badge-overdue';
+                                $badgeVal = abs($sisa) . ' HARI';
+                                $badgeLbl = 'TELAT';
+                            } elseif ($sisa === 0) {
+                                $badgeClass = 'badge-today';
+                                $badgeVal = 'HARI INI';
+                                $badgeLbl = 'JATUH TEMPO';
+                            } elseif ($sisa <= 3) {
+                                $badgeClass = 'badge-urgent';
+                                $badgeVal = 'H-' . $sisa;
+                                $badgeLbl = 'SEGERA HABIS';
+                            } elseif ($sisa <= 7) {
+                                $badgeClass = 'badge-urgent';
+                                $badgeVal = $sisa . ' HARI';
+                                $badgeLbl = 'MENDEKATI';
+                            }
 
-                                $payStatus = strtolower($item['status_pembayaran'] ?? 'belum');
-                                $payClass = 'unpaid';
-                                $payText = 'Belum Lunas';
-                                if ($payStatus === 'sudah' || $payStatus === 'paid') {
-                                    $payClass = 'paid';
-                                    $payText = 'Lunas';
-                                } elseif ($payStatus === 'sebagian' || $payStatus === 'half-paid') {
-                                    $payClass = 'half';
-                                    $payText = 'Sebagian';
-                                }
-                            ?>
-                            <div class="rental-card <?= $cardClass ?>">
-                                <div>
-                                    <div class="card-top">
-                                        <div class="card-renter-info">
-                                            <span class="invoice-tag"><?= esc($item['invoice_number']) ?></span>
-                                            <h2 class="renter-name" title="<?= esc($item['nama_penyewa']) ?>">
-                                                <?= esc($item['nama_penyewa'] ?: 'Penyewa Unit') ?>
-                                            </h2>
-                                            <div class="renter-meta">
-                                                <span><?= esc(ucfirst($item['jenis_sewa'] ?? 'Pribadi')) ?></span>
-                                                <?php if (!empty($item['whatsapp'])): ?>
-                                                    <span>•</span>
-                                                    <span><?= esc($item['whatsapp']) ?></span>
-                                                <?php endif; ?>
-                                            </div>
+                            $payStatus = strtolower($row['status_pembayaran'] ?? 'belum');
+                            $payClass = 'unpaid';
+                            $payText = 'Belum Lunas';
+                            if ($payStatus === 'sudah' || $payStatus === 'paid') {
+                                $payClass = 'paid';
+                                $payText = 'Lunas';
+                            } elseif ($payStatus === 'sebagian' || $payStatus === 'half-paid') {
+                                $payClass = 'half';
+                                $payText = 'Sebagian';
+                            }
+
+                            $unitCode = ($row['barcode'] !== '-' && !empty($row['barcode'])) ? $row['barcode'] : $row['kode_unit'];
+                        ?>
+                        <div class="rental-card">
+                            <div>
+                                <div class="card-top">
+                                    <div class="renter-meta-box">
+                                        <span class="invoice-pill"><?= esc($row['invoice_number']) ?></span>
+                                        <div class="renter-name" title="<?= esc($row['nama_penyewa']) ?>">
+                                            <?= esc($row['nama_penyewa'] ?: 'Penyewa Unit') ?>
                                         </div>
-
-                                        <div class="badge-countdown <?= $badgeClass ?>">
-                                            <span class="days-val"><?= $badgeDaysText ?></span>
-                                            <span class="days-lbl"><?= $badgeLabelText ?></span>
+                                        <div class="renter-subtitle">
+                                            <span><i class="feather icon-user mr-1"></i><?= esc(ucfirst($row['jenis_sewa'] ?? 'Pribadi')) ?></span>
+                                            <?php if (!empty($row['whatsapp'])): ?>
+                                                <span>•</span>
+                                                <span><i class="feather icon-phone mr-1"></i><?= esc($row['whatsapp']) ?></span>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
 
-                                    <div class="card-unit-box">
-                                        <div class="laptop-name-row">
-                                            <div class="laptop-name" title="<?= esc($item['nama_laptop']) ?>">
-                                                <?= esc($item['nama_laptop'] ?: 'Unit Laptop') ?>
-                                            </div>
-                                            <span class="barcode-pill">
-                                                <?= esc($item['barcode'] !== '-' ? $item['barcode'] : $item['kode_unit']) ?>
-                                            </span>
-                                        </div>
-                                        <?php if (!empty($item['spek_laptop'])): ?>
-                                            <div class="laptop-spec"><?= esc($item['spek_laptop']) ?></div>
-                                        <?php endif; ?>
+                                    <div class="badge-status <?= $badgeClass ?>">
+                                        <span class="val"><?= $badgeVal ?></span>
+                                        <span class="lbl"><?= $badgeLbl ?></span>
                                     </div>
                                 </div>
 
-                                <div class="card-bottom">
-                                    <div class="date-range">
-                                        <span>Tempo:</span>
-                                        <strong><?= date('d M Y', strtotime($item['invoice_due_date'])) ?></strong>
+                                <div class="card-unit-box">
+                                    <div class="unit-header-row">
+                                        <div class="laptop-title" title="<?= esc($row['nama_laptop']) ?>">
+                                            <i class="feather icon-monitor text-primary"></i>
+                                            <?= esc($row['nama_laptop'] ?: 'Unit Laptop') ?>
+                                        </div>
+                                        <span class="barcode-tag"><?= esc($unitCode) ?></span>
                                     </div>
-                                    <div class="status-pill-wrap">
-                                        <span class="pill-pay <?= $payClass ?>"><?= $payText ?></span>
-                                    </div>
+                                    <?php if (!empty($row['spek_laptop'])): ?>
+                                        <div class="laptop-spec"><?= esc($row['spek_laptop']) ?></div>
+                                    <?php endif; ?>
                                 </div>
                             </div>
-                        <?php endforeach; ?>
-                    </div>
-                <?php endforeach; ?>
-            <?php endif; ?>
-        </div>
+
+                            <div class="card-bottom">
+                                <div class="due-date-info">
+                                    <i class="feather icon-calendar text-primary"></i>
+                                    <span>Jatuh Tempo:</span>
+                                    <strong><?= date('d M Y', strtotime($row['invoice_due_date'])) ?></strong>
+                                </div>
+                                <div>
+                                    <span class="payment-pill <?= $payClass ?>"><?= $payText ?></span>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            <?php endforeach; ?>
+        <?php endif; ?>
     </main>
 
-    <!-- Footer TV Navigation -->
+    <!-- Footer Controls -->
     <footer>
-        <div class="slider-controls">
+        <div class="footer-left">
             <button class="btn-ctrl" id="btnPrev">
-                <svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
-                Prev
+                <i class="feather icon-chevron-left"></i> Prev
             </button>
             <button class="btn-ctrl" id="btnPause">
-                <svg id="pauseIcon" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                <i class="feather icon-pause" id="pauseIcon"></i>
                 <span id="pauseText">Pause</span>
             </button>
             <button class="btn-ctrl" id="btnNext">
-                Next
-                <svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+                Next <i class="feather icon-chevron-right"></i>
             </button>
 
-            <div class="page-dots" id="pageDots">
+            <div class="dots-wrap" id="dotsContainer">
                 <?php for ($i = 0; $i < count($slides); $i++): ?>
-                    <div class="dot <?= $i === 0 ? 'active' : '' ?>" data-index="<?= $i ?>"></div>
+                    <div class="dot-nav <?= $i === 0 ? 'active' : '' ?>" data-index="<?= $i ?>"></div>
                 <?php endfor; ?>
             </div>
         </div>
 
-        <div class="slider-info">
-            Halaman <span id="currentSlideNumber">1</span> dari <span id="totalSlideNumber"><?= max(1, count($slides)) ?></span> 
+        <div class="footer-center">
+            Halaman <strong id="lblCurrentPage">1</strong> dari <strong id="lblTotalPage"><?= max(1, count($slides)) ?></strong> 
             • Berganti otomatis tiap 10 detik
         </div>
 
-        <div class="footer-actions">
-            <span style="font-size: 0.78rem; color: var(--text-muted);" id="lastSyncText">
-                Update: <?= date('H:i:s') ?> WIB
-            </span>
+        <div class="footer-right" id="lblLastSync">
+            Sinkronisasi: <?= date('H:i:s') ?> WIB
         </div>
     </footer>
 
-    <!-- TV Display Logic: 10s Auto-Slider, Clock, Fullscreen & Background Poller -->
+    <!-- Logic Script -->
     <script>
         (function() {
             let currentIndex = 0;
             let totalSlides = <?= count($slides) ?>;
             let isPaused = false;
-            let slideDuration = 10000; // 10 detik sesuai instruksi user
-            let progressInterval = 50; // update bar tiap 50ms
-            let elapsedInSlide = 0;
-            let timerHandle = null;
+            const slideDuration = 10000; // 10 Detik sesuai instruksi user
+            const tickRate = 50; // Update progress bar tiap 50ms
+            let elapsed = 0;
 
-            const progressBar = document.getElementById('timerProgressBar');
-            const currentSlideEl = document.getElementById('currentSlideNumber');
-            const totalSlideEl = document.getElementById('totalSlideNumber');
-            const dotsContainer = document.getElementById('pageDots');
+            const timerBar = document.getElementById('timerBar');
+            const lblCurrentPage = document.getElementById('lblCurrentPage');
+            const dots = document.querySelectorAll('.dot-nav');
+            const pages = document.querySelectorAll('.slide-page');
             const btnPause = document.getElementById('btnPause');
             const pauseIcon = document.getElementById('pauseIcon');
             const pauseText = document.getElementById('pauseText');
             const btnPrev = document.getElementById('btnPrev');
             const btnNext = document.getElementById('btnNext');
             const btnFullscreen = document.getElementById('btnFullscreen');
-            const liveClock = document.getElementById('liveClock');
-            const liveDate = document.getElementById('liveDate');
-            const lastSyncText = document.getElementById('lastSyncText');
+            const btnThemeToggle = document.getElementById('btnThemeToggle');
+            const themeIcon = document.getElementById('themeIcon');
+            const clockTime = document.getElementById('clockTime');
+            const clockDate = document.getElementById('clockDate');
+            const lblLastSync = document.getElementById('lblLastSync');
 
-            // 1. Digital Clock (WIB)
+            // 1. Theme Toggle (Stored in localStorage)
+            const savedTheme = localStorage.getItem('tv_rental_theme');
+            if (savedTheme === 'dark') {
+                document.body.classList.add('dark-theme');
+                themeIcon.className = 'feather icon-sun';
+            }
+
+            btnThemeToggle.addEventListener('click', function() {
+                document.body.classList.toggle('dark-theme');
+                const isDark = document.body.classList.contains('dark-theme');
+                localStorage.setItem('tv_rental_theme', isDark ? 'dark' : 'light');
+                themeIcon.className = isDark ? 'feather icon-sun' : 'feather icon-moon';
+            });
+
+            // 2. Clock WIB
             function updateClock() {
                 const now = new Date();
                 const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
                 const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
-                const dayName = days[now.getDay()];
-                const dateNum = now.getDate();
-                const monthName = months[now.getMonth()];
-                const year = now.getFullYear();
-
                 const hh = String(now.getHours()).padStart(2, '0');
                 const mm = String(now.getMinutes()).padStart(2, '0');
                 const ss = String(now.getSeconds()).padStart(2, '0');
 
-                liveClock.textContent = `${hh}:${mm}:${ss}`;
-                liveDate.textContent = `${dayName}, ${dateNum} ${monthName} ${year}`;
+                clockTime.textContent = `${hh}:${mm}:${ss}`;
+                clockDate.textContent = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
             }
             setInterval(updateClock, 1000);
             updateClock();
 
-            // 2. Slide Navigation
-            function showSlide(index) {
+            // 3. Slide Switcher
+            function setSlide(idx) {
                 if (totalSlides <= 0) return;
-                const pages = document.querySelectorAll('.slide-page');
-                const dots = document.querySelectorAll('.dot');
+                if (idx >= totalSlides) idx = 0;
+                if (idx < 0) idx = totalSlides - 1;
 
-                if (index >= totalSlides) index = 0;
-                if (index < 0) index = totalSlides - 1;
+                currentIndex = idx;
 
-                currentIndex = index;
-
-                pages.forEach((page, i) => {
-                    if (i === currentIndex) {
-                        page.classList.add('active');
-                    } else {
-                        page.classList.remove('active');
-                    }
+                pages.forEach((p, i) => {
+                    p.classList.toggle('active', i === currentIndex);
                 });
 
-                dots.forEach((dot, i) => {
-                    if (i === currentIndex) {
-                        dot.classList.add('active');
-                    } else {
-                        dot.classList.remove('active');
-                    }
+                dots.forEach((d, i) => {
+                    d.classList.toggle('active', i === currentIndex);
                 });
 
-                currentSlideEl.textContent = currentIndex + 1;
-                elapsedInSlide = 0;
-                progressBar.style.width = '0%';
+                lblCurrentPage.textContent = currentIndex + 1;
+                elapsed = 0;
+                timerBar.style.width = '0%';
             }
 
-            // 3. 10-Second Looping Timer
-            function tickProgress() {
+            // 4. Timer 10s
+            setInterval(function() {
                 if (!isPaused && totalSlides > 1) {
-                    elapsedInSlide += progressInterval;
-                    const pct = Math.min(100, (elapsedInSlide / slideDuration) * 100);
-                    progressBar.style.width = pct + '%';
+                    elapsed += tickRate;
+                    const pct = Math.min(100, (elapsed / slideDuration) * 100);
+                    timerBar.style.width = pct + '%';
 
-                    if (elapsedInSlide >= slideDuration) {
-                        showSlide(currentIndex + 1);
+                    if (elapsed >= slideDuration) {
+                        setSlide(currentIndex + 1);
                     }
                 }
-            }
-
-            timerHandle = setInterval(tickProgress, progressInterval);
+            }, tickRate);
 
             // Controls
             btnPause.addEventListener('click', function() {
                 isPaused = !isPaused;
                 if (isPaused) {
                     pauseText.textContent = 'Play';
-                    pauseIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+                    pauseIcon.className = 'feather icon-play';
                 } else {
                     pauseText.textContent = 'Pause';
-                    pauseIcon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+                    pauseIcon.className = 'feather icon-pause';
                 }
             });
 
-            btnPrev.addEventListener('click', function() {
-                showSlide(currentIndex - 1);
+            btnPrev.addEventListener('click', () => setSlide(currentIndex - 1));
+            btnNext.addEventListener('click', () => setSlide(currentIndex + 1));
+
+            dots.forEach(d => {
+                d.addEventListener('click', function() {
+                    const idx = parseInt(this.getAttribute('data-index'), 10);
+                    setSlide(idx);
+                });
             });
 
-            btnNext.addEventListener('click', function() {
-                showSlide(currentIndex + 1);
-            });
-
-            dotsContainer.addEventListener('click', function(e) {
-                const target = e.target.closest('.dot');
-                if (target) {
-                    const idx = parseInt(target.getAttribute('data-index'), 10);
-                    showSlide(idx);
-                }
-            });
-
-            // Keyboard navigation for TV remote or presenter
+            // Keyboard navigation
             document.addEventListener('keydown', function(e) {
-                if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
-                    showSlide(currentIndex + 1);
+                if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+                    setSlide(currentIndex + 1);
                 } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
-                    showSlide(currentIndex - 1);
+                    setSlide(currentIndex - 1);
                 } else if (e.key === 'f' || e.key === 'F11') {
                     toggleFullscreen();
                 }
             });
 
-            // Fullscreen Toggle
             function toggleFullscreen() {
                 if (!document.fullscreenElement) {
                     document.documentElement.requestFullscreen().catch(() => {});
@@ -973,13 +886,12 @@
             }
             btnFullscreen.addEventListener('click', toggleFullscreen);
 
-            // 4. Background Data Poller (Every 90s)
-            function pollFreshData() {
+            // 5. Background Poller (tiap 90 detik perbarui angka stats)
+            setInterval(function() {
                 fetch('<?= site_url('rental-list/data') ?>')
                     .then(r => r.json())
                     .then(res => {
                         if (res && res.status === 'success') {
-                            // Update statistics pills
                             document.getElementById('statTotal').textContent = res.stats.total;
                             document.getElementById('statOverdue').textContent = res.stats.overdue;
                             document.getElementById('statToday').textContent = res.stats.today;
@@ -990,14 +902,13 @@
                             const hh = String(d.getHours()).padStart(2, '0');
                             const mm = String(d.getMinutes()).padStart(2, '0');
                             const ss = String(d.getSeconds()).padStart(2, '0');
-                            lastSyncText.textContent = `Update: ${hh}:${mm}:${ss} WIB`;
+                            lblLastSync.textContent = `Sinkronisasi: ${hh}:${mm}:${ss} WIB`;
                         }
                     })
                     .catch(() => {});
-            }
-            setInterval(pollFreshData, 90000);
+            }, 90000);
 
-            // Re-sync full page reload every 15 minutes to guarantee fresh DOM & prevent memory leak on 24/7 TV
+            // Auto reload halaman tiap 15 menit agar memory browser TV tetap bersih
             setTimeout(function() {
                 window.location.reload();
             }, 900000);
