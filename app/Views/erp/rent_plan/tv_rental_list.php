@@ -755,8 +755,7 @@
         </div>
 
         <div class="footer-center">
-            Halaman <strong id="lblCurrentPage">1</strong> dari <strong id="lblTotalPage"><?= max(1, count($slides)) ?></strong> 
-            • Berganti otomatis tiap 10 detik
+            Halaman <strong id="lblCurrentPage">1</strong> dari <strong id="lblTotalPage"><?= max(1, count($slides)) ?></strong>
         </div>
 
         <div class="footer-right" id="lblLastSync">
