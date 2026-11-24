@@ -3,6 +3,7 @@
 namespace App\Controllers\Erp;
 
 use App\Controllers\BaseController;
+use App\Models\SystemModel;
 
 class RentalList extends BaseController
 {
@@ -85,6 +86,11 @@ class RentalList extends BaseController
         // 1 page / slide = persis 6 data sesuai permintaan user
         $slides = array_chunk($rentals, 6);
 
+        $SystemModel = new SystemModel();
+        $xin_system = $SystemModel->where('setting_id', 1)->first();
+        $logo_filename = !empty($xin_system['logo']) ? $xin_system['logo'] : 'ChatGPT_Image_Sep_25__2026__08_35_02_AM-removebg-preview.png';
+        $logo_url = base_url('uploads/logo/' . $logo_filename);
+
         $data = [
             'title' => 'Monitoring Penyewa Unit - Istana Komputer',
             'rentals' => $rentals,
@@ -92,6 +98,7 @@ class RentalList extends BaseController
             'stats' => $stats,
             'total_slides' => count($slides),
             'last_updated' => date('d M Y H:i:s'),
+            'logo_url' => $logo_url,
         ];
 
         return view('erp/rent_plan/tv_rental_list', $data);

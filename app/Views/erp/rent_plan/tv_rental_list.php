@@ -117,17 +117,29 @@
             gap: 14px;
         }
 
-        .brand-badge {
-            background: var(--primary);
-            color: #ffffff;
-            font-weight: 700;
-            font-size: 1.05rem;
-            padding: 8px 14px;
-            border-radius: 8px;
+        .brand-logo-wrap {
             display: flex;
             align-items: center;
-            gap: 8px;
-            letter-spacing: 0.5px;
+            height: 48px;
+        }
+
+        .brand-logo-img {
+            height: 46px;
+            max-width: 180px;
+            object-fit: contain;
+            display: block;
+        }
+
+        body.dark-theme .brand-logo-img {
+            background: #ffffff;
+            padding: 4px 8px;
+            border-radius: 8px;
+        }
+
+        .brand-divider {
+            width: 1px;
+            height: 38px;
+            background: var(--border-color);
         }
 
         .brand-title h1 {
@@ -567,10 +579,10 @@
     <!-- Header -->
     <header>
         <div class="header-brand">
-            <div class="brand-badge">
-                <i class="feather icon-tv"></i>
-                ISKOM
+            <div class="brand-logo-wrap">
+                <img src="<?= esc($logo_url ?? base_url('uploads/logo/ChatGPT_Image_Sep_25__2026__08_35_02_AM-removebg-preview.png')) ?>" alt="Istana Komputer" class="brand-logo-img">
             </div>
+            <div class="brand-divider"></div>
             <div class="brand-title">
                 <h1>Monitoring Sewa Unit</h1>
                 <p>Status Masa Sewa & Jadwal Jatuh Tempo • PT Istana Komputer</p>
