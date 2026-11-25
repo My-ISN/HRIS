@@ -1137,8 +1137,8 @@ input, select, textarea { border-radius: 8px !important; }
     </div>
   </div>
 
-  <!-- Pintasan perpanjangan untuk penyewa lama (permintaan Owner, 13 Nov 2026) -->
-  <div style="max-width:1120px;margin:16px auto 0;padding:0 16px;">
+  <!-- Pintasan perpanjangan & edit data untuk penyewa (permintaan Owner) -->
+  <div style="max-width:1120px;margin:16px auto 0;padding:0 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;">
     <a href="<?= site_url('rental-public/perpanjang') ?>" style="text-decoration:none;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#EDE9FF;border:1.5px solid #6C3CE1;border-radius:12px;padding:12px 18px;">
       <div style="display:flex;align-items:center;gap:12px;">
         <div style="width:34px;height:34px;border-radius:50%;background:#6C3CE1;color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
@@ -1150,6 +1150,18 @@ input, select, textarea { border-radius: 8px !important; }
         </div>
       </div>
       <span style="font-size:11px;font-weight:700;background:#6C3CE1;color:#fff;padding:6px 14px;border-radius:20px;white-space:nowrap;">Perpanjang</span>
+    </a>
+    <a href="<?= site_url('rental-public/edit') ?>" style="text-decoration:none;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#F8FAFC;border:1.5px solid #CBD5E1;border-radius:12px;padding:12px 18px;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div style="width:34px;height:34px;border-radius:50%;background:#334155;color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+        </div>
+        <div>
+          <div style="font-size:13px;font-weight:700;color:#1e293b;">Salah isi atau mau ganti dokumen?</div>
+          <div style="font-size:12px;color:#475569;">Masukkan nomor HP dulu untuk edit nama, alamat, atau dokumen.</div>
+        </div>
+      </div>
+      <span style="font-size:11px;font-weight:700;background:#334155;color:#fff;padding:6px 14px;border-radius:20px;white-space:nowrap;">Edit Data</span>
     </a>
   </div>
 
@@ -2033,8 +2045,8 @@ input, select, textarea { border-radius: 8px !important; }
   <!-- Header -->
   <div style="background:linear-gradient(135deg,#00C896,#00A878);padding:40px 20px 28px;text-align:center;">
     <div style="width:72px;height:72px;background:rgba(255,255,255,.25);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:38px;margin:0 auto 14px;">✅</div>
-    <h2 style="color:#fff;font-size:22px;font-weight:800;margin:0 0 6px;">Pesanan Terkirim!</h2>
-    <p style="color:rgba(255,255,255,.85);font-size:13px;margin:0;">Silakan screenshot halaman ini sebagai bukti pesanan</p>
+    <h2 style="color:#fff;font-size:22px;font-weight:800;margin:0 0 6px;">Data Berhasil Dikirim!</h2>
+    <p style="color:rgba(255,255,255,.92);font-size:13px;margin:0;">Data segera kami verifikasi ya kak, nanti kami info kembali via WhatsApp.</p>
   </div>
 
   <div style="padding:16px;max-width:480px;margin:0 auto;">
@@ -2043,8 +2055,8 @@ input, select, textarea { border-radius: 8px !important; }
     <div style="background:#FFF8E1;border:2px solid #FFC107;border-radius:14px;padding:14px 16px;margin-bottom:14px;display:flex;gap:12px;align-items:center;">
       <span style="font-size:28px;">📸</span>
       <div>
-        <div style="font-size:13px;font-weight:700;color:#856404;">Screenshot halaman ini!</div>
-        <div style="font-size:12px;color:#856404;line-height:1.5;">Tunjukkan ke admin saat pengiriman laptop.</div>
+        <div style="font-size:13px;font-weight:700;color:#856404;">Menunggu Verifikasi Admin (Pending)</div>
+        <div style="font-size:12px;color:#856404;line-height:1.5;">Data segera kami verifikasi dan hasilnya akan diinfokan kembali lewat WhatsApp. Simpan/screenshot halaman ini sebagai bukti.</div>
       </div>
     </div>
 
@@ -2057,7 +2069,7 @@ input, select, textarea { border-radius: 8px !important; }
           <div style="font-size:10px;color:rgba(255,255,255,.7);font-weight:600;text-transform:uppercase;letter-spacing:.5px;">No. Pesanan</div>
           <div style="font-size:14px;font-weight:800;color:#fff;" id="success-order-number">—</div>
         </div>
-        <div style="background:rgba(255,255,255,.15);border-radius:20px;padding:4px 12px;font-size:11px;font-weight:700;color:#fff;">NEW CLIENT</div>
+        <div style="background:rgba(255,255,255,.15);border-radius:20px;padding:4px 12px;font-size:11px;font-weight:700;color:#fff;">PENDING VERIFIKASI</div>
       </div>
 
       <div style="padding:18px;">
@@ -2136,6 +2148,12 @@ input, select, textarea { border-radius: 8px !important; }
     <a id="btn-wa-admin" href="#"
       style="display:flex;align-items:center;justify-content:center;gap:10px;padding:16px;background:linear-gradient(135deg,#25D366,#128C7E);color:#fff;border-radius:14px;font-weight:700;text-decoration:none;font-size:15px;box-shadow:0 4px 16px rgba(37,211,102,.3);">
       <span style="font-size:20px;">💬</span> Chat Admin WhatsApp
+    </a>
+
+    <!-- Pintasan edit data jika ada yang perlu diperbaiki -->
+    <a href="<?= site_url('rental-public/edit') ?>"
+      style="display:flex;align-items:center;justify-content:center;gap:8px;padding:13px;margin-top:10px;background:#fff;color:#334155;border:1.5px solid #CBD5E1;border-radius:14px;font-weight:700;text-decoration:none;font-size:13.5px;">
+      Ada data atau dokumen yang salah? Edit Data di sini
     </a>
 
   </div>
@@ -4246,7 +4264,7 @@ function submitForm() {
         '🪪 Jaminan: ' + jaminanText,
         '💵 *Total Bayar (termasuk deposit): ' + formatRp(total) + '*',
         '━━━━━━━━━━━━━━━━━━━',
-        'Mohon konfirmasi pesanan saya. Terima kasih! 🙏'
+        'Saya sudah isi data sewa, mohon dibantu verifikasi ya kak. Terima kasih! 🙏'
       ].filter(Boolean).join('\n');
 
       const waLink = document.getElementById('btn-wa-admin');

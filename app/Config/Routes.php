@@ -25,6 +25,10 @@ $routes->post('rental-public/submit', 'RentalPublic::submit', ['namespace' => 'A
 $routes->get('rental-public/perpanjang', 'RentalPublic::formPerpanjang', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->post('rental-public/perpanjang/lookup', 'RentalPublic::lookupPerpanjang', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->post('rental-public/perpanjang/submit', 'RentalPublic::submitPerpanjangan', ['namespace' => 'App\\Controllers\\Erp']);
+// Edit data penyewa mandiri setelah input nomor HP (Task #6012)
+$routes->get('rental-public/edit', 'RentalPublic::formEdit', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->post('rental-public/edit/lookup', 'RentalPublic::lookupEdit', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->post('rental-public/edit/update', 'RentalPublic::updateEdit', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->match(['get', 'post'], 'rental-public/check-nik', 'RentalPublic::checkNik', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('rental-public/getPriceByDuration', 'RentalPublic::getPriceByDuration', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('writable/uploads/(:any)/(:any)', 'RentalPublic::serveFile/$1/$2', ['namespace' => 'App\\Controllers\\Erp']);

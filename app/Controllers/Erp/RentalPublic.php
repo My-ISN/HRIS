@@ -548,7 +548,7 @@ class RentalPublic extends BaseController
                 'kesesuaian_admin'         => trim($request->getPost('kesesuaian_admin') ?? '') ?: 'sudah_sesuai',
                 'masukan_admin'            => trim($request->getPost('masukan_admin') ?? '') ?: null,
                 'rak'                      => $rakId,
-                'status'                   => 'new',
+                'status'                   => 'pending',
                 'status_pembayaran'        => 'belum',
                 'jumlah_dibayar'           => 0,
                 'payment_status'           => 'not-paid',
@@ -639,9 +639,9 @@ class RentalPublic extends BaseController
                     $tokens = $db->table('ci_user_fcm_tokens')->whereIn('user_id', $userIds)->get()->getResultArray();
                     if (!empty($tokens)) {
                         $fcmTokens = array_column($tokens, 'fcm_token');
-                        $notifTitle = "Penyewa Baru";
+                        $notifTitle = "Penyewa Baru (Pending Verifikasi)";
                         $laptopNameStr = $laptop['name'] ?? $kodeLaptop;
-                        $notifBody = "Ada pesanan sewa baru dari " . $name . " (" . $laptopNameStr . ")";
+                        $notifBody = "Ada pengajuan sewa baru menunggu verifikasi dari " . $name . " (" . $laptopNameStr . ")";
                         
                         \App\Controllers\MobileApi::send_push($fcmTokens, $notifTitle, $notifBody, [
                             'type' => 'rent_plan'
@@ -870,7 +870,8 @@ class RentalPublic extends BaseController
             ob_clean(); return $this->response->setJSON([
                 'success'      => true,
                 'order_number' => $order_number,
-                'message'      => 'Pesanan berhasil dikirim!'
+                'status'       => 'pending',
+                'message'      => 'Data berhasil dikirim! Data segera kami verifikasi ya kak, nanti kami info kembali.'
             ]);
         } catch (\Throwable $e) {
             log_message('error', '[RentalPublic] Submit error: ' . $e->getMessage());
@@ -1489,6 +1490,357 @@ class RentalPublic extends BaseController
         $d = preg_replace('/\D/', '', $hp);
         if (strlen($d) < 8) return '••••';
         return substr($d, 0, 4) . '••••' . substr($d, -4);
+    }
+
+    /**
+     * Halaman publik Edit Data Penyewa (Task #6012):
+     * Penyewa memasukkan nomor HP terlebih dahulu sebelum bisa mengubah data diri, alamat, atau dokumen.
+     */
+    public function formEdit()
+    {
+        $ConstantsModel = new ConstantsModel();
+        try {
+            $all_constants = $ConstantsModel->findAll();
+        } catch (\Throwable $e) {
+            $all_constants = [];
+        }
+
+        $jaminanPribadi = [];
+        foreach ($all_constants as $jam) {
+            $type = strtolower($jam['type'] ?? '');
+            if (in_array($type, ['guarantee', 'jaminan_pribadi', 'jaminan_perusahaan'])) {
+                $name = strtolower($jam['category_name'] ?? '');
+                if (strpos($name, 'perusahaan') === false && $type !== 'jaminan_perusahaan') {
+                    $jaminanPribadi[] = $jam;
+                }
+            }
+        }
+
+        return view('public/rental_edit', [
+            'app_name'        => 'Istana Komputer',
+            'jaminan_pribadi' => $jaminanPribadi,
+        ]);
+    }
+
+    /** Langkah 1 Edit Data: verifikasi nomor HP dan kembalikan data penyewa yang boleh diedit. */
+    public function lookupEdit()
+    {
+        $hp = trim((string) ($this->request->getPost('phone') ?? ''));
+        $db = \Config\Database::connect();
+
+        $row = $this->cariRentalUntukEdit($db, $hp);
+        if (!$row) {
+            return $this->response->setJSON([
+                'status'  => 'not_found',
+                'message' => 'Nomor HP ini belum terdaftar pada data sewa. Silakan isi form sewa baru.',
+                'url'     => site_url('rental-public'),
+            ]);
+        }
+
+        $st = strtolower((string) ($row['status'] ?? ''));
+        if (in_array($st, ['completed', 'cancelled'], true)) {
+            return $this->response->setJSON([
+                'status'  => 'locked',
+                'message' => 'Data sewa dengan nomor ini sudah selesai/dibatalkan sehingga tidak bisa diedit. Untuk sewa kembali silakan gunakan menu Perpanjang atau Form Sewa Baru.',
+            ]);
+        }
+
+        $jaminanRaw = json_decode((string) ($row['jaminan_tambahan'] ?? '[]'), true);
+        if (!is_array($jaminanRaw)) {
+            $jaminanRaw = array_values(array_filter(array_map('trim', explode(',', str_replace(['[', ']', '"'], '', (string) ($row['jaminan_tambahan'] ?? ''))))));
+        }
+
+        return $this->response->setJSON([
+            'status' => 'found',
+            'data'   => [
+                'rental_id'                => (int) ($row['rental_id'] ?? 0),
+                'invoice_number'           => $row['invoice_number'] ?? '',
+                'status'                   => $row['status'] ?? '',
+                'nama_pribadi'             => $row['nama_pribadi'] ?? '',
+                'nik_pribadi'              => $row['nik_pribadi'] ?? '',
+                'whatsapp'                 => $row['whatsapp'] ?? '',
+                'emergency_contact_number' => $row['emergency_contact_number'] ?? '',
+                'keperluan'                => $row['keperluan'] ?? '',
+                'provinsi_ktp'             => $row['provinsi_ktp'] ?? '',
+                'kabupaten_ktp'            => $row['kabupaten_ktp'] ?? '',
+                'kecamatan_ktp'            => $row['kecamatan_ktp'] ?? '',
+                'desa_ktp'                 => $row['desa_ktp'] ?? '',
+                'provinsi_current'         => $row['provinsi_current'] ?? '',
+                'kabupaten_current'        => $row['kabupaten_current'] ?? '',
+                'kecamatan_current'        => $row['kecamatan_current'] ?? '',
+                'desa_current'             => $row['desa_current'] ?? '',
+                'domisili'                 => $row['domisili'] ?? '',
+                'nama_bank'                => $row['nama_bank'] ?? '',
+                'nomor_rekening'           => $row['nomor_rekening'] ?? '',
+                'nama_rekening'            => $row['nama_rekening'] ?? '',
+                'jumlah_deposit'           => (int) ($row['jumlah_deposit'] ?? 0),
+                'jaminan_tambahan'         => $jaminanRaw,
+                'has_file_ktp'             => !empty($row['file_ktp']),
+                'has_foto_jaminan1'        => !empty($row['foto_jaminan1']),
+                'has_foto_jaminan2'        => !empty($row['foto_jaminan2']),
+                'has_foto_jaminan3'        => !empty($row['foto_jaminan3']),
+                'has_foto_jaminan4'        => !empty($row['foto_jaminan4']),
+            ],
+        ]);
+    }
+
+    /** Langkah 2 Edit Data: simpan perubahan data penyewa & dokumen pengganti (hanya jika nomor HP cocok). */
+    public function updateEdit()
+    {
+        $db       = \Config\Database::connect();
+        $request  = \Config\Services::request();
+        $hpVerif  = trim((string) ($request->getPost('verify_phone') ?? ''));
+        $rentalId = (int) ($request->getPost('rental_id') ?? 0);
+
+        if ($rentalId <= 0 || $hpVerif === '') {
+            return $this->response->setJSON(['status' => 'error', 'message' => 'Verifikasi nomor HP diperlukan sebelum menyimpan perubahan.']);
+        }
+
+        $current = $this->cariRentalUntukEdit($db, $hpVerif, $rentalId);
+        if (!$current) {
+            return $this->response->setJSON(['status' => 'error', 'message' => 'Data sewa tidak cocok dengan nomor HP yang diverifikasi.']);
+        }
+
+        $st = strtolower((string) ($current['status'] ?? ''));
+        if (in_array($st, ['completed', 'cancelled'], true)) {
+            return $this->response->setJSON(['status' => 'error', 'message' => 'Data sewa yang sudah selesai/dibatalkan tidak dapat diubah.']);
+        }
+
+        $nama       = trim((string) ($request->getPost('nama_pribadi') ?? ''));
+        $nik        = preg_replace('/\D/', '', (string) ($request->getPost('nik_pribadi') ?? ''));
+        $whatsappIn = trim((string) ($request->getPost('whatsapp') ?? ''));
+        $emergIn    = trim((string) ($request->getPost('emergency_contact_number') ?? ''));
+        $keperluan  = trim((string) ($request->getPost('keperluan') ?? ''));
+
+        if ($nama === '' || $whatsappIn === '' || $emergIn === '') {
+            return $this->response->setJSON(['status' => 'error', 'message' => 'Nama lengkap, No. WhatsApp, dan No. WA keluarga wajib diisi.']);
+        }
+        if (strlen($nik) !== 16) {
+            return $this->response->setJSON(['status' => 'error', 'message' => 'NIK harus terdiri dari 16 digit angka yang valid.']);
+        }
+
+        // Cegah NIK bentrok dengan transaksi aktif/pending milik penyewa lain
+        $dupNik = $db->table('ci_rentals')
+            ->select('rental_id, invoice_number, status')
+            ->where('nik_pribadi', $nik)
+            ->where('rental_id !=', $rentalId)
+            ->whereIn('status', ['pending', 'new', 'confirmed', 'aktif', 'masalah'])
+            ->get()->getRowArray();
+        if ($dupNik) {
+            return $this->response->setJSON([
+                'status'  => 'error',
+                'message' => 'NIK ' . $nik . ' sudah dipakai pada pengajuan aktif lain (No. Invoice: ' . ($dupNik['invoice_number'] ?? '-') . ').',
+            ]);
+        }
+
+        $whatsapp = $this->normalizePhonePlus62($whatsappIn);
+        $emerg    = $this->normalizePhonePlus62($emergIn);
+        if ($whatsapp === '' || $emerg === '') {
+            return $this->response->setJSON(['status' => 'error', 'message' => 'Format nomor WhatsApp tidak valid.']);
+        }
+
+        // Validasi dokumen pengganti (opsional, hanya slot yang diunggah ulang)
+        $docSlots = [
+            'file_ktp'      => 'Foto KTP',
+            'foto_jaminan1' => 'Dokumen Jaminan 1',
+            'foto_jaminan2' => 'Dokumen Jaminan 2',
+            'foto_jaminan3' => 'Dokumen Jaminan 3',
+            'foto_jaminan4' => 'Dokumen Jaminan 4',
+        ];
+        $validFiles = [];
+        foreach ($docSlots as $field => $label) {
+            $file = $this->request->getFile($field);
+            if ($file && $file->getError() !== UPLOAD_ERR_NO_FILE) {
+                $err = $this->validateUploadDocument($file, $label);
+                if ($err !== null) {
+                    return $this->response->setJSON(['status' => 'error', 'message' => $err]);
+                }
+                if ($file->isValid() && !$file->hasMoved()) {
+                    $validFiles[$field] = $file;
+                }
+            }
+        }
+
+        $hasCol4 = false;
+        try {
+            $hasCol4 = (bool) $db->query("SHOW COLUMNS FROM ci_rentals LIKE 'foto_jaminan4'")->getRow();
+        } catch (\Throwable $e) {}
+
+        $uploadDir = FCPATH . 'uploads/rentals/';
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0755, true);
+        }
+
+        $uploadedFileCols = [];
+        foreach ($validFiles as $field => $file) {
+            if ($field === 'foto_jaminan4' && !$hasCol4) {
+                continue;
+            }
+            $newName = $file->getRandomName();
+            $file->move($uploadDir, $newName);
+            $uploadedFileCols[$field] = $newName;
+        }
+
+        $updateData = [
+            'nama_pribadi'             => $nama,
+            'nik_pribadi'              => $nik,
+            'whatsapp'                 => $whatsapp,
+            'emergency_contact_number' => $emerg,
+            'keperluan'                => $keperluan !== '' ? $keperluan : ($current['keperluan'] ?? 'Sewa Pribadi'),
+            'provinsi_ktp'             => trim((string) ($request->getPost('provinsi_ktp') ?? ($current['provinsi_ktp'] ?? ''))),
+            'kabupaten_ktp'            => trim((string) ($request->getPost('kabupaten_ktp') ?? ($current['kabupaten_ktp'] ?? ''))),
+            'kecamatan_ktp'            => trim((string) ($request->getPost('kecamatan_ktp') ?? ($current['kecamatan_ktp'] ?? ''))),
+            'desa_ktp'                 => trim((string) ($request->getPost('desa_ktp') ?? ($current['desa_ktp'] ?? ''))),
+            'provinsi_current'         => trim((string) ($request->getPost('provinsi_current') ?? ($current['provinsi_current'] ?? ''))),
+            'kabupaten_current'        => trim((string) ($request->getPost('kabupaten_current') ?? ($current['kabupaten_current'] ?? ''))),
+            'kecamatan_current'        => trim((string) ($request->getPost('kecamatan_current') ?? ($current['kecamatan_current'] ?? ''))),
+            'desa_current'             => trim((string) ($request->getPost('desa_current') ?? ($current['desa_current'] ?? ''))),
+            'domisili'                 => mb_substr(trim((string) ($request->getPost('domisili') ?? ($current['domisili'] ?? ''))), 0, 100),
+            'nama_bank'                => trim((string) ($request->getPost('nama_bank') ?? ($current['nama_bank'] ?? ''))),
+            'nomor_rekening'           => trim((string) ($request->getPost('nomor_rekening') ?? ($current['nomor_rekening'] ?? ''))),
+            'nama_rekening'            => trim((string) ($request->getPost('nama_rekening') ?? ($current['nama_rekening'] ?? ''))),
+        ];
+
+        $jaminanJson = $request->getPost('jaminan_tambahan_json');
+        if ($jaminanJson !== null && $jaminanJson !== '') {
+            $decodedJam = json_decode((string) $jaminanJson, true);
+            if (is_array($decodedJam)) {
+                $updateData['jaminan_tambahan'] = json_encode(array_values($decodedJam));
+            }
+        }
+
+        foreach ($uploadedFileCols as $col => $fileName) {
+            $updateData[$col] = $fileName;
+        }
+
+        try {
+            $db->table('ci_rentals')->where('rental_id', $rentalId)->update($updateData);
+        } catch (\Throwable $e) {
+            log_message('error', '[RentalPublic::updateEdit] Update ci_rentals gagal: ' . $e->getMessage());
+            return $this->response->setJSON(['status' => 'error', 'message' => 'Gagal menyimpan perubahan data. Silakan coba lagi.']);
+        }
+
+        // Sinkronkan ke tabel user & CRM customer
+        try {
+            $renterId = (int) ($current['renter_id'] ?? 0);
+            if ($renterId > 0) {
+                $db->table('ci_erp_users')->where('user_id', $renterId)->update([
+                    'first_name'               => $nama,
+                    'contact_number'           => $whatsapp,
+                    'emergency_contact_number' => $emerg,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            log_message('error', '[RentalPublic::updateEdit] Sync ci_erp_users gagal: ' . $e->getMessage());
+        }
+
+        try {
+            (new \App\Models\CrmCustomersModel())->syncFromRental($rentalId);
+        } catch (\Throwable $e) {
+            log_message('error', '[RentalPublic::updateEdit] Sync CRM gagal: ' . $e->getMessage());
+        }
+
+        // Sinkronkan dokumen yang diganti ke Google Drive
+        if (!empty($uploadedFileCols)) {
+            try {
+                helper('gdrive_helper');
+                $invNum     = (string) ($current['invoice_number'] ?? '');
+                $clientName = strtoupper(trim($nama));
+                $folderName = $clientName !== '' ? ($clientName . ' - ' . $invNum) : $invNum;
+                $folderId   = !empty($current['gdrive_folder_id']) ? $current['gdrive_folder_id'] : gdrive_get_or_create_folder($folderName);
+
+                if ($folderId) {
+                    $gdriveUpdate = ['gdrive_folder_id' => $folderId];
+                    $gdriveColMap = [
+                        'file_ktp'      => ['col' => 'gdrive_ktp_id',      'prefix' => 'KTP'],
+                        'foto_jaminan1' => ['col' => 'gdrive_jaminan1_id', 'prefix' => 'JAMINAN1'],
+                        'foto_jaminan2' => ['col' => 'gdrive_jaminan2_id', 'prefix' => 'JAMINAN2'],
+                        'foto_jaminan3' => ['col' => 'gdrive_jaminan3_id', 'prefix' => 'JAMINAN3'],
+                        'foto_jaminan4' => ['col' => null,                 'prefix' => 'JAMINAN4'],
+                    ];
+                    foreach ($uploadedFileCols as $col => $fileName) {
+                        if (!isset($gdriveColMap[$col]) || !file_exists($uploadDir . $fileName)) {
+                            continue;
+                        }
+                        $meta = $gdriveColMap[$col];
+                        if ($meta['col'] !== null && !empty($current[$meta['col']])) {
+                            gdrive_delete_file((string) $current[$meta['col']]);
+                        }
+                        $remoteName = $meta['prefix'] . ' - ' . $folderName . '.' . pathinfo($fileName, PATHINFO_EXTENSION);
+                        $newId = gdrive_upload_file($uploadDir . $fileName, $remoteName, $folderId);
+                        if ($newId && $meta['col'] !== null) {
+                            $gdriveUpdate[$meta['col']] = $newId;
+                        }
+                    }
+                    $db->table('ci_rentals')->where('rental_id', $rentalId)->update($gdriveUpdate);
+                }
+            } catch (\Throwable $e) {
+                log_message('error', '[RentalPublic::updateEdit] Sync GDrive gagal: ' . $e->getMessage());
+            }
+        }
+
+        return $this->response->setJSON([
+            'status'         => 'success',
+            'message'        => 'Perubahan data berhasil disimpan! Data segera kami verifikasi ya kak, nanti kami info kembali.',
+            'invoice_number' => $current['invoice_number'] ?? '',
+            'nama_pribadi'   => $nama,
+            'whatsapp'       => $whatsapp,
+        ]);
+    }
+
+    /** Cari data sewa berdasarkan nomor HP (varian 08/62/+62), prioritaskan yang belum selesai. */
+    private function cariRentalUntukEdit($db, string $hp, ?int $rentalId = null): ?array
+    {
+        $digits = preg_replace('/\D/', '', $hp);
+        if (strlen($digits) < 9) return null;
+        $lokal  = '0' . substr($digits, -10);
+        $varian = array_values(array_unique([$lokal, '62' . substr($lokal, 1), '+62' . substr($lokal, 1), $digits]));
+
+        try {
+            $inList = implode(',', array_map(static fn($v) => $db->escape($v), $varian));
+            $builder = $db->table('ci_rentals')
+                ->groupStart()
+                    ->whereIn('whatsapp', $varian)
+                    ->orWhere("REPLACE(REPLACE(REPLACE(whatsapp,'+',''),'-',''),' ','') IN (" . $inList . ')', null, false)
+                ->groupEnd();
+            if ($rentalId !== null) {
+                $builder->where('rental_id', $rentalId);
+            } else {
+                $builder->orderBy("CASE WHEN status IN ('pending','new','confirmed','aktif','masalah') THEN 0 ELSE 1 END", 'ASC', false);
+            }
+            $row = $builder->orderBy('rental_id', 'DESC')->get(1)->getRowArray();
+            return $row ?: null;
+        } catch (\Throwable $e) {
+            log_message('error', '[RentalPublic::cariRentalUntukEdit] gagal: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    private function normalizePhonePlus62(string $p): string
+    {
+        $p = preg_replace('/\D/', '', $p);
+        if (!$p) return '';
+        if (substr($p, 0, 1) === '0') $p = '62' . substr($p, 1);
+        if (substr($p, 0, 2) !== '62') $p = '62' . $p;
+        return '+' . $p;
+    }
+
+    private function validateUploadDocument($file, string $label = 'Dokumen'): ?string
+    {
+        if (!$file || !$file->isValid()) {
+            return "{$label} gagal diunggah.";
+        }
+        if ($file->getSize() > 5 * 1024 * 1024) {
+            return "Ukuran {$label} melebihi batas maksimum 5MB.";
+        }
+        $allowedExts  = ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
+        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'application/x-pdf'];
+        $ext  = strtolower($file->getClientExtension());
+        $mime = strtolower($file->getMimeType());
+        if (!in_array($ext, $allowedExts, true) && !in_array($mime, $allowedMimes, true)) {
+            return "Format {$label} tidak didukung. Harap upload file gambar (JPG, PNG, WEBP) atau PDF.";
+        }
+        return null;
     }
 
     // Jalur geocode + pemilihan kandidat pindah ke App\Libraries\GeocoderAlamat

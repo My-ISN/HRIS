@@ -2708,7 +2708,7 @@ if ($isPromoCheck && !$isLocation) {
 }
 
 // ── Handle pertanyaan cek data/status pesanan ────────────────────────────────
-$dataCheckKeywords = ['data saya', 'data sudah masuk', 'sudah masuk', 'cek data', 'status pesanan', 'pesanan saya', 'data registrasi', 'sudah daftar', 'sudah terdaftar', 'apakah data', 'data apa sudah'];
+$dataCheckKeywords = ['data saya', 'data sudah masuk', 'sudah masuk', 'cek data', 'status pesanan', 'pesanan saya', 'data registrasi', 'sudah daftar', 'sudah terdaftar', 'apakah data', 'data apa sudah', 'sudah isi data', 'sudah isi form', 'baru isi data', 'baru isi form', 'sudah kirim data', 'sudah lengkapi data', 'udah isi data', 'udah isi form', 'udah daftar', 'verifikasi data'];
 $isDataCheck = false;
 foreach ($dataCheckKeywords as $kw) {
     if (stripos($text, $kw) !== false) { $isDataCheck = true; break; }
@@ -2733,16 +2733,22 @@ if (($isDataCheck || $isInvoiceOnly) && !$isLocation) {
         $nama   = $customer['nama_pribadi'] ?? '-';
         $inv    = $customer['invoice_number'] ?? '-';
         $status = $customer['status'] ?? '-';
+        $isPendingStatus = strtolower((string)$status) === 'pending';
+        $statusLabel = $isPendingStatus ? 'Menunggu Verifikasi (Pending)' : $status;
         $bayar  = $customer['status_pembayaran'] === 'sudah' ? 'Lunas ✅' : 'Belum Bayar ⏳';
         $start  = $customer['invoice_date'] ?? '-';
         $end    = $customer['invoice_due_date'] ?? '-';
 
-        $msg = "Data pesanan kak *{$nama}* dengan No. Invoice *{$inv}* berhasil ditemukan di sistem kami! 😊\n\n";
+        $msg = "Data pesanan kak *{$nama}* dengan No. Invoice *{$inv}* berhasil ditemukan di catatan kami! 😊\n\n";
         $msg .= "📋 *No. Pesanan:* {$inv}\n";
         $msg .= "📅 *Periode:* {$start} s/d {$end}\n";
         $msg .= "💰 *Status Bayar:* {$bayar}\n";
-        $msg .= "📦 *Status Rental:* {$status}\n\n";
-        $msg .= "Admin kami akan segera memproses pesanan kakak dan menghubungi via WhatsApp ya kak 🙏";
+        $msg .= "📦 *Status Rental:* {$statusLabel}\n\n";
+        if ($isPendingStatus) {
+            $msg .= "Data sudah kami terima ya kak. Data segera kami verifikasi ya kak, nanti kami info kembali via WhatsApp 🙏";
+        } else {
+            $msg .= "Admin kami akan segera memproses pesanan kakak dan menghubungi via WhatsApp ya kak 🙏";
+        }
     } else {
         if (preg_match('/(INV[A-Z0-9]+)/i', $text, $matches)) {
             $invoice_number = strtoupper($matches[1]);
@@ -2985,9 +2991,14 @@ try {
 
 // Instruksi penting: cara jawab pertanyaan data pelanggan
 if ($customer && isset($customer['invoice_number'])) {
-    $system .= "\n\nPENTING: Pelanggan ini SUDAH terdaftar dan memiliki sewa/rental aktif. JANGAN PERNAH menyuruh pelanggan ini mengisi form pendaftaran sewa lagi (https://istanakomputer.com/HRIS/rental-public) atau memposisikan/memperlakukannya sebagai pelanggan baru untuk urusan apa pun (seperti tukar dokumen jaminan, perpanjangan sewa, tanya status, dll). Layani langsung permintaan mereka karena data mereka sudah tercatat di sistem.";
+    $custStatus = strtolower((string)($customer['status'] ?? ''));
+    if ($custStatus === 'pending') {
+        $system .= "\n\nPENTING: Pelanggan ini BARU SAJA mengisi data sewa dan statusnya sedang PENDING VERIFIKASI (No. Order: " . $customer['invoice_number'] . "). JANGAN suruh mengisi form pendaftaran sewa lagi. Jika pelanggan mengabari sudah isi data/form atau menanyakan kelanjutan prosesnya, jawab ramah bahwa data sudah masuk dan sampaikan inti kalimat: 'Data segera kami verifikasi ya kak, nanti kami info kembali'. Jika pelanggan ingin mengubah/ganti data (nama, alamat, dokumen jaminan, dll), arahkan ke link edit data mandiri: https://istanakomputer.com/HRIS/rental-public/edit (masukkan nomor HP lalu edit datanya).";
+    } else {
+        $system .= "\n\nPENTING: Pelanggan ini SUDAH terdaftar dan memiliki sewa/rental aktif. JANGAN PERNAH menyuruh pelanggan ini mengisi form pendaftaran sewa lagi (https://istanakomputer.com/HRIS/rental-public) atau memposisikan/memperlakukannya sebagai pelanggan baru untuk urusan apa pun (seperti tukar dokumen jaminan, perpanjangan sewa, tanya status, dll). Layani langsung permintaan mereka karena data mereka sudah tercatat di catatan kami. Jika pelanggan mau mengubah data/dokumen/alamat/nama sendiri, arahkan ke https://istanakomputer.com/HRIS/rental-public/edit.";
+    }
 } else {
-    $system .= "\n\nPENTING: Pelanggan ini BELUM terdaftar. Jika ditanya 'apakah data sudah masuk' — jawab belum ada dan minta isi form di https://istanakomputer.com/HRIS/rental-public. JANGAN suruh login Google.";
+    $system .= "\n\nPENTING: Pelanggan ini BELUM terdaftar. Jika pelanggan bilang sudah isi data sewa tapi belum terbaca atau baru saja mengisi, sampaikan dengan ramah bahwa data akan dicek dan segera kami verifikasi ya kak, nanti kami info kembali (atau minta kirim nomor HP / nama yang didaftarkan jika berbeda dengan nomor WA ini). Jika ditanya 'apakah data sudah masuk' dan memang belum isi form — jawab belum ada dan minta isi form di https://istanakomputer.com/HRIS/rental-public. JANGAN suruh login Google.";
 }
 
 // Jika pelanggan lama ingin memperpanjang, berikan instruksi kuat di system prompt
@@ -4440,6 +4451,9 @@ function buildGreeting($c, $name) {
         $start   = $c['invoice_date']      ?? '-';
         $end     = $c['invoice_due_date']  ?? '-';
         $dur     = $c['lama_sewa']         ?? '-';
+        if (strtolower((string)$status) === 'pending') {
+            return "Pelanggan: {$nama}, no order: {$order}, status sewa: pending (menunggu verifikasi admin), status bayar: {$bayar}, rencana sewa: {$start} s/d {$end} ({$dur} hari). Pengajuan data sewa sudah masuk, sampaikan bahwa data segera kami verifikasi ya kak, nanti kami info kembali.";
+        }
         return "Pelanggan: {$nama}, no order: {$order}, status sewa: {$status}, status bayar: {$bayar}, sewa: {$start} s/d {$end} ({$dur} hari). Pelanggan ini SUDAH memiliki pesanan aktif, jangan tanyakan booking lagi.";
     }
     return "Pelanggan: {$c['nama_penanggung_jawab']}, laptop: {$c['kode_laptop']}, status: {$c['status_pembayaran']}.";
