@@ -3559,11 +3559,27 @@ function connectDB() {
     $username = $db->username;
     $password = $db->password;
     $database = $db->database;
-    return new PDO(
-        "mysql:host={$host};dbname={$database};charset=utf8mb4",
-        $username, $password,
-        array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION)
-    );
+    // Percobaan ulang: MySQL Hostinger membatasi max_user_connections (75) dan
+    // sesekali menolak sambungan baru. Tanpa ulangan, webhook membalas HTTP 500
+    // "Database connection failed" dan pesan pelanggan hilang tanpa balasan
+    // (11 kejadian pada 25 Nov 2026: 01:42, 06:07, 06:11, 08:44).
+    $usaha = 0;
+    while (true) {
+        try {
+            return new PDO(
+                "mysql:host={$host};dbname={$database};charset=utf8mb4",
+                $username, $password,
+                array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION)
+            );
+        } catch (\PDOException $e) {
+            $usaha++;
+            if ($usaha >= 3) {
+                throw $e;
+            }
+            logIt("CONNECTDB RETRY {$usaha}: " . $e->getMessage());
+            usleep(400000 * $usaha);
+        }
+    }
 }
 
 function ensureBotConversationStateTable(PDO $pdo) {
