@@ -183,14 +183,20 @@ final class WaOutbox
             ? substr($kunci, 0, 190)
             : substr($asal . ':' . $phone . ':' . date('Ymd'), 0, 190);
         try {
-            $cari = $pdo->prepare('SELECT id FROM ' . self::TABLE . ' WHERE dedupe_key = ? LIMIT 1');
+            $cari = $pdo->prepare('SELECT id, attempts, max_attempts FROM ' . self::TABLE . ' WHERE dedupe_key = ? LIMIT 1');
             $cari->execute([$dedupe]);
             $baris = $cari->fetch(PDO::FETCH_ASSOC);
             if ($baris) {
+                // Jatah percobaan DIHORMATI juga di jalur dedupe ini. Dulu attempts
+                // naik tanpa batas sementara status tetap 'pending', jadi baris
+                // seperti (attempts 6 / max 3) tak pernah dipilih penguras dan
+                // menggantung selamanya — 23 baris sejak 18 Okt 2026. Sekarang
+                // habis jatah = 'dropped' (gagal permanen, tidak diulang).
+                $habis = (((int) $baris['attempts']) + 1) >= ((int) $baris['max_attempts']);
                 $stmt = $pdo->prepare(
-                    'UPDATE ' . self::TABLE . ' SET attempts = attempts + 1, last_http = ?, last_error = ?, updated_at = ? WHERE id = ?'
+                    'UPDATE ' . self::TABLE . ' SET attempts = attempts + 1, status = ?, last_http = ?, last_error = ?, updated_at = ? WHERE id = ?'
                 );
-                $stmt->execute([$http, substr($error, 0, 500), $kini, $baris['id']]);
+                $stmt->execute([$habis ? 'dropped' : 'pending', $http, substr($error, 0, 500), $kini, $baris['id']]);
                 return (int) $baris['id'];
             }
             $stmt = $pdo->prepare(
@@ -217,6 +223,14 @@ final class WaOutbox
         $limit = max(1, min(200, $limit));
         $sejak = date('Y-m-d H:i:s', time() - max(0, $jedaDetik));
         try {
+            // Sapu baris mati: 'pending' yang jatah percobaannya sudah habis tak
+            // akan pernah dipilih SELECT di bawah, jadi dulu mereka menumpuk
+            // sebagai antrean palsu (23 baris, 18 Okt-23 Nov 2026) dan laporan
+            // "pending" tidak pernah turun. Sekarang dinyatakan gagal permanen.
+            $pdo->prepare(
+                'UPDATE ' . self::TABLE . " SET status = 'dropped', updated_at = ?"
+                . " WHERE status = 'pending' AND attempts >= max_attempts"
+            )->execute([date('Y-m-d H:i:s')]);
             $stmt = $pdo->prepare(
                 'SELECT * FROM ' . self::TABLE . " WHERE status = 'pending' AND attempts < max_attempts AND updated_at <= ?"
                 . ' ORDER BY updated_at ASC, id ASC LIMIT ' . $limit

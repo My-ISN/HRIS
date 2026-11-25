@@ -690,6 +690,7 @@ class Broadcast extends BaseController
               AND h1.content NOT LIKE '%admin kami%'
               AND h1.content NOT LIKE '%hubungi kakak%'
               AND h1.content NOT LIKE '%konfirmasi jadwal%'
+              AND h1.content NOT LIKE '%salah kirim%'
               AND NOT EXISTS (
                   -- Pelanggan yang sudah menyatakan TIDAK JADI sewa tidak boleh
                   -- ditindaklanjuti lagi. Tanpa pagar ini, pelanggan yang sudah
@@ -719,15 +720,18 @@ class Broadcast extends BaseController
                   SELECT phone FROM bot_paused_phones WHERE status = 'paused'
               )
               AND EXISTS (
+                  -- Cukup ADA pesan dari pelanggan (bukan pesan kosong).
+                  -- Syarat kata kunci ('sewa'/'laptop'/'harga'…) DIHAPUS 25 Nov 2026:
+                  -- lead yang hanya menyapa (Halo, selamat malam, pribadi ka,
+                  -- cari yg budget pelajar) tetap prospek nyata tetapi dibuang filter
+                  -- ini. Bukti 24 Nov: 13 dari 21 kandidat dibuang, termasuk lead
+                  -- serius 6285213201223 (i5 gen 12 MX330) dan 6285972526407
+                  -- (perlu besok pagi). Pagar tidak jadi / paused di atas tetap
+                  -- berlaku, jadi yang sudah menolak tidak ikut dikejar.
                   SELECT 1 FROM bot_wa_history h3
                   WHERE h3.phone = h1.phone
                     AND h3.role = 'user'
-                    AND (h3.content LIKE '%sewa%'
-                         OR h3.content LIKE '%rental%'
-                         OR h3.content LIKE '%harga%'
-                         OR h3.content LIKE '%katalog%'
-                         OR h3.content LIKE '%stok%'
-                         OR h3.content LIKE '%laptop%')
+                    AND TRIM(COALESCE(h3.content, '')) <> ''
               )
         ";
         $rows = $db->query($sql)->getResultArray();
@@ -738,6 +742,14 @@ class Broadcast extends BaseController
         foreach ($rows as $r) {
             $phone = $this->normalizePhone($r['phone']);
             if (!$phone) continue;
+            // Hanya nomor HP Indonesia yang sah (628…, 10-14 digit). Riwayat bot
+            // kadang menyimpan ID internal WhatsApp (mis. 62122763805241520) yang
+            // bukan nomor: dulu ini ditembak ke jembatan dan dijawab HTTP 500
+            // berulang, lalu menggantung 'pending' selamanya di ci_wa_outbox.
+            if (!preg_match('/^628\d{7,11}$/', $phone)) {
+                log_message('info', 'FOLLOWUP_SKIP_NOMOR_TIDAK_SAH: ' . substr((string) $r['phone'], 0, 20));
+                continue;
+            }
 
             $pesan = "Halo kak, rencana sewa laptopnya bagaimana ya? Apakah ada keberatan dengan harga atau jaminannya? Barangkali ada yang bisa kami bantu sesuaikan 😊";
 
