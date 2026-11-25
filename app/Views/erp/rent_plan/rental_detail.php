@@ -86,8 +86,7 @@ if ($user_info['user_type'] == 'staff') {
 }
 
 $products = $ProductsssModel->orderBy('product_id', 'ASC')->findAll();
-
-$laptops = $products;
+// Catatan: jangan timpa $laptops (berisi data mas_laptop dari RentalController::detail()) dengan $products.
 
 // Paths for file_ktp uploads
 $thumbPath   = FCPATH . 'uploads/rentals/';
@@ -3272,6 +3271,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
                         <!-- Hidden Fields for Backend Compatibility -->
                         <input type="hidden" name="rental_id" value="<?= esc($rental['rental_id']) ?>">
+                        <input type="hidden" name="deposit_source_rental_id" value="<?= (int)($rental['inherited_deposit_from'] ?? $rental['rental_id']) ?>">
                         <input type="hidden" name="customer" value="<?= esc($rental['renter_id']) ?>">
                         <input type="hidden" name="jenis_sewa" value="<?= esc($rental['jenis_sewa']) ?>">
                         <input type="hidden" name="whatsapp" value="<?= esc($rental['whatsapp']) ?>">
@@ -3357,9 +3357,17 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                         // Peta laptop untuk form perpanjangan (dipakai select/ketik + JS harga)
                         $laptopSaatIni = (string) ($rental['laptop_id'] ?? '');
                         $labelSaatIni  = $laptopSaatIni;
+                        $laptopsList   = !empty($laptops) ? $laptops : [];
+                        if (empty($laptopsList)) {
+                            try {
+                                $laptopsList = $db_ext->table('mas_laptop')->orderBy('id', 'ASC')->get()->getResultArray();
+                            } catch (\Throwable $e) {
+                                $laptopsList = [];
+                            }
+                        }
                         $petaLaptop    = [];
-                        foreach (($laptops ?? []) as $lap) {
-                            $kodeLap = (string) ($lap['kode_laptop'] ?? '');
+                        foreach ($laptopsList as $lap) {
+                            $kodeLap = (string) ($lap['kode_laptop'] ?? ($lap['id'] ?? ''));
                             if ($kodeLap === '') continue;
                             $labelLap = $kodeLap . ' — ' . ($lap['nama_laptop'] ?? '') . ' · stok ' . (int) ($lap['stok'] ?? 0);
                             $petaLaptop[] = [
@@ -3368,7 +3376,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 'stok'  => (int) ($lap['stok'] ?? 0),
                                 'label' => $labelLap,
                             ];
-                            if ($kodeLap === $laptopSaatIni) $labelSaatIni = $labelLap;
+                            if ($kodeLap === $laptopSaatIni || (string)($lap['id'] ?? '') === $laptopSaatIni) $labelSaatIni = $labelLap;
                         }
                         if (empty($petaLaptop)) {
                             $petaLaptop[] = ['kode' => $laptopSaatIni, 'nama' => '', 'stok' => 0, 'label' => $laptopSaatIni];
@@ -3452,12 +3460,18 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     if ($s.data('select2')) { $s.select2('destroy'); }
                                     // dropdownParent wajib: select2 di dalam tab tersembunyi mengukur lebar 0
                                     $s.select2({ placeholder: 'Cari tipe laptop…', width: '100%', allowClear: false, minimumResultsForSearch: 0, dropdownParent: jQuery('#pills-extend') });
+                                    $s.off('select2:select.ext change.ext').on('select2:select.ext change.ext', onExtendLaptopChange);
                                     $s.trigger('change.select2');
                                 }
-                                jQuery(document).on('shown.bs.tab', 'a[href="#pills-extend"]', initExtendSelect2);
-                                jQuery(document).on('shown.bs.tab', 'a[data-target="#pills-extend"]', initExtendSelect2);
-                                if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initExtendSelect2);
-                                else setTimeout(initExtendSelect2, 0);
+                                function bindTabListeners() {
+                                    if (typeof jQuery !== 'undefined') {
+                                        jQuery(document).on('shown.bs.tab', 'a[href="#pills-extend"]', initExtendSelect2);
+                                        jQuery(document).on('shown.bs.tab', 'a[data-target="#pills-extend"]', initExtendSelect2);
+                                    }
+                                    initExtendSelect2();
+                                }
+                                if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindTabListeners);
+                                else setTimeout(bindTabListeners, 0);
                             })();
 
                             function fetchExtendPrice(kode, days) {
@@ -3674,7 +3688,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
                                     // Update WA Message draft realtime
                                     var clientName = '<?= esc($rental['jenis_sewa'] === 'pribadi' ? $rental['nama_pribadi'] : $rental['nama_perusahaan']) ?>';
-                                    var laptopCode = '<?= esc($rental['laptop_id'] ?? '-') ?>';
+                                    var laptopCode = extendLaptopAktif || '<?= esc($rental['laptop_id'] ?? '-') ?>';
                                     var waNumber = '<?= esc($rental['whatsapp'] ?? '') ?>';
                                     var tagihanText = sisaTagihan <= 0 ? 'Rp 0 (Lunas dari Deposit)' : 'Rp ' + Math.round(sisaTagihan).toLocaleString('id-ID') + ' (Mohon segera ditransfer)';
 
@@ -3964,32 +3978,54 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 </div>
                             </div>
 
-                            <!-- Card Potong Saldo Deposit (Khusus jika sewa berjalan memiliki saldo deposit) -->
+                            <!-- Card Metode Pembayaran & Potong Saldo Deposit -->
                             <?php $currentDeposit = (int)($rental['jumlah_deposit'] ?? 0); ?>
-                            <?php if ($currentDeposit > 0): ?>
-                            <div class="edit-section-card" style="border: 1.5px solid #10b981; background: #f0fdf4;">
-                                <div class="edit-section-header" style="background: rgba(16, 185, 129, 0.08); border-bottom: 1px solid #d1fae5;">
-                                    <h6 class="edit-section-title text-success font-weight-bold mb-0">
-                                        <i class="feather icon-scissors text-success mr-1"></i> Potong Saldo Deposit untuk Perpanjangan
+                            <div class="edit-section-card" style="border: 1px solid #cbd5e1; background: #ffffff;">
+                                <div class="edit-section-header" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+                                    <h6 class="edit-section-title font-weight-bold mb-0">
+                                        <i class="feather icon-credit-card text-success mr-1"></i> Metode Pembayaran Perpanjangan
                                     </h6>
-                                    <span class="badge badge-success font-weight-bold" style="font-size: 11px;">
+                                    <span class="badge <?= $currentDeposit > 0 ? 'badge-success' : 'badge-light-secondary' ?> font-weight-bold" style="font-size: 11px;">
                                         Saldo Deposit: Rp <?= number_format($currentDeposit, 0, ',', '.') ?>
                                     </span>
                                 </div>
                                 <div class="edit-section-body py-3">
-                                    <div class="custom-control custom-switch mb-2">
-                                        <input type="checkbox" class="custom-control-input" id="potong_deposit" name="potong_deposit" value="1" onchange="updateExtendPrice()">
-                                        <label class="custom-control-label font-weight-bold text-dark" for="potong_deposit" style="cursor:pointer; font-size:13.5px;">
-                                            Potong Biaya Perpanjangan dari Saldo Deposit
-                                        </label>
-                                        <div class="text-muted small ml-1 mt-0.5">
-                                            Centang jika client ingin biaya perpanjangan dipotong langsung dari saldo deposit jaminan (Rp <?= number_format($currentDeposit, 0, ',', '.') ?>). Sisa saldo deposit akan otomatis dialihkan ke perpanjangan baru.
+                                    <div class="row align-items-center mb-2">
+                                        <div class="col-md-6">
+                                            <div class="form-group mb-2 mb-md-0">
+                                                <label for="extend_metode_pembayaran">Metode Pembayaran</label>
+                                                <select class="form-control" name="metode_pembayaran" id="extend_metode_pembayaran" onchange="onExtendMetodePembayaranChange()">
+                                                    <option value="">-- Belum Ditentukan / Bayar Nanti --</option>
+                                                    <option value="Transfer">Transfer Bank / QRIS</option>
+                                                    <option value="Cash / Tunai">Cash / Tunai</option>
+                                                    <?php if ($currentDeposit > 0): ?>
+                                                        <option value="Potong Deposit">Potong Deposit (Saldo: Rp <?= number_format($currentDeposit, 0, ',', '.') ?>)</option>
+                                                    <?php else: ?>
+                                                        <option value="Potong Deposit" disabled>Potong Deposit (Saldo Rp 0 - Tidak Tersedia)</option>
+                                                    <?php endif; ?>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <?php if ($currentDeposit > 0): ?>
+                                            <div class="custom-control custom-switch mt-2 mt-md-4">
+                                                <input type="checkbox" class="custom-control-input" id="potong_deposit" name="potong_deposit" value="1" onchange="onPotongDepositToggle()">
+                                                <label class="custom-control-label font-weight-bold text-dark" for="potong_deposit" style="cursor:pointer; font-size:13px;">
+                                                    Potong Biaya dari Saldo Deposit (Rp <?= number_format($currentDeposit, 0, ',', '.') ?>)
+                                                </label>
+                                            </div>
+                                            <?php else: ?>
+                                            <div class="text-muted small mt-2 mt-md-4">
+                                                Rental berjalan tidak memiliki saldo deposit aktif untuk dipotong.
+                                            </div>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
 
+                                    <?php if ($currentDeposit > 0): ?>
                                     <div id="potong_deposit_details" style="display: none; margin-top: 14px;">
                                         <!-- Real-time calculation strip -->
-                                        <div class="row align-items-center mb-3 p-3 rounded" style="background: #ffffff; border: 1px dashed #10b981; margin-left: 0; margin-right: 0;">
+                                        <div class="row align-items-center mb-3 p-3 rounded" style="background: #f0fdf4; border: 1px dashed #10b981; margin-left: 0; margin-right: 0;">
                                             <div class="col-md-3 col-6 mb-2 mb-md-0 border-right">
                                                 <span class="text-muted small d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Deposit Semula</span>
                                                 <strong class="text-dark" style="font-size: 14px;">Rp <?= number_format($currentDeposit, 0, ',', '.') ?></strong>
@@ -4026,9 +4062,38 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                             <textarea id="extend_wa_text" class="form-control bg-white" rows="6" readonly style="font-size: 12px; font-family: monospace; color: #1e293b; line-height: 1.5;"></textarea>
                                         </div>
                                     </div>
+                                    <?php endif; ?>
                                 </div>
                             </div>
-                            <?php endif; ?>
+                            <script>
+                                function onExtendMetodePembayaranChange() {
+                                    var sel = document.getElementById('extend_metode_pembayaran');
+                                    var chk = document.getElementById('potong_deposit');
+                                    if (!sel) return;
+                                    if (chk) {
+                                        chk.checked = (sel.value === 'Potong Deposit');
+                                    }
+                                    if (!chk || !chk.checked) {
+                                        var depInput = document.getElementById('extend_jumlah_deposit');
+                                        if (depInput && parseInt(depInput.value || 0) === <?= $currentDeposit ?>) {
+                                            depInput.value = 0;
+                                        }
+                                    }
+                                    if (typeof updateExtendPrice === 'function') updateExtendPrice();
+                                }
+                                function onPotongDepositToggle() {
+                                    var sel = document.getElementById('extend_metode_pembayaran');
+                                    var chk = document.getElementById('potong_deposit');
+                                    if (sel && chk) {
+                                        sel.value = chk.checked ? 'Potong Deposit' : (sel.value === 'Potong Deposit' ? '' : sel.value);
+                                    }
+                                    if (chk && !chk.checked) {
+                                        var depInput = document.getElementById('extend_jumlah_deposit');
+                                        if (depInput) depInput.value = 0;
+                                    }
+                                    if (typeof updateExtendPrice === 'function') updateExtendPrice();
+                                }
+                            </script>
 
                             <!-- Card 3: Jaminan & Catatan Tambahan -->
                             <div class="edit-section-card">

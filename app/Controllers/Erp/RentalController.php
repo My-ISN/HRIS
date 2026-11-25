@@ -3352,7 +3352,14 @@
                 }
             }
             
-            if (isset($post['status_pembayaran'])) $updateData['status_pembayaran']  = $post['status_pembayaran'];
+            if (isset($post['status_pembayaran'])) {
+                $updateData['status_pembayaran'] = $post['status_pembayaran'];
+                if ($post['status_pembayaran'] === 'belum') {
+                    $updateData['jumlah_dibayar'] = 0;
+                } elseif ($post['status_pembayaran'] === 'sudah' && isset($post['jumlah_dibayar']) && is_numeric($post['jumlah_dibayar'])) {
+                    $updateData['jumlah_dibayar'] = (float)$post['jumlah_dibayar'];
+                }
+            }
             if (isset($post['status_denda']))      $updateData['status_denda']       = $post['status_denda'];
             if (isset($post['status_approve']))    $updateData['status_approve']     = $post['status_approve'];
             if (isset($post['rak']))               $updateData['rak']                = (int)$post['rak'];
@@ -3477,12 +3484,13 @@
             // AJAX request → return JSON
             if ($request->isAJAX() || $request->getHeaderLine('X-Requested-With') === 'XMLHttpRequest') {
                 return $this->response->setJSON([
-                    'error'          => '',
-                    'result'         => 'Data berhasil diperbarui.',
-                    'csrf_hash'      => csrf_hash(),
-                    'csrf_token'     => csrf_token(),
-                    'rak_info'       => $updatedRakInfo,
-                    'finance_debug'  => $GLOBALS['_finance_debug'] ?? 'not_triggered',
+                    'error'             => '',
+                    'result'            => 'Data berhasil diperbarui.',
+                    'status_pembayaran' => $updateData['status_pembayaran'] ?? ($currentRental['status_pembayaran'] ?? ''),
+                    'csrf_hash'         => csrf_hash(),
+                    'csrf_token'        => csrf_token(),
+                    'rak_info'          => $updatedRakInfo,
+                    'finance_debug'     => $GLOBALS['_finance_debug'] ?? 'not_triggered',
                 ]);
             }
 
@@ -4072,11 +4080,45 @@
                 }
             }
 
-            // Deteksi opsi potong deposit dari rental sewa berjalan
+            // Deteksi opsi potong deposit dari rental sewa berjalan (atau rental sumber warisan deposit)
             $oldRentalId = (int)($post['rental_id'] ?? 0);
             $oldRental = $oldRentalId > 0 ? $rentalModel->find($oldRentalId) : null;
+            $depositSourceId = $oldRentalId;
+            $depositSourceRental = $oldRental;
             $oldDeposit = $oldRental ? (int)($oldRental['jumlah_deposit'] ?? 0) : 0;
-            $isPotongDeposit = !empty($post['potong_deposit']) && $oldDeposit > 0;
+
+            if ($oldDeposit <= 0 && $oldRental) {
+                $candidateSourceId = (int)($post['deposit_source_rental_id'] ?? 0);
+                if ($candidateSourceId > 0 && $candidateSourceId !== $oldRentalId) {
+                    $candRow = $rentalModel->find($candidateSourceId);
+                    if ($candRow && (int)($candRow['renter_id'] ?? 0) === (int)($oldRental['renter_id'] ?? -1)
+                        && (int)($candRow['jumlah_deposit'] ?? 0) > 0
+                        && ($candRow['status_deposit'] ?? 'belum') === 'belum') {
+                        $depositSourceId = $candidateSourceId;
+                        $depositSourceRental = $candRow;
+                        $oldDeposit = (int)$candRow['jumlah_deposit'];
+                    }
+                }
+                if ($oldDeposit <= 0 && ($oldRental['jenis_sewa'] ?? '') !== 'perusahaan') {
+                    $prevDepRow = $db->table('ci_rentals')
+                        ->where('renter_id', $oldRental['renter_id'])
+                        ->where('laptop_id', $oldRental['laptop_id'])
+                        ->where('jumlah_deposit >', 0)
+                        ->where('status_deposit', 'belum')
+                        ->where('rental_id <', $oldRentalId)
+                        ->orderBy('rental_id', 'DESC')
+                        ->limit(1)
+                        ->get()->getRowArray();
+                    if ($prevDepRow) {
+                        $depositSourceId = (int)$prevDepRow['rental_id'];
+                        $depositSourceRental = $prevDepRow;
+                        $oldDeposit = (int)$prevDepRow['jumlah_deposit'];
+                    }
+                }
+            }
+
+            $selectedMetode = trim((string)($post['metode_pembayaran'] ?? ''));
+            $isPotongDeposit = (!empty($post['potong_deposit']) || $selectedMetode === 'Potong Deposit') && $oldDeposit > 0;
 
             if ($isPotongDeposit) {
                 $cutDeposit       = min($oldDeposit, $totalPrice);
@@ -4110,7 +4152,7 @@
                 }
                 $statusPembayaran = 'belum';
                 $jumlahDibayar    = 0;
-                $metodePembayaran = '';
+                $metodePembayaran = ($selectedMetode === 'Potong Deposit') ? '' : $selectedMetode;
                 $invoiceStatus    = 0;
                 $notes            = $post['notes'] ?? '';
             }
@@ -4162,14 +4204,13 @@
                 ]);
             }
 
-            // Simpan ci_rental_items
-            if ($newRentalId && $hargaPerHari > 0) {
+            // Simpan ci_rental_items (kolom model resmi: product_id)
+            if ($newRentalId && !empty($kode_laptop)) {
                 $rentalItemModel->insert([
-                    'rental_id'   => $newRentalId,
-                    'laptop_id'   => $kode_laptop,
-                    'quantity'    => $qty,
-                    'unit_price'  => $hargaPerHari,
-                    'total_price' => $totalPrice,
+                    'rental_id'  => $newRentalId,
+                    'product_id' => $kode_laptop,
+                    'quantity'   => $qty,
+                    'unit_price' => $hargaPerHari,
                 ]);
             }
 
@@ -4194,13 +4235,13 @@
                 ]);
             }
 
-            if ($isPotongDeposit && $oldRentalId > 0 && $newRentalId) {
-                // Tandai deposit di rental lama dialihkan/sudah selesai agar tidak ada double-refund
+            if ($isPotongDeposit && $depositSourceId > 0 && $newRentalId) {
+                // Tandai deposit di rental sumber dialihkan/sudah selesai agar tidak ada double-refund
                 $oldNoteAppend = "\n[DEPOSIT DIALIHKAN KE EXTEND {$invoiceNumber}] Saldo deposit Rp " . number_format($oldDeposit, 0, ',', '.') . " dialihkan untuk perpanjangan sewa: dipotong Rp " . number_format($cutDeposit, 0, ',', '.') . ", sisa deposit dialihkan ke perpanjangan baru Rp " . number_format($sisaDeposit, 0, ',', '.') . " pada " . date('d/m/Y H:i') . ".";
-                $db->table('ci_rentals')->where('rental_id', $oldRentalId)->update([
+                $db->table('ci_rentals')->where('rental_id', $depositSourceId)->update([
                     'status_deposit' => 'sudah',
                     'jumlah_deposit' => 0,
-                    'notes'          => trim(($oldRental['notes'] ?? '') . $oldNoteAppend),
+                    'notes'          => trim((($depositSourceRental['notes'] ?? '') ?: '') . $oldNoteAppend),
                 ]);
 
                 // Log aktivitas
@@ -5892,7 +5933,13 @@
                 log_message('error', 'update_partial_payment: gagal sinkron ci_invoices rental_id=' . $rental_id . ': ' . $e->getMessage());
             }
 
-            return $this->response->setJSON(['success' => true, 'message' => 'Status pembayaran berhasil diperbarui.', 'status_pembayaran' => $statusBayar]);
+            return $this->response->setJSON([
+                'success'           => true,
+                'message'           => 'Status pembayaran berhasil diperbarui.',
+                'status_pembayaran' => $statusBayar,
+                'jumlah_dibayar'    => $amount,
+                'csrf_hash'         => csrf_hash(),
+            ]);
 
         } catch (\Throwable $e) {
             return $this->response->setJSON(['success' => false, 'message' => 'Server error: ' . $e->getMessage() . ' (line ' . $e->getLine() . ')']);

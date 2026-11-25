@@ -58,8 +58,9 @@ if ($_isCli) {
 
 $_hasViewAll = $_isComp || in_array('rental1', $_res);
 $_canCre    = in_array('rental2', $_res) || $_isComp || ($_isCli && in_array('rental_client', $_res));
-$_canEdit   = in_array('rental3', $_res) || $_isComp;
-$_canDel    = in_array('rental4', $_res) || $_isComp;
+$_canEdit      = in_array('rental3', $_res) || $_isComp;
+$_canChangeBayar = !$_isCli && ($_isComp || in_array('rental_det_bayar', $_res) || in_array('rental3', $_res));
+$_canDel       = in_array('rental4', $_res) || $_isComp;
 $_canStats  = $_isComp || in_array('rental_stats', $_res);
 $_canIncome = $_isComp || in_array('rental_stats', $_res);
 $_canLaptop = $_isComp || in_array('rental_unit_laptop', $_res);
@@ -128,6 +129,49 @@ if (!function_exists('renderPaymentStatusIcon')) {
         } else {
             return '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>';
         }
+    }
+}
+
+if (!function_exists('renderQuickPayBadge')) {
+    function renderQuickPayBadge(array $row, float $totalHarga, string $clientName, bool $canEditPay) {
+        $bayar   = (string) ($row['status_pembayaran'] ?? 'belum');
+        $dibayar = (float) ($row['jumlah_dibayar'] ?? 0);
+        $sisa    = max(0, $totalHarga - $dibayar);
+
+        if ($bayar === 'sudah') {
+            $cls   = 'sb-success';
+            $style = '';
+            $icon  = 'icon-check-circle';
+            $label = 'Lunas';
+        } elseif ($bayar === 'sebagian') {
+            $cls   = '';
+            $style = 'background:#fff7ed;color:#ea580c;border-color:#fed7aa;';
+            $icon  = 'icon-percent';
+            $label = 'Sebagian' . ($sisa > 0 ? ' (Kurang Rp ' . number_format($sisa, 0, ',', '.') . ')' : '');
+        } else {
+            $cls   = 'sb-warning';
+            $style = '';
+            $icon  = 'icon-clock';
+            $label = 'Belum Bayar';
+        }
+
+        if (!$canEditPay) {
+            return '<span class="status-box ' . $cls . '" style="' . $style . '" title="' . esc($label) . '"><i class="feather ' . $icon . '"></i></span>';
+        }
+
+        $rid     = (int) ($row['rental_id'] ?? 0);
+        $invoice = (string) ($row['invoice_number'] ?? '-');
+        return '<button type="button" class="status-box ' . $cls . ' btn-quick-pay-status"'
+            . ' style="' . $style . 'cursor:pointer;"'
+            . ' data-rental-id="' . $rid . '"'
+            . ' data-client="' . esc($clientName) . '"'
+            . ' data-invoice="' . esc($invoice) . '"'
+            . ' data-status="' . esc($bayar) . '"'
+            . ' data-total="' . (int) round($totalHarga) . '"'
+            . ' data-paid="' . (int) round($dibayar) . '"'
+            . ' title="' . esc($label) . ' — Klik untuk ubah status pembayaran">'
+            . '<i class="feather ' . $icon . '"></i>'
+            . '</button>';
     }
 }
 
@@ -1964,15 +2008,9 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
               <!-- ── Status Cell ── -->
               <td style="white-space:nowrap;min-width:140px;padding:10px 12px;">
                 <div class="tbl-aksi-wrap">
-                  <?php if ($bayar === 'sudah'): ?>
-                    <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
-                  <?php else: ?>
-                    <?= ($bayar === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
-                  <?php endif; ?>
+                  <?= renderQuickPayBadge($r, (float) $total_harga_r, (string) $client_name, $_canChangeBayar) ?>
                   <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
                     <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
-                  <?php endif; ?>
-                  <?php if ($bayar === 'belum'): ?>
                   <?php endif; ?>
                   <a href="<?= site_url('erp/rentals/detail/' . $r['rental_id']) ?>"
                      class="tbl-action-btn btn-detail" title="Detail">
@@ -2321,15 +2359,9 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     ?>
                       <div class="group-item-row" style="align-items:center; justify-content: flex-start;">
                         <div class="tbl-aksi-wrap">
-                          <?php if ($bayar === 'sudah'): ?>
-                            <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
-                          <?php else: ?>
-                            <?= ($bayar === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
-                          <?php endif; ?>
+                          <?= renderQuickPayBadge($r_g, (float) $item_price, (string) $client_name, $_canChangeBayar) ?>
                           <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
                             <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
-                          <?php endif; ?>
-                          <?php if ($bayar === 'belum'): ?>
                           <?php endif; ?>
                           <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
                              class="tbl-action-btn btn-detail" title="Detail">
@@ -2479,11 +2511,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
               </td>
               <td style="white-space:nowrap;min-width:140px;padding:10px 12px;">
                 <div class="tbl-aksi-wrap">
-                  <?php if ($bayar_x === 'sudah'): ?>
-                    <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
-                  <?php else: ?>
-                    <?= ($bayar_x === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
-                  <?php endif; ?>
+                  <?= renderQuickPayBadge($r, (float) $total_harga_x, (string) $cname, $_canChangeBayar) ?>
                   <a href="<?= site_url('erp/rentals/detail/'.$r['rental_id']) ?>"
                      class="tbl-action-btn btn-detail" title="Detail">
                     <i class="fas fa-eye"></i>
@@ -2806,13 +2834,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     ?>
                       <div class="group-item-row" style="align-items:center; justify-content: flex-start;">
                         <div class="tbl-aksi-wrap">
-                          <?php if ($bayar === 'sudah'): ?>
-                            <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
-                          <?php else: ?>
-                            <?= ($bayar === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
-                          <?php endif; ?>
-                          <?php if ($bayar === 'belum'): ?>
-                          <?php endif; ?>
+                          <?= renderQuickPayBadge($r_g, (float) $item_price, (string) $cname, $_canChangeBayar) ?>
                           <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
                              class="tbl-action-btn btn-detail" title="Detail">
                             <i class="fas fa-eye"></i>
@@ -2955,13 +2977,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
               </td>
               <td style="white-space:nowrap;min-width:140px;padding:10px 12px;">
                 <div class="tbl-aksi-wrap">
-                  <?php if ($bayar === 'sudah'): ?>
-                    <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
-                  <?php else: ?>
-                    <?= ($bayar === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
-                    <?php if ($bayar === 'belum'): ?>
-                    <?php endif; ?>
-                  <?php endif; ?>
+                  <?= renderQuickPayBadge($r, (float) $total_harga_m, (string) $client_name, $_canChangeBayar) ?>
                   <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
                     <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
                   <?php endif; ?>
@@ -3294,15 +3310,9 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     ?>
                       <div class="group-item-row" style="align-items:center; justify-content: flex-start;">
                         <div class="tbl-aksi-wrap">
-                          <?php if ($bayar === 'sudah'): ?>
-                            <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
-                          <?php else: ?>
-                            <?= ($bayar === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
-                          <?php endif; ?>
+                          <?= renderQuickPayBadge($r_g, (float) $item_price, (string) $client_name, $_canChangeBayar) ?>
                           <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
                             <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
-                          <?php endif; ?>
-                          <?php if ($bayar === 'belum'): ?>
                           <?php endif; ?>
                           <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
                              class="tbl-action-btn btn-detail" title="Detail">
@@ -3464,13 +3474,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
               </td>
               <td style="white-space:nowrap;min-width:140px;padding:10px 12px;">
                 <div class="tbl-aksi-wrap">
-                  <?php if ($bayar === 'sudah'): ?>
-                    <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
-                  <?php elseif ($bayar === 'sebagian'): ?>
-                    <span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>
-                  <?php else: ?>
-                    <span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>
-                  <?php endif; ?>
+                  <?= renderQuickPayBadge($r, (float) $total_harga_c, (string) $client_name, $_canChangeBayar) ?>
                   <?php if ($approve === 'approved'): ?>
                     <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
                   <?php endif; ?>
@@ -3832,15 +3836,9 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     ?>
                       <div class="group-item-row" style="align-items:center; justify-content: flex-start;">
                         <div class="tbl-aksi-wrap">
-                          <?php if ($bayar === 'sudah'): ?>
-                            <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
-                          <?php else: ?>
-                            <?= ($bayar === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
-                          <?php endif; ?>
+                          <?= renderQuickPayBadge($r_g, (float) $item_price, (string) $client_name, $_canChangeBayar) ?>
                           <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
                             <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
-                          <?php endif; ?>
-                          <?php if ($bayar === 'belum'): ?>
                           <?php endif; ?>
                         </div>
                         <div class="d-flex align-items-center" style="gap:4px;">
@@ -5369,4 +5367,193 @@ $(document).ready(function() {
     }
   }, 'json');
 });
+</script>
+
+<!-- Modal Quick Edit Status Pembayaran dari Rent Plan List (#6013) -->
+<div class="modal fade" id="quickPayStatusModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content" style="border-radius:12px;border:none;box-shadow:0 10px 30px rgba(0,0,0,.15);overflow:hidden;">
+      <div class="modal-header bg-white py-3" style="border-bottom:1px solid #e2e8f0;">
+        <h5 class="modal-title font-weight-bold" style="color:#1e293b;font-size:15px;">
+          <i class="feather icon-credit-card text-primary mr-2"></i>Ubah Status Pembayaran
+        </h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body p-4">
+        <div class="p-3 mb-3 rounded" style="background:#f8fafc;border:1px solid #e2e8f0;">
+          <div class="d-flex justify-content-between align-items-center mb-1" style="font-size:13px;">
+            <span style="color:#64748b;">Penyewa</span>
+            <strong id="qp-client-name" style="color:#1e293b;">-</strong>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mb-1" style="font-size:12.5px;">
+            <span style="color:#64748b;">No. Invoice</span>
+            <span id="qp-invoice-num" style="font-family:monospace;font-weight:600;color:#334155;">-</span>
+          </div>
+          <div class="d-flex justify-content-between align-items-center" style="font-size:13px;">
+            <span style="color:#64748b;">Total Tagihan</span>
+            <strong id="qp-total-text" class="text-primary">Rp 0</strong>
+          </div>
+        </div>
+
+        <label class="font-weight-bold mb-2" style="font-size:12.5px;color:#334155;">Pilih Status Pembayaran</label>
+        <div class="d-flex" style="gap:8px;">
+          <button type="button" class="btn flex-fill qp-opt-btn" data-val="belum" onclick="selectQuickPayStatus('belum')"
+                  style="border:1.5px solid #e2e8f0;background:#fff;color:#64748b;font-weight:600;font-size:12.5px;border-radius:8px;padding:9px 8px;">
+            <i class="feather icon-clock mr-1"></i>Belum Bayar
+          </button>
+          <button type="button" class="btn flex-fill qp-opt-btn" data-val="sebagian" onclick="selectQuickPayStatus('sebagian')"
+                  style="border:1.5px solid #e2e8f0;background:#fff;color:#64748b;font-weight:600;font-size:12.5px;border-radius:8px;padding:9px 8px;">
+            <i class="feather icon-percent mr-1"></i>Sebagian
+          </button>
+          <button type="button" class="btn flex-fill qp-opt-btn" data-val="sudah" onclick="selectQuickPayStatus('sudah')"
+                  style="border:1.5px solid #e2e8f0;background:#fff;color:#64748b;font-weight:600;font-size:12.5px;border-radius:8px;padding:9px 8px;">
+            <i class="feather icon-check-circle mr-1"></i>Lunas
+          </button>
+        </div>
+
+        <div id="qp-partial-wrap" style="display:none;margin-top:14px;">
+          <label for="qp-partial-display" class="font-weight-bold" style="font-size:12px;color:#334155;">Jumlah Sudah Dibayar (Rp)</label>
+          <div class="input-group">
+            <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
+            <input type="text" id="qp-partial-display" class="form-control" inputmode="numeric" placeholder="Contoh: 150.000">
+          </div>
+          <input type="hidden" id="qp-partial-raw" value="0">
+          <div class="mt-2 d-flex justify-content-between" style="font-size:12px;color:#64748b;">
+            <span>Sisa tagihan:</span>
+            <strong id="qp-remaining-text" style="color:#ff4d4f;">Rp 0</strong>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer bg-white py-3" style="border-top:1px solid #e2e8f0;">
+        <button type="button" class="btn btn-light" data-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-primary font-weight-bold" id="qp-save-btn" onclick="submitQuickPayStatus()">
+          <i class="feather icon-save mr-1"></i>Simpan Status
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var _qpState = { rentalId: 0, total: 0, paid: 0, status: 'belum' };
+
+function qpFormatRp(n) {
+  n = parseInt(n || 0, 10);
+  if (isNaN(n) || n < 0) n = 0;
+  return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+function qpUnformatRp(str) {
+  var c = String(str || '').replace(/\./g, '').replace(/[^0-9]/g, '');
+  return c === '' ? 0 : parseInt(c, 10);
+}
+function updateQpRemaining() {
+  var raw = parseInt($('#qp-partial-raw').val() || 0, 10) || 0;
+  var rem = Math.max(0, _qpState.total - raw);
+  $('#qp-remaining-text').text('Rp ' + qpFormatRp(rem));
+}
+function selectQuickPayStatus(val) {
+  _qpState.status = val;
+  $('.qp-opt-btn').css({ 'border-color': '#e2e8f0', 'background': '#fff', 'color': '#64748b' });
+  var styles = {
+    belum:    { 'border-color': '#ffa940', 'background': '#fffbeb', 'color': '#b45309' },
+    sebagian: { 'border-color': '#ea580c', 'background': '#fff7ed', 'color': '#c2410c' },
+    sudah:    { 'border-color': '#22c55e', 'background': '#f0fdf4', 'color': '#15803d' }
+  };
+  if (styles[val]) {
+    $('.qp-opt-btn[data-val="' + val + '"]').css(styles[val]);
+  }
+  if (val === 'sebagian') {
+    $('#qp-partial-wrap').show();
+    updateQpRemaining();
+  } else {
+    $('#qp-partial-wrap').hide();
+  }
+}
+
+$(document).on('click', '.btn-quick-pay-status', function(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  var $btn = $(this);
+  _qpState.rentalId = parseInt($btn.data('rental-id') || 0, 10);
+  _qpState.total    = parseInt($btn.data('total') || 0, 10);
+  _qpState.paid     = parseInt($btn.data('paid') || 0, 10);
+  _qpState.status   = String($btn.data('status') || 'belum');
+
+  $('#qp-client-name').text($btn.data('client') || '-');
+  $('#qp-invoice-num').text($btn.data('invoice') || '-');
+  $('#qp-total-text').text('Rp ' + qpFormatRp(_qpState.total));
+
+  var initPaid = _qpState.paid > 0 ? _qpState.paid : 0;
+  $('#qp-partial-raw').val(initPaid);
+  $('#qp-partial-display').val(initPaid > 0 ? qpFormatRp(initPaid) : '');
+  selectQuickPayStatus(_qpState.status);
+
+  $('#quickPayStatusModal').modal('show');
+});
+
+$(document).on('input', '#qp-partial-display', function() {
+  var raw = qpUnformatRp($(this).val());
+  $(this).val(raw > 0 ? qpFormatRp(raw) : '');
+  $('#qp-partial-raw').val(raw);
+  updateQpRemaining();
+});
+
+function submitQuickPayStatus() {
+  if (!_qpState.rentalId) return;
+  var $save = $('#qp-save-btn');
+  var origHtml = $save.html();
+  $save.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i>Menyimpan...');
+
+  var csrfName = '<?= csrf_token() ?>';
+  var csrfHash = $('input[name="' + csrfName + '"]').val() || '<?= csrf_hash() ?>';
+
+  if (_qpState.status === 'sebagian') {
+    var amt = parseInt($('#qp-partial-raw').val() || 0, 10);
+    if (isNaN(amt) || amt <= 0) {
+      toastr.error('Masukkan jumlah pembayaran sebagian yang valid.');
+      $save.prop('disabled', false).html(origHtml);
+      return;
+    }
+    var postPartial = { amount: amt, total_price: _qpState.total };
+    postPartial[csrfName] = csrfHash;
+    $.post('<?= site_url("erp/rentals/update-partial-payment/") ?>' + _qpState.rentalId, postPartial, function(res) {
+      if (res.csrf_hash) $('input[name="' + csrfName + '"]').val(res.csrf_hash);
+      if (res.success) {
+        toastr.success(res.message || 'Status pembayaran diperbarui.');
+        $('#quickPayStatusModal').modal('hide');
+        setTimeout(function() { location.reload(); }, 500);
+      } else {
+        toastr.error(res.message || 'Gagal memperbarui status pembayaran.');
+        $save.prop('disabled', false).html(origHtml);
+      }
+    }, 'json').fail(function() {
+      toastr.error('Gagal terhubung ke server.');
+      $save.prop('disabled', false).html(origHtml);
+    });
+    return;
+  }
+
+  var postStatus = {
+    status_pembayaran: _qpState.status,
+    jumlah_dibayar: _qpState.status === 'sudah' ? _qpState.total : 0
+  };
+  postStatus[csrfName] = csrfHash;
+
+  $.post('<?= site_url("erp/rentals/update_status/") ?>' + _qpState.rentalId, postStatus, function(res) {
+    if (res && res.csrf_hash) $('input[name="' + csrfName + '"]').val(res.csrf_hash);
+    if (res && !res.error) {
+      toastr.success(res.result || 'Status pembayaran berhasil diperbarui.');
+      $('#quickPayStatusModal').modal('hide');
+      setTimeout(function() { location.reload(); }, 500);
+    } else {
+      toastr.error((res && res.error) || 'Gagal memperbarui status pembayaran.');
+      $save.prop('disabled', false).html(origHtml);
+    }
+  }, 'json').fail(function() {
+    toastr.error('Gagal terhubung ke server.');
+    $save.prop('disabled', false).html(origHtml);
+  });
+}
 </script>
