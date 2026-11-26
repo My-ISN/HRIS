@@ -717,7 +717,35 @@ class Broadcast extends BaseController
                       OR h5.content LIKE '%jangan chat%')
               )
               AND h1.phone NOT IN (
-                  SELECT phone FROM bot_paused_phones WHERE status = 'paused'
+                  SELECT phone FROM bot_paused_phones WHERE status = 'paused' AND created_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)
+              )
+              AND NOT EXISTS (
+                  -- Pelanggan yang sudah DEAL / sudah dijanjikan pengantaran TIDAK boleh
+                  -- dikejar dengan pertanyaan 'keberatan harga atau jaminan'.
+                  -- Kejadian 26 Nov 2026: pelanggan sudah setuju diantar besok siang
+                  -- (+ STNK disiapkan saat serah terima) tetapi 2 jam kemudian tetap
+                  -- menerima pesan follow-up ini, sehingga seolah transaksi belum jadi.
+                  SELECT 1 FROM bot_wa_history h6
+                  WHERE h6.phone = h1.phone
+                    AND h6.id >= h1.id - 60
+                    AND (
+                      (h6.role = 'user' AND (
+                           h6.content LIKE '%sudah sewa%'
+                        OR h6.content LIKE '%sudah transfer%'
+                        OR h6.content LIKE '%sudah bayar%'
+                        OR h6.content LIKE '%sudah dp%'
+                        OR h6.content LIKE '%sudah deal%'
+                        OR h6.content LIKE '%jadi sewa%'
+                        OR h6.content LIKE '%lanjut sewa%'
+                        OR h6.content LIKE '%siap sewa%'
+                        OR h6.content LIKE '%deal%'
+                        OR h6.content LIKE '%stnk%'
+                        OR h6.content LIKE '%besok siang%'
+                        OR h6.content LIKE '%kirim besok%'
+                        OR h6.content LIKE '%antar besok%'
+                      ))
+                      OR (h6.role = 'assistant' AND h6.content LIKE '%stnk%')
+                    )
               )
               AND EXISTS (
                   -- Cukup ADA pesan dari pelanggan (bukan pesan kosong).
