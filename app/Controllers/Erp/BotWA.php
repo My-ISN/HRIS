@@ -3584,7 +3584,7 @@ function connectDB() {
             );
         } catch (\PDOException $e) {
             $usaha++;
-            if ($usaha >= 3) {
+            if ($usaha >= 5) {
                 throw $e;
             }
             logIt("CONNECTDB RETRY {$usaha}: " . $e->getMessage());
