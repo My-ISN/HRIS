@@ -898,13 +898,13 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
         --nav-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.15);
     }
 
-    /* Modern Glassmorphic Header styling */
+    /* Modern Header styling (tanpa backdrop-filter blur di fixed header agar scroll tidak patah-patah) */
     .pc-header {
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
         border-bottom: 1px solid var(--nav-border-color) !important;
         box-shadow: var(--nav-shadow) !important;
-        transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        transition: margin-left 0.25s ease !important;
+        will-change: transform;
+        transform: translateZ(0);
     }
 
     /* Left Side: Styled Quick Access buttons */
@@ -1411,6 +1411,18 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
     /* icon flip */
     #sidebar-toggle-icon {
         transition: transform 0.25s ease;
+    }
+
+    /* Global smooth compositor scroll across all HRIS pages */
+    nav.pc-sidebar,
+    #chat-toggle-btn,
+    #theme-toggle-btn {
+        transform: translateZ(0);
+    }
+    .table-responsive {
+        overflow-y: visible !important;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-y: auto;
     }
 </style>
 
