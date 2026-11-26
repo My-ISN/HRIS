@@ -4594,20 +4594,56 @@ function getLaptopCatalog($pdo) {
     }
 }
 
-function getRentalPrices($pdo, $group = null) {
+function filterMasHargaTiers(array $rows, string $jenisHarga = 'pribadi', string $satuan = 'hari'): array {
+    $jenisHarga = strtolower(trim($jenisHarga));
+    $satuan = strtolower(trim($satuan)) === 'bulan' ? 'bulan' : 'hari';
+    $filtered = array_values(array_filter($rows, function ($r) use ($satuan) {
+        $s = strtolower(trim((string)($r['satuan'] ?? 'hari')));
+        if ($s === '') $s = 'hari';
+        return $s === $satuan;
+    }));
+    $keyFn = function ($r) {
+        return strtolower(trim((string)($r['nama_group'] ?? ''))) . '|' . (int)($r['min_qty'] ?? ($r['nama_harga'] ?? 0)) . '|' . (string)($r['max_qty'] ?? ($r['nama_harga2'] ?? ''));
+    };
+    $specific = [];
+    if ($jenisHarga !== '' && $jenisHarga !== 'semua') {
+        foreach ($filtered as $r) {
+            $rj = strtolower(trim((string)($r['jenis_harga'] ?? 'semua')));
+            if ($rj === '') $rj = 'semua';
+            if ($rj === $jenisHarga) {
+                $specific[$keyFn($r)] = true;
+            }
+        }
+    }
+    $out = [];
+    foreach ($filtered as $r) {
+        $rj = strtolower(trim((string)($r['jenis_harga'] ?? 'semua')));
+        if ($rj === '') $rj = 'semua';
+        if ($rj === 'semua') {
+            if (isset($specific[$keyFn($r)])) continue;
+            $out[] = $r;
+        } elseif ($rj === $jenisHarga) {
+            $out[] = $r;
+        }
+    }
+    return $out;
+}
+
+function getRentalPrices($pdo, $group = null, $jenisHarga = 'pribadi') {
     try {
         if ($group) {
-            $stmt = $pdo->prepare("SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit 
+            $stmt = $pdo->prepare("SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit, COALESCE(NULLIF(jenis_harga, ''), 'semua') as jenis_harga, COALESCE(NULLIF(satuan, ''), 'hari') as satuan
                                    FROM mas_harga 
                                    WHERE LOWER(nama_group) = LOWER(?) 
                                    ORDER BY CAST(nama_harga AS UNSIGNED) ASC");
             $stmt->execute([$group]);
-            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
         } else {
-            return $pdo->query("SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit 
+            $rows = $pdo->query("SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit, COALESCE(NULLIF(jenis_harga, ''), 'semua') as jenis_harga, COALESCE(NULLIF(satuan, ''), 'hari') as satuan
                                 FROM mas_harga 
                                 ORDER BY nama_group ASC, CAST(nama_harga AS UNSIGNED) ASC")->fetchAll(PDO::FETCH_ASSOC);
         }
+        return filterMasHargaTiers($rows, $jenisHarga, 'hari');
     } catch (Exception $e) {
         logIt("ERROR getRentalPrices: ".$e->getMessage());
         return array();
@@ -4698,46 +4734,79 @@ function buildFullKnowledge($pdo) {
     // Tabel harga bertingkat dari mas_harga (https://istanakomputer.com/HRIS/erp/laptop-price)
     try {
         $priceRows = $pdo->query(
-            "SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit
+            "SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit,
+                    COALESCE(NULLIF(jenis_harga, ''), 'semua') as jenis_harga,
+                    COALESCE(NULLIF(satuan, ''), 'hari') as satuan
              FROM mas_harga
              ORDER BY nama_group ASC, CAST(nama_harga AS UNSIGNED) ASC"
         )->fetchAll(PDO::FETCH_ASSOC);
 
         if ($priceRows) {
-            $groupedTiers = [];
-            foreach ($priceRows as $pr) {
+            $formatTierLine = function ($t, $unitLabel) {
+                $min = (int)$t['min_qty'];
+                $max = ($t['max_qty'] !== null && $t['max_qty'] !== '') ? (int)$t['max_qty'] : null;
+                $hrg = number_format((float)$t['price_per_unit'], 0, ',', '.');
+                if ($max === null || $max >= 999999) {
+                    return "  - Sewa {$min} {$unitLabel} ke atas: Rp{$hrg}/{$unitLabel}\n";
+                } elseif ($min === $max) {
+                    return "  - Sewa {$min} {$unitLabel}: Rp{$hrg}/{$unitLabel}\n";
+                }
+                return "  - Sewa {$min}–{$max} {$unitLabel}: Rp{$hrg}/{$unitLabel}\n";
+            };
+
+            $pribadiDaily = filterMasHargaTiers($priceRows, 'pribadi', 'hari');
+            $perusahaanDaily = filterMasHargaTiers($priceRows, 'perusahaan', 'hari');
+            $perusahaanMonthly = filterMasHargaTiers($priceRows, 'perusahaan', 'bulan');
+
+            $groupedPribadi = [];
+            foreach ($pribadiDaily as $pr) {
                 $grp = strtoupper(trim($pr['nama_group'] ?? 'Default'));
-                $groupedTiers[$grp][] = $pr;
+                $groupedPribadi[$grp][] = $pr;
             }
 
-            $priceKnowledge = "[HARGA_SEWA] Tabel harga sewa per hari berdasarkan tipe prosesor (group) dan durasi sewa (data master resmi https://istanakomputer.com/HRIS/erp/laptop-price):\n\n";
+            $priceKnowledge = "[HARGA_SEWA] Tabel harga sewa resmi berdasarkan jenis penyewa, tipe prosesor (group), dan durasi sewa (data master resmi https://istanakomputer.com/HRIS/erp/laptop-price & form rental-public):\n\n";
 
-            foreach ($groupedTiers as $grp => $tiers) {
-                $priceKnowledge .= "=== DAFTAR HARGA SEWA LAPTOP CORE {$grp} ===\n";
+            foreach ($groupedPribadi as $grp => $tiers) {
+                $priceKnowledge .= "=== DAFTAR HARGA SEWA PRIBADI (HARIAN) — CORE {$grp} ===\n";
                 foreach ($tiers as $t) {
-                    $min = (int)$t['min_qty'];
-                    $max = ($t['max_qty'] !== null && $t['max_qty'] !== '') ? (int)$t['max_qty'] : null;
-                    $hrg = number_format((float)$t['price_per_unit'], 0, ',', '.');
-                    if ($max === null || $max >= 999999) {
-                        $priceKnowledge .= "  - Sewa {$min} hari ke atas: Rp{$hrg}/hari\n";
-                    } elseif ($min === $max) {
-                        $priceKnowledge .= "  - Sewa {$min} hari: Rp{$hrg}/hari\n";
-                    } else {
-                        $priceKnowledge .= "  - Sewa {$min}–{$max} hari: Rp{$hrg}/hari\n";
-                    }
+                    $priceKnowledge .= $formatTierLine($t, 'hari');
                 }
                 $priceKnowledge .= "\n";
             }
 
+            if (!empty($perusahaanDaily) || !empty($perusahaanMonthly)) {
+                $groupedCorp = [];
+                foreach ($perusahaanDaily as $pr) {
+                    $grp = strtoupper(trim($pr['nama_group'] ?? 'Default'));
+                    $groupedCorp[$grp]['hari'][] = $pr;
+                }
+                foreach ($perusahaanMonthly as $pr) {
+                    $grp = strtoupper(trim($pr['nama_group'] ?? 'Default'));
+                    $groupedCorp[$grp]['bulan'][] = $pr;
+                }
+                foreach ($groupedCorp as $grp => $byUnit) {
+                    $priceKnowledge .= "=== DAFTAR HARGA SEWA PERUSAHAAN / KANTOR — CORE {$grp} ===\n";
+                    foreach ($byUnit['hari'] ?? [] as $t) {
+                        $priceKnowledge .= $formatTierLine($t, 'hari');
+                    }
+                    foreach ($byUnit['bulan'] ?? [] as $t) {
+                        $priceKnowledge .= $formatTierLine($t, 'bulan');
+                    }
+                    $priceKnowledge .= "\n";
+                }
+            }
+
             $priceKnowledge .= "ATURAN PENTING HARGA SEWA:\n"
+                . "0. Untuk penyewa PRIBADI, WAJIB gunakan daftar HARGA SEWA PRIBADI (HARIAN). Untuk penyewa PERUSAHAAN/KANTOR, gunakan daftar HARGA SEWA PERUSAHAAN / KANTOR (perhatikan satuan /hari vs /bulan).\n"
                 . "1. Jika pelanggan menanyakan laptop i3, WAJIB BERIKAN & GUNAKAN DAFTAR HARGA LAPTOP CORE I3.\n"
                 . "2. Jika pelanggan menanyakan laptop i5, WAJIB BERIKAN & GUNAKAN DAFTAR HARGA LAPTOP CORE I5.\n"
                 . "3. Jika pelanggan menanyakan laptop secara umum tanpa menyebutkan prosesor, sebutkan pilihan harga Core i3 dan Core i5 secara jelas atau tanyakan butuh prosesor i3 atau i5.\n"
-                . "4. Cara menghitung TOTAL BIAYA yang harus dibayar pelanggan:\n"
-                . "   a. Cari range hari yang cocok pada grup prosesor yang diminta (i3 / i5)\n"
-                . "   b. Hitung biaya sewa: harga/hari × jumlah hari\n"
-                . "   c. Tambahkan DEPOSIT Rp700.000 (standar, refundable/dikembalikan saat laptop kembali dalam kondisi baik)\n"
-                . "   d. Tambahkan ongkir jika diantar sesuai tabel [ONGKOS_KIRIM] berdasarkan jarak pengiriman (Antar saja atau Antar & jemput). Ambil sendiri di toko = GRATIS (tanpa biaya). JANGAN mengutip tarif bernilai 0 / yang belum ada di tabel.\n"
+                . "4. Cara menghitung JUMLAH HARI & TOTAL BIAYA agar SAMA PERSIS dengan form rental-public & invoice:\n"
+                . "   a. Jika pelanggan menyebut rentang tanggal (mis. 'dari tanggal 27 Nov s.d. 3 Des'), jumlah hari sewa di sistem & invoice dihitung dari selisih tanggal (tanggal_selesai - tanggal_mulai), BUKAN inklusif (+1). Contoh: 27 Nov s.d. 3 Des = 6 hari (bukan 7 hari). Jika ingin 7 hari penuh, tanggal kembali adalah 4 Des.\n"
+                . "   b. Cari range hari yang cocok pada grup prosesor yang diminta (i3 / i5) dan jenis penyewa yang sesuai.\n"
+                . "   c. Hitung biaya sewa: harga/hari × jumlah hari.\n"
+                . "   d. Tambahkan DEPOSIT Rp700.000 (standar, refundable/dikembalikan saat laptop kembali dalam kondisi baik).\n"
+                . "   e. Tambahkan ongkir jika diantar sesuai tabel [ONGKOS_KIRIM] berdasarkan jarak pengiriman (Antar saja atau Antar & jemput). Ambil sendiri di toko = GRATIS (tanpa biaya). JANGAN mengutip tarif bernilai 0 / yang belum ada di tabel.\n"
                 . "   TOTAL = biaya sewa + deposit Rp700.000 + ongkir (jika ada)\n"
                 . "5. PENTING - KETENTUAN DEPOSIT & JAMINAN DOKUMEN:\n"
                 . "   - Opsi Standar (UTAMA): Deposit Rp700.000 + jaminan 2 jenis dokumen fisik asli (DOKUMEN ASLI WAJIB DITAHAN selama masa sewa).\n"
