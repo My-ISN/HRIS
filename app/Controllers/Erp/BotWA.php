@@ -1719,7 +1719,7 @@ if ($expUserId === false && !$isAdmin && !$isStafInternal) {
         // Pencocokan sengaja longgar (stems, tanpa \b di akhir) supaya "harganya",
         // "stoknya", "sewanya" tetap terdeteksi sebagai pertanyaan nyata.
         $isPertanyaanSpesifik = (bool) preg_match('/\b(i3|i5|i7|i9|ram|ssd|hdd|vga|gpu)\b/iu', $jawaban)
-            || (bool) preg_match('/spek|spesifikasi|harga|price|biaya|tarif|sewa|rental|ready|stok|tersedia|unit|antar|kirim|ongkir|deposit|nego|diskon|promo|booking|pesan|berapa|murah|gaming|editing|desain|kantor|sekolah|kuliah|ujian|zoom|meeting/iu', $jawaban)
+            || (bool) preg_match('/spek|spesifikasi|harga|price|biaya|tarif|sewa|rental|ready|stok|tersedia|unit|antar|kirim|ongkir|deposit|nego|diskon|promo|booking|pesan|berapa|murah|gaming|editing|desain|kantor|sekolah|kuliah|ujian|zoom|meeting|instal|install|aplikasi|software|autocad|blender|photoshop|corel|sketchup|office|excel|word/iu', $jawaban)
             || (bool) preg_match('/\d+\s*(gb|tb|hari|minggu|bulan|jt|juta|rb|ribu)/iu', $jawaban);
 
         // Nomor yang sudah pernah mengobrol bukan pendatang baru: jangan ditanya
