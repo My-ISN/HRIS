@@ -1358,6 +1358,23 @@ if (!$isFromMe && !$isGroup) {
         }
     }
 
+    // ── Permintaan ADMIN MANUSIA / LIVE AGENT (arahan Owner 27 Nov 2026) ──────
+    // Dihitung SEBELUM semua gerbang (emosi, onboarding sewa, katalog, install):
+    // pelanggan yang minta dihubungkan ke orang asli tidak boleh ditahan template.
+    // Bukti lapangan 27 Nov: "bisa hubungkan dengan life agent??" dijawab
+    // "Pribadi atau Perusahaan?", dan "kenapa yang jawab bot mulu" dijawab
+    // permintaan maaf tanpa disambungkan ke admin.
+    $GLOBALS['_bot_wa_minta_admin'] = (bool) preg_match(
+        '/\b(live\s*agent|life\s*agent|agent|agen|manusia|orang\s*asli|cs\s*(asli|manusia|beneran|real)|admin\s*(asli|manusia|beneran)|bukan\s*bot|jangan\s*bot)\b/i',
+        trim((string) $text)
+    ) || (bool) preg_match(
+        '/\b(hubungkan|sambungkan|alihkan|teruskan|ngobrol|chat)\b.{0,25}\b(admin|agent|agen|manusia|cs)\b/i',
+        trim((string) $text)
+    );
+    if ($GLOBALS['_bot_wa_minta_admin']) {
+        logIt("MINTA ADMIN MANUSIA terdeteksi (gerbang onboarding & template dilewati)");
+    }
+
     try {
         $emotionHistory = getHistory($pdo, $phone, 20);
     } catch (\Throwable $e) {
@@ -1386,9 +1403,20 @@ if (!$isFromMe && !$isGroup) {
         );
 
         if ($emotionAnalysis['action'] === 'pause' && $stateUpdate['send_apology']) {
-            $apology = "Baik, mohon maaf ya Pak/Bu jika respons kami kurang sesuai. Saya tidak akan melanjutkan pesan otomatis terlebih dahulu.";
+            // Pelanggan yang minta admin manusia ("kenapa yang jawab bot mulu")
+            // dijawab janji sambung ke admin, bukan sekadar permintaan maaf.
+            $apology = !empty($GLOBALS['_bot_wa_minta_admin'])
+                ? "Oke kak, sebentar ya kami sambungkan ke admin 🙏"
+                : "Baik, mohon maaf ya Pak/Bu jika respons kami kurang sesuai. Saya tidak akan melanjutkan pesan otomatis terlebih dahulu.";
             if (!empty($cfg['bot_active']) && sendWA($phone, $apology, $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/'), null, null, true) === 200) {
                 saveHistory($pdo, $phone, 'assistant', $apology);
+            }
+            if (!empty($GLOBALS['_bot_wa_minta_admin'])) {
+                try {
+                    BotHandoffAntrean::catat($pdo, $phone, $text, BotHandoffAntrean::JENIS_MINTA_ADMIN, $data['pushName'] ?? null);
+                } catch (\Throwable $e) {
+                    logIt("ANTREAN MINTA ADMIN (emosi): gagal mencatat: " . $e->getMessage());
+                }
             }
             sendWA(GRUP_TIM_ISKOM_JID, "Pelanggan memerlukan perhatian admin.\nNomor: https://wa.me/{$phone}\nEmosi: {$emotionAnalysis['emotion']}\nPesan: " . mb_substr($text, 0, 250), $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/'));
         } elseif ($emotionAnalysis['action'] === 'handoff') {
@@ -1683,22 +1711,6 @@ if ($expUserId === false && !$isAdmin && !$isStafInternal) {
         }
         // Simpan agar ke depan tidak perlu query/tanya lagi
         expSavePending($pdo, $phone, $sewaType, 'sewa_type');
-    }
-
-    // ── Permintaan ADMIN MANUSIA / LIVE AGENT (arahan Owner 27 Nov 2026) ──────
-    // Dihitung di sini, SEBELUM gerbang "Pribadi atau Perusahaan?", karena
-    // pelanggan baru yang minta dihubungkan ke orang asli tidak boleh dibalas
-    // template onboarding/sewa. Bukti lapangan 27 Nov: "bisa hubungkan dengan
-    // life agent??" dari nomor baru dijawab "Pribadi atau Perusahaan?".
-    $GLOBALS['_bot_wa_minta_admin'] = (bool) preg_match(
-        '/\b(live\s*agent|life\s*agent|agent|agen|manusia|orang\s*asli|cs\s*(asli|manusia|beneran|real)|admin\s*(asli|manusia|beneran)|bukan\s*bot|jangan\s*bot)\b/i',
-        trim((string) $text)
-    ) || (bool) preg_match(
-        '/\b(hubungkan|sambungkan|alihkan|teruskan|ngobrol|chat)\b.{0,25}\b(admin|agent|agen|manusia|cs)\b/i',
-        trim((string) $text)
-    );
-    if ($GLOBALS['_bot_wa_minta_admin']) {
-        logIt("MINTA ADMIN MANUSIA terdeteksi, gerbang onboarding dilewati");
     }
 
     // Jika sewa_type masih null (client baru / belum memilih).
