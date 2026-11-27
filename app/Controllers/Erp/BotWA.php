@@ -2417,11 +2417,26 @@ if (stripos($text, 'Pesan via katalog') !== false) {
 
 // ── Handle customer minta admin / invoice ─────────────────────────────────
 $adminTriggerWords = ['admin', 'hubungi admin', 'minta admin', 'cs', 'customer service', 'operator', 'mau ngomong admin', 'sambungkan admin'];
+// Permintaan ADMIN MANUSIA / LIVE AGENT (arahan Owner 27 Nov 2026): pelanggan yang
+// minta dihubungkan ke orang asli tidak boleh ditahan gerbang aplikasi/katalog.
+// Batas 30 karakter + daftar kata lama membuat "bisa hubungkan dengan life agent??"
+// (33 karakter) lolos dan malah dijawab daftar aplikasi.
+$permintaanAdminManusia = (bool) preg_match(
+    '/\b(live\s*agent|life\s*agent|agent|agen|manusia|orang\s*asli|cs\s*(asli|manusia|beneran|real)|admin\s*(asli|manusia|beneran)|bukan\s*bot|jangan\s*bot)\b/i',
+    trim((string) $text)
+) || (bool) preg_match(
+    '/\b(hubungkan|sambungkan|alihkan|teruskan|ngobrol|chat)\b.{0,25}\b(admin|agent|agen|manusia|cs)\b/i',
+    trim((string) $text)
+);
 $isAdminRequest = false;
 foreach ($adminTriggerWords as $kw) {
     if (stripos(trim($text), $kw) !== false && strlen(trim($text)) < 30) {
         $isAdminRequest = true; break;
     }
+}
+if (!$isAdminRequest && $permintaanAdminManusia) {
+    $isAdminRequest = true;
+    logIt("ADMIN REQUEST: pola admin manusia/live agent");
 }
 
 // Deteksi jika minta invoice/tagihan/nota/kwitansi
@@ -2546,23 +2561,31 @@ if ($pendingInstall !== null && isset($pendingInstall['waiting']) && $bukanJawab
 }
 if ($pendingInstall !== null && isset($pendingInstall['waiting']) && !$bukanJawabanApp) {
     $detectedApp     = detectAllowedApp($text, daftarAplikasiDiizinkan());
-    $disallowedApp   = detectDisallowedApp($text);
+    $aplikasiMandiri = detectDisallowedApp($text); // aplikasi pihak ketiga (AutoCAD, Blender, ...)
 
+    $replyMsg = null;
     if ($detectedApp) {
         $replyMsg = "Siap kak! *{$detectedApp['label']}* bisa kami install di laptop sewaan kakak 😊\n\nNanti saat laptop sudah tiba, konfirmasi ke kami dan kami akan bantu proses instalasinya ya kak 🙏";
         expClearPending($pdo, $phone, 'install_app');
         logIt("INSTALL pending: allowed app={$detectedApp['key']}");
-    } elseif ($disallowedApp) {
-        $replyMsg = "Maaf kak, untuk *{$disallowedApp}* belum bisa kami sediakan di laptop sewa ya 🙏\n\nAplikasi yang bisa kami install:\n• *Microsoft Office* (Word, Excel, PowerPoint)\n• *Browser* (Chrome, Firefox, Edge)\n• *Zoom Meeting*\n\nAda yang lain yang bisa dibantu kak?";
+    } elseif ($aplikasiMandiri) {
+        $replyMsg = "Boleh kak, *{$aplikasiMandiri}* silakan kakak install sendiri setelah unit diterima 😊 Asal lisensinya resmi/asli milik kakak ya (bukan crack), sistem tidak diubah, dan di-uninstall lagi sebelum unit dikembalikan 🙏\n\nKalau mau kami bantu pasang saat serah terima, yang bisa kami siapkan: *Microsoft Office*, *browser* (Chrome/Firefox/Edge), dan *Zoom Meeting*.";
         expClearPending($pdo, $phone, 'install_app');
-        logIt("INSTALL pending: disallowed app=$disallowedApp");
+        logIt("INSTALL pending: aplikasi mandiri=$aplikasiMandiri");
     } else {
-        $replyMsg = "Maaf kak, kami belum kenal nama aplikasinya nih 😅\n\nAplikasi yang kami bisa install:\n• *Microsoft Office* (Word, Excel, PowerPoint)\n• *Browser* (Chrome, Firefox, Edge)\n• *Zoom Meeting*\n\nKakak butuh salah satu dari itu, atau ada kebutuhan lain kak?";
-        logIt("INSTALL pending: app not recognized from reply");
+        // Pesan susulan bukan nama aplikasi (mis. "bisa hubungkan ke live agent?").
+        // Dulu dijawab "belum kenal nama aplikasinya" + daftar Office — pelanggan
+        // yang minta admin manusia malah dilayani bot. Sekarang: bersihkan pending,
+        // lalu teruskan ke alur normal (gerbang admin / AI).
+        expClearPending($pdo, $phone, 'install_app');
+        logIt("INSTALL pending: bukan nama app -> lanjut alur normal");
     }
-    sendWA($phone, $replyMsg, $token, $url);
-    saveHistory($pdo, $phone, 'assistant', $replyMsg);
-    http_response_code(200); exit('OK');
+
+    if ($replyMsg !== null) {
+        sendWA($phone, $replyMsg, $token, $url);
+        saveHistory($pdo, $phone, 'assistant', $replyMsg);
+        http_response_code(200); exit('OK');
+    }
 }
 
 // Deteksi permintaan install baru
@@ -2576,13 +2599,13 @@ if (isInstallQuery($text) && !$isLocation && $type !== 'image' && $type !== 'doc
         expClearPending($pdo, $phone, 'install_app');
         logIt("INSTALL: allowed app={$detectedApp['key']}");
     } elseif ($disallowedApp) {
-        // App disebutkan tapi tidak diizinkan
-        $replyMsg = "Maaf kak, untuk *{$disallowedApp}* belum bisa kami sediakan di laptop sewa ya 🙏\n\nAplikasi yang bisa kami install:\n• *Microsoft Office* (Word, Excel, PowerPoint)\n• *Browser* (Chrome, Firefox, Edge)\n• *Zoom Meeting*\n\nAda yang lain yang bisa dibantu kak?";
+        // Aplikasi pihak ketiga (AutoCAD/Blender/Photoshop/...): boleh, asal legal & instal mandiri
+        $replyMsg = "Boleh kak, *{$disallowedApp}* silakan kakak install sendiri setelah unit diterima 😊 Asal lisensinya resmi/asli milik kakak ya (bukan crack), sistem tidak diubah, dan di-uninstall lagi sebelum unit dikembalikan 🙏\n\nKalau mau kami bantu pasang saat serah terima, yang bisa kami siapkan: *Microsoft Office*, *browser* (Chrome/Firefox/Edge), dan *Zoom Meeting*.";
         expClearPending($pdo, $phone, 'install_app');
-        logIt("INSTALL: disallowed app=$disallowedApp");
+        logIt("INSTALL: aplikasi mandiri=$disallowedApp");
     } else {
         // App belum disebutkan — tanya dulu
-        $replyMsg = "Boleh kak, aplikasi apa yang ingin kakak install? 😊\n\nFYI, yang bisa kami install di laptop sewa:\n• *Microsoft Office* (Word, Excel, PowerPoint)\n• *Browser* (Chrome, Firefox, Edge)\n• *Zoom Meeting*\n\nKalau butuh selain itu, kami cek dulu ya kak 🙏";
+        $replyMsg = "Boleh kak, install sendiri aplikasi apa saja diperbolehkan setelah unit diterima 😊 (AutoCAD, Blender, Photoshop dll silakan — asal lisensinya resmi, bukan crack, dan di-uninstall sebelum unit kembali.)\n\nKalau mau kami bantu pasang saat serah terima, yang tersedia: *Microsoft Office*, *browser* (Chrome/Firefox/Edge), dan *Zoom Meeting*. Kakak butuh yang mana?";
         expSavePending($pdo, $phone, ['waiting' => true], 'install_app');
         logIt("INSTALL: asking for app name");
     }
