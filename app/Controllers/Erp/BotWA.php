@@ -1685,12 +1685,28 @@ if ($expUserId === false && !$isAdmin && !$isStafInternal) {
         expSavePending($pdo, $phone, $sewaType, 'sewa_type');
     }
 
+    // ── Permintaan ADMIN MANUSIA / LIVE AGENT (arahan Owner 27 Nov 2026) ──────
+    // Dihitung di sini, SEBELUM gerbang "Pribadi atau Perusahaan?", karena
+    // pelanggan baru yang minta dihubungkan ke orang asli tidak boleh dibalas
+    // template onboarding/sewa. Bukti lapangan 27 Nov: "bisa hubungkan dengan
+    // life agent??" dari nomor baru dijawab "Pribadi atau Perusahaan?".
+    $GLOBALS['_bot_wa_minta_admin'] = (bool) preg_match(
+        '/\b(live\s*agent|life\s*agent|agent|agen|manusia|orang\s*asli|cs\s*(asli|manusia|beneran|real)|admin\s*(asli|manusia|beneran)|bukan\s*bot|jangan\s*bot)\b/i',
+        trim((string) $text)
+    ) || (bool) preg_match(
+        '/\b(hubungkan|sambungkan|alihkan|teruskan|ngobrol|chat)\b.{0,25}\b(admin|agent|agen|manusia|cs)\b/i',
+        trim((string) $text)
+    );
+    if ($GLOBALS['_bot_wa_minta_admin']) {
+        logIt("MINTA ADMIN MANUSIA terdeteksi, gerbang onboarding dilewati");
+    }
+
     // Jika sewa_type masih null (client baru / belum memilih).
     // Untuk GRUP yang dilayani agen, gerbang ini DILEWATI: grup bukan pelanggan
     // sewa. Bukti lapangan: setiap "@bagas" di grup dijawab template "Pribadi
     // atau Perusahaan?" (log: PENDING GET key=waiting_sewa_type found=YES lalu
     // SEND) sehingga AI tidak pernah dipanggil dan agen tampak menawarkan sewa.
-    if ($sewaType === null && !$isGroupDilayani) {
+    if ($sewaType === null && !$isGroupDilayani && empty($GLOBALS['_bot_wa_minta_admin'])) {
         $waitingSewaType = expGetPending($pdo, $phone, 'waiting_sewa_type');
 
         // ── Deteksi pertanyaan nyata & riwayat obrolan ──────────────────────
@@ -2421,7 +2437,7 @@ $adminTriggerWords = ['admin', 'hubungi admin', 'minta admin', 'cs', 'customer s
 // minta dihubungkan ke orang asli tidak boleh ditahan gerbang aplikasi/katalog.
 // Batas 30 karakter + daftar kata lama membuat "bisa hubungkan dengan life agent??"
 // (33 karakter) lolos dan malah dijawab daftar aplikasi.
-$permintaanAdminManusia = (bool) preg_match(
+$permintaanAdminManusia = !empty($GLOBALS['_bot_wa_minta_admin']) || (bool) preg_match(
     '/\b(live\s*agent|life\s*agent|agent|agen|manusia|orang\s*asli|cs\s*(asli|manusia|beneran|real)|admin\s*(asli|manusia|beneran)|bukan\s*bot|jangan\s*bot)\b/i',
     trim((string) $text)
 ) || (bool) preg_match(
