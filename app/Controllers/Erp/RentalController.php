@@ -748,7 +748,8 @@
                                     ? $post['laptop_cadangan_json']
                                     : ($currentRentalForGuard['laptop_cadangan'] ?? '[]'),
             'rak'             => (int)($post['rak'] ?? 0),
-            'kurir_id'        => !empty($post['kurir_id']) ? (int)$post['kurir_id'] : null,
+            // Kurir hanya diisi bila ada pengiriman; penyewa ambil sendiri di toko = kurir kosong
+            'kurir_id'        => (!empty($post['kurir_id']) && stripos((string)($post['tipe_pengiriman'] ?? ''), 'ambil') === false) ? (int)$post['kurir_id'] : null,
         ];
 
         if (isset($post['nama_pribadi'])) {

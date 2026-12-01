@@ -432,7 +432,8 @@ $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
               <select name="kurir_id" class="form-control">
                 <option value="">-- Pilih Kurir --</option>
                 <?php 
-                $selected_kurir = !empty($rental['kurir_id']) ? $rental['kurir_id'] : '184';
+                // Kurir TIDAK boleh terpilih otomatis: kosong bila belum ada kurir atau penyewa ambil sendiri di toko
+                $selected_kurir = (!empty($rental['kurir_id']) && stripos((string)($rental['tipe_pengiriman'] ?? ''), 'ambil') === false) ? $rental['kurir_id'] : '';
                 foreach ($couriers_list ?? [] as $kurir): ?>
                   <option value="<?= $kurir['user_id'] ?>" <?= $selected_kurir == $kurir['user_id'] ? 'selected' : '' ?>>
                     <?= esc($kurir['name']) ?>
