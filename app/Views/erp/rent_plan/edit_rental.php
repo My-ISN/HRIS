@@ -430,12 +430,15 @@ $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
             <div class="form-group">
               <label>Kurir</label>
               <select name="kurir_id" class="form-control">
-                <option value="">-- Pilih Kurir --</option>
                 <?php 
-                // Kurir TIDAK boleh terpilih otomatis: kosong bila belum ada kurir atau penyewa ambil sendiri di toko
-                $selected_kurir = (!empty($rental['kurir_id']) && stripos((string)($rental['tipe_pengiriman'] ?? ''), 'ambil') === false) ? $rental['kurir_id'] : '';
-                foreach ($couriers_list ?? [] as $kurir): ?>
-                  <option value="<?= $kurir['user_id'] ?>" <?= $selected_kurir == $kurir['user_id'] ? 'selected' : '' ?>>
+                // Kurir TIDAK boleh terpilih otomatis: kosong bila belum ada kurir atau penyewa ambil sendiri di toko / datang
+                $tipe_kirim_str = (string)($rental['tipe_pengiriman'] ?? '');
+                $is_pickup_kurir = (stripos($tipe_kirim_str, 'ambil') !== false || stripos($tipe_kirim_str, 'toko') !== false || stripos($tipe_kirim_str, 'datang') !== false);
+                $selected_kurir = (!$is_pickup_kurir && !empty($rental['kurir_id'])) ? (string)$rental['kurir_id'] : '';
+                ?>
+                <option value="" <?= $selected_kurir === '' ? 'selected' : '' ?>>-- Pilih Kurir --</option>
+                <?php foreach ($couriers_list ?? [] as $kurir): ?>
+                  <option value="<?= $kurir['user_id'] ?>" <?= ($selected_kurir !== '' && $selected_kurir === (string)$kurir['user_id']) ? 'selected' : '' ?>>
                     <?= esc($kurir['name']) ?>
                   </option>
                 <?php endforeach; ?>

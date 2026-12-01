@@ -748,8 +748,13 @@
                                     ? $post['laptop_cadangan_json']
                                     : ($currentRentalForGuard['laptop_cadangan'] ?? '[]'),
             'rak'             => (int)($post['rak'] ?? 0),
-            // Kurir hanya diisi bila ada pengiriman; penyewa ambil sendiri di toko = kurir kosong
-            'kurir_id'        => (!empty($post['kurir_id']) && stripos((string)($post['tipe_pengiriman'] ?? ''), 'ambil') === false) ? (int)$post['kurir_id'] : null,
+            // Kurir hanya diisi bila ada pengiriman; penyewa ambil sendiri di toko / datang = kurir kosong
+            'kurir_id'        => (
+                stripos((string)($post['tipe_pengiriman'] ?? ''), 'ambil') === false
+                && stripos((string)($post['tipe_pengiriman'] ?? ''), 'toko') === false
+                && stripos((string)($post['tipe_pengiriman'] ?? ''), 'datang') === false
+                && !empty($post['kurir_id'])
+            ) ? (int)$post['kurir_id'] : null,
         ];
 
         if (isset($post['nama_pribadi'])) {
@@ -857,7 +862,12 @@
             'laptop_cadangan' => isset($post['laptop_cadangan_json'])
                                     ? $post['laptop_cadangan_json']
                                     : ($currentRentalForGuard['laptop_cadangan'] ?? '[]'),
-            'kurir_id'       => !empty($post['kurir_id']) ? (int)$post['kurir_id'] : null,
+            'kurir_id'       => (
+                stripos((string)($post['tipe_pengiriman'] ?? ''), 'ambil') === false
+                && stripos((string)($post['tipe_pengiriman'] ?? ''), 'toko') === false
+                && stripos((string)($post['tipe_pengiriman'] ?? ''), 'datang') === false
+                && !empty($post['kurir_id'])
+            ) ? (int)$post['kurir_id'] : null,
             'rak'            => (int)($post['rak'] ?? 0),
         ]);
 

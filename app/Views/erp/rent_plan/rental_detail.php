@@ -2127,13 +2127,16 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                             <div class="col-md-3">
                                                 <div class="form-group">
                                                     <label>Kurir Bertugas</label>
-                                                    <select class="form-control" name="kurir_id">
-                                                        <option value="">-- Pilih Kurir --</option>
+                                                    <select class="form-control" name="kurir_id" id="edit_kurir_id">
                                                         <?php 
-                                                        // Kurir TIDAK boleh terpilih otomatis: bila belum ada kurir atau penyewa ambil sendiri di toko, biarkan kosong
-                                                        $selected_kurir = (!empty($rental['kurir_id']) && stripos((string)($rental['tipe_pengiriman'] ?? ''), 'ambil') === false) ? $rental['kurir_id'] : '';
-                                                        foreach ($couriers_list ?? [] as $kurir): ?>
-                                                            <option value="<?= $kurir['user_id'] ?>" <?= $selected_kurir == $kurir['user_id'] ? 'selected' : '' ?>><?= esc($kurir['name']) ?></option>
+                                                        // Kurir TIDAK boleh terpilih otomatis: bila belum ada kurir atau penyewa ambil sendiri di toko / datang, biarkan kosong
+                                                        $tipe_kirim_str = (string)($rental['tipe_pengiriman'] ?? '');
+                                                        $is_pickup_kurir = (stripos($tipe_kirim_str, 'ambil') !== false || stripos($tipe_kirim_str, 'toko') !== false || stripos($tipe_kirim_str, 'datang') !== false);
+                                                        $selected_kurir = (!$is_pickup_kurir && !empty($rental['kurir_id'])) ? (string)$rental['kurir_id'] : '';
+                                                        ?>
+                                                        <option value="" <?= $selected_kurir === '' ? 'selected' : '' ?>>-- Pilih Kurir --</option>
+                                                        <?php foreach ($couriers_list ?? [] as $kurir): ?>
+                                                            <option value="<?= $kurir['user_id'] ?>" <?= ($selected_kurir !== '' && $selected_kurir === (string)$kurir['user_id']) ? 'selected' : '' ?>><?= esc($kurir['name']) ?></option>
                                                         <?php endforeach; ?>
                                                     </select>
                                                 </div>

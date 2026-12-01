@@ -527,6 +527,7 @@ class RentalPublic extends BaseController
                 'harga_harian'             => $hargaHarian,
                 'biaya_kirim'              => $shipping,
                 'tipe_pengiriman'          => $shippingType,
+                'kurir_id'                 => null,
                 'jumlah_deposit'           => $DEPOSIT_AMOUNT,
                 'provinsi_ktp'             => $request->getPost('ktp_province_name') ?? '',
                 'kabupaten_ktp'            => $request->getPost('ktp_regency_name') ?? '',
