@@ -850,15 +850,31 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
       </div>
     </div>
 
-    <!-- Account Details -->
+    <!-- Metode Pembayaran -->
     <div class="row">
+      <div class="col-md-12">
+        <div class="form-group">
+          <label for="payroll_payment_method">Metode Pembayaran</label>
+          <select name="payment_method" id="payroll_payment_method" class="form-control">
+            <option value="flip" selected>Transfer Bank (Flip)</option>
+            <option value="cash">Cash (Tunai)</option>
+          </select>
+          <small class="form-text text-muted mt-1" id="payroll_payment_method_helper">
+            <span class="text-info"><i class="feather icon-info mr-1"></i> Mode Transfer: Sistem akan mengirim gaji ke rekening bank karyawan via Flip.</span>
+          </small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Account Details -->
+    <div class="row" id="payroll_account_details_row">
       <div class="col-md-12">
         <div class="form-group">
           <label>Account Details</label>
           <div>
             <p>
-              <strong>Bank Name:</strong> <?= !empty($user_detail['bank_name']) ? $user_detail['bank_name'] : ''; ?> <br>
-              <strong>Account Number:</strong> <?= !empty($user_detail['account_number']) ? $user_detail['account_number'] : ''; ?>
+              <strong>Bank Name:</strong> <?= !empty($user_detail['bank_name']) ? $user_detail['bank_name'] : '-'; ?> <br>
+              <strong>Account Number:</strong> <?= !empty($user_detail['account_number']) ? $user_detail['account_number'] : '-'; ?>
             </p>
           </div>
         </div>
@@ -900,17 +916,17 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
     
   </div>
   <div class="modal-footer">
-    <!-- Tampilkan tombol Make Payment hanya jika net salary > 0, account_number tidak kosong, dan Office Shift sudah diset -->
+    <!-- Tampilkan tombol Make Payment hanya jika net salary > 0 dan Office Shift sudah diset -->
+    <?php $has_bank = !empty($user_detail['account_number']) && !empty($user_detail['bank_name']); ?>
     <?php if(!$attendance_recap['shift_ready']) { ?>
       <div class="alert alert-danger" role="alert">
         Office Shift belum diset. Pembayaran tidak dapat dilakukan sebelum Office Shift dilengkapi.
       </div>
-    <?php } elseif($inet_salary > 0 && !empty($user_detail['account_number'])) { ?>
-      <button type="submit" class="btn btn-success"><?= lang('Payroll.xin_payroll_make_payment');?></button>
-    <?php } elseif(empty($user_detail['account_number'])) { ?>
-      <div class="alert alert-danger" role="alert">
-        <?= 'Account number belum terisi. Mohon lengkapi data karyawan sebelum melakukan pembayaran.'; ?>
+    <?php } elseif($inet_salary > 0) { ?>
+      <div class="alert alert-danger mb-0 mr-auto" role="alert" id="payroll_bank_missing_alert" style="<?= $has_bank ? 'display:none;' : '' ?>">
+        Account number / nama bank belum terisi untuk transfer Flip. Pilih metode <strong>Cash (Tunai)</strong> atau lengkapi data bank karyawan.
       </div>
+      <button type="submit" class="btn btn-success" id="payroll_submit_btn" style="<?= $has_bank ? '' : 'display:none;' ?>"><?= lang('Payroll.xin_payroll_make_payment');?></button>
     <?php } else { ?>
       <div class="alert alert-danger" role="alert">
         <?= lang('Success.ci_payslip_updated_0salary_error_msg'); ?>
@@ -921,6 +937,29 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
   </div>
   <script type="text/javascript">
   $(document).ready(function(){
+    var hasBank = <?= (!empty($user_detail['account_number']) && !empty($user_detail['bank_name'])) ? 'true' : 'false'; ?>;
+    function updatePayrollPaymentMethodUI() {
+      var method = $('#payroll_payment_method').val();
+      if (method === 'cash') {
+        $('#payroll_payment_method_helper').html('<span class="text-success"><i class="feather icon-check-circle mr-1"></i> Mode Tunai (Cash): Gaji dibayarkan langsung secara tunai tanpa transfer Flip.</span>');
+        $('#payroll_account_details_row').hide();
+        $('#payroll_bank_missing_alert').hide();
+        $('#payroll_submit_btn').show();
+      } else {
+        $('#payroll_payment_method_helper').html('<span class="text-info"><i class="feather icon-info mr-1"></i> Mode Transfer: Sistem akan mengirim gaji ke rekening bank karyawan via Flip.</span>');
+        $('#payroll_account_details_row').show();
+        if (hasBank) {
+          $('#payroll_bank_missing_alert').hide();
+          $('#payroll_submit_btn').show();
+        } else {
+          $('#payroll_bank_missing_alert').show();
+          $('#payroll_submit_btn').hide();
+        }
+      }
+    }
+    $('#payroll_payment_method').on('change', updatePayrollPaymentMethodUI);
+    updatePayrollPaymentMethodUI();
+
     $('[data-plugin="select_hrm"]').select2($(this).attr('data-options'));
     $('[data-plugin="select_hrm"]').select2({ width:'100%' });
     Ladda.bind('button[type=submit]');

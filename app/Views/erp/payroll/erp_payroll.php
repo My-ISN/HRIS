@@ -46,6 +46,17 @@ $grand_total_net = $total_payroll_query['net_salary'] ?? 0;
 $locale = service('request')->getLocale();
 ?>
 
+<style>
+.payroll-modal-data .modal-dialog {
+  max-width: 96vw !important;
+  width: 96vw !important;
+  margin: 1rem auto !important;
+}
+.payroll-modal-data .modal-content {
+  min-height: calc(100vh - 2rem);
+}
+</style>
+
 <div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
   <ul class="nav nav-tabs step-anchor">
     <?php if(in_array('pay1',staff_role_resource()) || $user['user_type'] == 'company') {?>

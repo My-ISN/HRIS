@@ -1421,8 +1421,12 @@ class Payroll extends BaseController {
 
             // Fetch User Details & Bank Info
             $user_detail = $StaffdetailsModel->where('user_id', $id)->first();
+            $payment_method_choice = strtolower(trim((string)($this->request->getPost('payment_method') ?? 'flip')));
+            if (!in_array($payment_method_choice, ['flip', 'cash'], true)) {
+                $payment_method_choice = 'flip';
+            }
             
-            if(empty($user_detail['account_number']) || empty($user_detail['bank_name'])){
+            if($payment_method_choice !== 'cash' && (empty($user_detail['account_number']) || empty($user_detail['bank_name']))){
                 $Return['error'] = 'Gagal: Nama Bank atau Nomor Rekening karyawan kosong.';
                 $this->output($Return); exit;
             }
@@ -1693,28 +1697,31 @@ class Payroll extends BaseController {
             }
 
             // --------------------------------------------------------
-            // FLIP INTEGRATION
+            // FLIP INTEGRATION / CASH PAYMENT
             // --------------------------------------------------------
-            $FlipService = new \App\Libraries\FlipService();
-            $bank_code = $FlipService->getBankCode($user_detail['bank_name']);
-            
-            if(!$bank_code) {
-                $Return['error'] = 'Bank tidak dikenali Flip: ' . $user_detail['bank_name'];
-                $this->output($Return); exit;
+            $flip_transaction_id = null;
+            if ($payment_method_choice !== 'cash') {
+                $FlipService = new \App\Libraries\FlipService();
+                $bank_code = $FlipService->getBankCode($user_detail['bank_name']);
+                
+                if(!$bank_code) {
+                    $Return['error'] = 'Bank tidak dikenali Flip: ' . $user_detail['bank_name'];
+                    $this->output($Return); exit;
+                }
+
+                $account_number = preg_replace('/[^0-9]/', '', $user_detail['account_number']);
+                $remark = 'Gaji ' . $salary_month;
+
+                $flipResponse = $FlipService->createDisbursement($bank_code, $account_number, $inet_salary, $remark);
+
+                if (!$flipResponse || !isset($flipResponse->id)) {
+                    $msg = 'Gagal koneksi ke Flip.';
+                    if(isset($flipResponse->errors)) { $msg .= ' ' . json_encode($flipResponse->errors); }
+                    $Return['error'] = $msg;
+                    $this->output($Return); exit;
+                }
+                $flip_transaction_id = $flipResponse->id;
             }
-
-            $account_number = preg_replace('/[^0-9]/', '', $user_detail['account_number']);
-            $remark = 'Gaji ' . $salary_month;
-
-            $flipResponse = $FlipService->createDisbursement($bank_code, $account_number, $inet_salary, $remark);
-
-            if (!$flipResponse || !isset($flipResponse->id)) {
-                $msg = 'Gagal koneksi ke Flip.';
-                if(isset($flipResponse->errors)) { $msg .= ' ' . json_encode($flipResponse->errors); }
-                $Return['error'] = $msg;
-                $this->output($Return); exit;
-            }
-            $flip_transaction_id = $flipResponse->id;
 
 
             // --- DATA SAVING ---
@@ -1729,6 +1736,10 @@ class Payroll extends BaseController {
             $company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
             $payslip_comments = $this->request->getPost('payslip_comments', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
             $account_id = $this->request->getPost('account_id', FILTER_SANITIZE_NUMBER_INT);
+
+            $payment_note = ($payment_method_choice === 'cash')
+                ? " [Metode: Cash]"
+                : " [Flip ID: $flip_transaction_id]";
 
             $data = [
                 'payslip_key'                => uencode(generate_random_employeeid()),
@@ -1746,14 +1757,14 @@ class Payroll extends BaseController {
                 'total_statutory_deductions' => $statutory_deductions_amount,
                 'total_other_payments'       => $other_payments_amount,
                 'net_salary'                 => $inet_salary,
-                'payment_method'             => 1,
-                'pay_comments'               => $payslip_comments . ($hari_tidak_masuk > 0 ? " [Potongan Absensi: $hari_tidak_masuk hari" . (!empty($absent_dates_str) ? " ($absent_dates_str)" : "") . " x Rp " . number_format($POTONGAN_PER_HARI_ALPHA,0,',','.') . "]" : "") . " [Flip ID: $flip_transaction_id]",
+                'payment_method'             => ($payment_method_choice === 'cash') ? 2 : 1,
+                'pay_comments'               => $payslip_comments . ($hari_tidak_masuk > 0 ? " [Potongan Absensi: $hari_tidak_masuk hari" . (!empty($absent_dates_str) ? " ($absent_dates_str)" : "") . " x Rp " . number_format($POTONGAN_PER_HARI_ALPHA,0,',','.') . "]" : "") . $payment_note,
                 'is_payment'                 => 1,
                 'is_advance_salary_deduct'   => $is_advance_deducted,
                 'advance_salary_amount'      => $deduct_salary,
                 'is_loan_deduct'             => $lo_is_advance_deducted,
                 'loan_amount'                => $lo_deduct_salary,
-                'status'                     => 0,
+                'status'                     => ($payment_method_choice === 'cash') ? 1 : 0,
                 'account_id'                 => $account_id,
                 'created_at'                 => date('d-m-Y')
             ];
@@ -1765,7 +1776,7 @@ class Payroll extends BaseController {
                 $AccountsModel->addExpense($company_id, $account_id, $inet_salary);
 
 				// --- TRACKER ---
-    			log_user_action('Generate Payslip', 'ci_payslips', $payroll_id, 'Membuat slip gaji bulan ' . $salary_month . ' untuk staff ID: ' . $id);
+    			log_user_action('Generate Payslip', 'ci_payslips', $payroll_id, 'Membuat slip gaji bulan ' . $salary_month . ' (' . ($payment_method_choice === 'cash' ? 'Cash' : 'Flip') . ') untuk staff ID: ' . $id);
                 
                 $db = \Config\Database::connect();
                 $trans_data = [
@@ -1776,10 +1787,10 @@ class Payroll extends BaseController {
                     'transaction_type'   => 'expense',
                     'entity_id'          => $id,
                     'entity_type'        => 'staff',
-                    'description'        => 'Payroll Payment: ' . $salary_month . ' (Flip Transfer)',
+                    'description'        => 'Payroll Payment: ' . $salary_month . ($payment_method_choice === 'cash' ? ' (Cash)' : ' (Flip Transfer)'),
                     'amount'             => $inet_salary,
                     'dr_cr'              => 'dr',
-                    'payment_method_id'  => 1, 
+                    'payment_method_id'  => ($payment_method_choice === 'cash') ? 2 : 1, 
                     'reference'          => 'PAYROLL-' . $payroll_id,
                     'created_at'         => date('Y-m-d H:i:s')
                 ];
