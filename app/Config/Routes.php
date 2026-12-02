@@ -21,6 +21,7 @@ $routes->get('erp/my-referrals', 'Referrals::my_referrals', ['namespace' => 'App
 $routes->match(['get', 'post'], 'rental-public/calculate-shipping', 'RentalPublic::calculateShipping', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->match(['get', 'post'], 'erp/rental/calculate-shipping', 'RentalPublic::calculateShipping', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->post('rental-public/submit', 'RentalPublic::submit', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->post('rental-public/duitku-pay', 'RentalPublic::duitkuPay', ['namespace' => 'App\\Controllers\\Erp']);
 // Perpanjangan sewa: klien lama cukup masukkan nomor HP (permintaan Owner, 13 Nov 2026)
 $routes->get('rental-public/perpanjang', 'RentalPublic::formPerpanjang', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->post('rental-public/perpanjang/lookup', 'RentalPublic::lookupPerpanjang', ['namespace' => 'App\\Controllers\\Erp']);

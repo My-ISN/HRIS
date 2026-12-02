@@ -868,9 +868,53 @@ class RentalPublic extends BaseController
                 log_message('error', '[RentalPublic Contacts Auto-Save Error] ' . $contactErr->getMessage());
             }
 
+            // ── CREATE DUITKU PAYMENT LINK (SANDBOX / PROD) ──────────────────────
+            $duitkuPaymentUrl = '';
+            $duitkuReference  = '';
+            try {
+                $duitku = new \App\Libraries\DuitkuService();
+                if ($duitku->isConfigured()) {
+                    $payAmount = (int) round($totalRental + $shipping + $accessoriesTotal + $ADMIN_FEE + $DEPOSIT_AMOUNT);
+                    if ($payAmount >= 10000) {
+                        $mOrderId = preg_replace('/[^A-Za-z0-9]/', '', (string) $order_number) . '-' . time();
+                        $dRes = $duitku->createInvoice([
+                            'amount'          => $payAmount,
+                            'merchantOrderId' => substr($mOrderId, 0, 40),
+                            'paymentMethod'   => 'BC',
+                            'productDetails'  => 'Sewa Laptop ' . $order_number . ' - ' . $name,
+                            'customerName'    => $name,
+                            'email'           => !empty($email) ? $email : 'customer@istanakomputer.com',
+                            'phoneNumber'     => $phone,
+                            'returnUrl'       => site_url('rental-public'),
+                        ]);
+                        if (!empty($dRes['success'])) {
+                            $duitkuPaymentUrl = $dRes['paymentUrl'] ?? '';
+                            $duitkuReference  = $dRes['reference'] ?? '';
+                            $db->table('ci_duitku_transactions')->insert([
+                                'rental_id'         => (int) $rentalId,
+                                'merchant_order_id' => $dRes['merchantOrderId'],
+                                'reference'         => $duitkuReference,
+                                'payment_method'    => 'BC',
+                                'amount'            => $payAmount,
+                                'payment_url'       => $duitkuPaymentUrl,
+                                'va_number'         => $dRes['vaNumber'] ?? '',
+                                'qr_string'         => $dRes['qrString'] ?? '',
+                                'status'            => 'PENDING',
+                                'raw_response'      => json_encode($dRes['raw'] ?? []),
+                            ]);
+                        }
+                    }
+                }
+            } catch (\Throwable $dkErr) {
+                log_message('error', '[RentalPublic Duitku Error] ' . $dkErr->getMessage());
+            }
+
             ob_clean(); return $this->response->setJSON([
                 'success'      => true,
+                'rental_id'    => (int) $rentalId,
                 'order_number' => $order_number,
+                'payment_url'  => $duitkuPaymentUrl,
+                'reference'    => $duitkuReference,
                 'status'       => 'pending',
                 'message'      => 'Data berhasil dikirim! Data segera kami verifikasi ya kak, nanti kami info kembali.'
             ]);
@@ -881,6 +925,80 @@ class RentalPublic extends BaseController
                 'message' => 'Gagal menyimpan: ' . $e->getMessage()
             ]);
         }
+    }
+
+    /**
+     * POST rental-public/duitku-pay
+     * Membuat link pembayaran Duitku untuk pesanan dari form publik berdasarkan metode pilihan.
+     */
+    public function duitkuPay()
+    {
+        $rentalId      = (int) ($this->request->getPost('rental_id') ?? 0);
+        $paymentMethod = trim((string) ($this->request->getPost('payment_method') ?? 'BC'));
+        if ($rentalId <= 0) {
+            return $this->response->setJSON(['success' => false, 'message' => 'ID pesanan tidak valid.']);
+        }
+
+        $db     = \Config\Database::connect();
+        $rental = $db->table('ci_rentals')->where('rental_id', $rentalId)->get()->getRowArray();
+        if (!$rental) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Pesanan tidak ditemukan.']);
+        }
+
+        $hari   = max(1, (int) ($rental['lama_sewa'] ?? 1));
+        $amount = (int) round(
+            ($hari * (float) ($rental['harga_harian'] ?? 0))
+            + (float) ($rental['biaya_kirim'] ?? 0)
+            + (float) ($rental['jumlah_deposit'] ?? 0)
+            + get_rental_admin_fee(2)
+        );
+        if ($amount < 10000) {
+            $amount = 10000;
+        }
+
+        $clientName = trim((string) ($rental['nama_pribadi'] ?? 'Pelanggan'));
+        $invBase    = preg_replace('/[^A-Za-z0-9]/', '', (string) ($rental['invoice_number'] ?? ('R' . $rentalId)));
+        $mOrderId   = substr($invBase, 0, 22) . '-' . time();
+
+        $duitku = new \App\Libraries\DuitkuService();
+        $res    = $duitku->createInvoice([
+            'amount'          => $amount,
+            'merchantOrderId' => $mOrderId,
+            'paymentMethod'   => $paymentMethod ?: 'BC',
+            'productDetails'  => 'Sewa Laptop ' . ($rental['invoice_number'] ?? ('#' . $rentalId)) . ' - ' . $clientName,
+            'customerName'    => $clientName,
+            'email'           => 'customer@istanakomputer.com',
+            'phoneNumber'     => (string) ($rental['whatsapp'] ?? '081210846420'),
+            'returnUrl'       => site_url('rental-public'),
+        ]);
+
+        if (!$res['success']) {
+            return $this->response->setJSON(['success' => false, 'message' => $res['message'] ?? 'Gagal membuat transaksi Duitku.']);
+        }
+
+        try {
+            $db->table('ci_duitku_transactions')->insert([
+                'rental_id'         => $rentalId,
+                'merchant_order_id' => $res['merchantOrderId'],
+                'reference'         => $res['reference'],
+                'payment_method'    => $paymentMethod ?: 'BC',
+                'amount'            => $amount,
+                'payment_url'       => $res['paymentUrl'],
+                'va_number'         => $res['vaNumber'],
+                'qr_string'         => $res['qrString'],
+                'status'            => 'PENDING',
+                'raw_response'      => json_encode($res['raw'] ?? []),
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', '[RentalPublic duitkuPay] ' . $e->getMessage());
+        }
+
+        return $this->response->setJSON([
+            'success'     => true,
+            'payment_url' => $res['paymentUrl'],
+            'va_number'   => $res['vaNumber'],
+            'reference'   => $res['reference'],
+        ]);
     }
 
     public function serveFile($folder, $filename)

@@ -2144,6 +2144,36 @@ input, select, textarea { border-radius: 8px !important; }
     <!-- Timestamp -->
     <div style="text-align:center;font-size:11px;color:#8B8B9E;margin-bottom:16px;" id="ss-timestamp"></div>
 
+    <!-- Pembayaran Online via Duitku -->
+    <div id="ss-duitku-box" style="background:#f0f9ff;border:1.5px solid #bae6fd;border-radius:14px;padding:16px;margin-bottom:14px;">
+      <div style="font-size:13px;font-weight:700;color:#0369a1;margin-bottom:8px;">
+        💳 Pembayaran Online (Virtual Account / QRIS / E-Wallet)
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <select id="ss-duitku-method" style="flex:1;min-width:170px;padding:10px 12px;border-radius:10px;border:1px solid #cbd5e1;font-size:13px;background:#fff;">
+          <option value="BC">BCA Virtual Account</option>
+          <option value="M2">Mandiri Virtual Account</option>
+          <option value="BR">BRI Virtual Account</option>
+          <option value="I1">BNI Virtual Account</option>
+          <option value="BT">Permata Virtual Account</option>
+          <option value="SP">QRIS (ShopeePay)</option>
+          <option value="NQ">QRIS (Nobu)</option>
+          <option value="OV">OVO</option>
+          <option value="DA">DANA</option>
+        </select>
+        <button type="button" id="btn-duitku-pay" onclick="payWithDuitkuPublic()"
+          style="padding:10px 16px;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;border:none;border-radius:10px;font-weight:700;font-size:13.5px;cursor:pointer;">
+          Bayar Sekarang
+        </button>
+      </div>
+      <div id="ss-duitku-direct" style="display:none;margin-top:10px;">
+        <a id="btn-duitku-open" href="#" target="_blank"
+          style="display:block;text-align:center;padding:11px;background:#0ea5e9;color:#fff;border-radius:10px;font-weight:700;text-decoration:none;font-size:13.5px;">
+          🔗 Buka Halaman Pembayaran Duitku
+        </a>
+      </div>
+    </div>
+
     <!-- Tombol WA -->
     <a id="btn-wa-admin" href="#"
       style="display:flex;align-items:center;justify-content:center;gap:10px;padding:16px;background:linear-gradient(135deg,#25D366,#128C7E);color:#fff;border-radius:14px;font-weight:700;text-decoration:none;font-size:15px;box-shadow:0 4px 16px rgba(37,211,102,.3);">
@@ -4270,6 +4300,14 @@ function submitForm() {
       const waLink = document.getElementById('btn-wa-admin');
       if (waLink) waLink.href = 'https://wa.me/6281210846420?text=' + encodeURIComponent(waMsg);
 
+      window._publicRentalId = data.rental_id || 0;
+      if (data.payment_url) {
+        const dkDirect = document.getElementById('ss-duitku-direct');
+        const dkOpen   = document.getElementById('btn-duitku-open');
+        if (dkOpen) dkOpen.href = data.payment_url;
+        if (dkDirect) dkDirect.style.display = 'block';
+      }
+
       document.getElementById('main-form').style.display = 'none';
       document.getElementById('success-screen').style.display = 'block';
       window.scrollTo(0,0);
@@ -4444,6 +4482,42 @@ function submitForm() {
     setupJingle();
   }
 })();
+
+function payWithDuitkuPublic() {
+  const rentalId = window._publicRentalId || 0;
+  if (!rentalId) {
+    alert('ID pesanan belum tersedia.');
+    return;
+  }
+  const btn = document.getElementById('btn-duitku-pay');
+  const method = document.getElementById('ss-duitku-method')?.value || 'BC';
+  const orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = 'Memproses...';
+
+  const fd = new FormData();
+  fd.append('rental_id', rentalId);
+  fd.append('payment_method', method);
+
+  fetch('<?= site_url("rental-public/duitku-pay") ?>', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(res => {
+      if (res && res.success && res.payment_url) {
+        const dkDirect = document.getElementById('ss-duitku-direct');
+        const dkOpen   = document.getElementById('btn-duitku-open');
+        if (dkOpen) dkOpen.href = res.payment_url;
+        if (dkDirect) dkDirect.style.display = 'block';
+        window.open(res.payment_url, '_blank');
+      } else {
+        alert((res && res.message) || 'Gagal membuat link pembayaran Duitku.');
+      }
+    })
+    .catch(() => alert('Gagal terhubung ke server pembayaran.'))
+    .finally(() => {
+      btn.disabled = false;
+      btn.innerHTML = orig;
+    });
+}
 </script>
 
 </body>
