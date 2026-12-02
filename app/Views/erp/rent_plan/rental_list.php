@@ -5425,6 +5425,50 @@ $(document).ready(function() {
             <strong id="qp-remaining-text" style="color:#ff4d4f;">Rp 0</strong>
           </div>
         </div>
+
+        <hr class="my-3">
+        <div id="qp-duitku-section" class="p-3 rounded" style="background:#f0f9ff;border:1px solid #bae6fd;">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="font-weight-bold" style="font-size:12.5px;color:#0369a1;">
+              <i class="feather icon-globe mr-1"></i>Payment Gateway Duitku
+            </span>
+            <span class="badge badge-info" style="font-size:10px;">Sandbox</span>
+          </div>
+          <div class="form-row align-items-center">
+            <div class="col-7">
+              <select id="qp-duitku-method" class="form-control form-control-sm">
+                <option value="BC">BCA Virtual Account (BC)</option>
+                <option value="M2">Mandiri Virtual Account (M2)</option>
+                <option value="BR">BRI Virtual Account (BR)</option>
+                <option value="I1">BNI Virtual Account (I1)</option>
+                <option value="BT">Permata Virtual Account (BT)</option>
+                <option value="SP">QRIS ShopeePay (SP)</option>
+                <option value="NQ">QRIS Nobu (NQ)</option>
+                <option value="OV">OVO (OV)</option>
+                <option value="DA">DANA (DA)</option>
+              </select>
+            </div>
+            <div class="col-5">
+              <button type="button" class="btn btn-sm btn-info btn-block font-weight-bold" id="qp-duitku-btn" onclick="createDuitkuPayment()">
+                <i class="feather icon-link mr-1"></i>Buat Link Bayar
+              </button>
+            </div>
+          </div>
+          <div id="qp-duitku-result" style="display:none;margin-top:10px;font-size:12px;">
+            <div class="input-group input-group-sm mb-1">
+              <input type="text" id="qp-duitku-url" class="form-control" readonly>
+              <div class="input-group-append">
+                <button type="button" class="btn btn-outline-secondary" onclick="copyDuitkuUrl()" title="Salin Link">
+                  <i class="feather icon-copy"></i>
+                </button>
+                <a id="qp-duitku-open" href="#" target="_blank" class="btn btn-primary" title="Buka Halaman Bayar">
+                  Buka
+                </a>
+              </div>
+            </div>
+            <div id="qp-duitku-va" class="text-muted" style="font-family:monospace;"></div>
+          </div>
+        </div>
       </div>
       <div class="modal-footer bg-white py-3" style="border-top:1px solid #e2e8f0;">
         <button type="button" class="btn btn-light" data-dismiss="modal">Batal</button>
@@ -5488,10 +5532,61 @@ $(document).on('click', '.btn-quick-pay-status', function(e) {
   var initPaid = _qpState.paid > 0 ? _qpState.paid : 0;
   $('#qp-partial-raw').val(initPaid);
   $('#qp-partial-display').val(initPaid > 0 ? qpFormatRp(initPaid) : '');
+  $('#qp-duitku-result').hide();
+  $('#qp-duitku-url').val('');
+  $('#qp-duitku-va').text('');
   selectQuickPayStatus(_qpState.status);
 
   $('#quickPayStatusModal').modal('show');
 });
+
+function createDuitkuPayment() {
+  if (!_qpState.rentalId) return;
+  var $btn = $('#qp-duitku-btn');
+  var orig = $btn.html();
+  $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i>Proses...');
+
+  var csrfName = '<?= csrf_token() ?>';
+  var csrfHash = $('input[name="' + csrfName + '"]').val() || '<?= csrf_hash() ?>';
+  var amt = Math.max(0, _qpState.total - _qpState.paid);
+  if (amt <= 0) amt = _qpState.total;
+
+  var postData = {
+    payment_method: $('#qp-duitku-method').val() || 'BC',
+    amount: amt
+  };
+  postData[csrfName] = csrfHash;
+
+  $.post('<?= site_url("erp/duitku/create-payment/") ?>' + _qpState.rentalId, postData, function(res) {
+    if (res && res.csrf_hash) $('input[name="' + csrfName + '"]').val(res.csrf_hash);
+    if (res && res.success) {
+      $('#qp-duitku-url').val(res.paymentUrl || '');
+      $('#qp-duitku-open').attr('href', res.paymentUrl || '#');
+      $('#qp-duitku-va').text(res.vaNumber ? ('VA: ' + res.vaNumber + ' | Ref: ' + (res.reference || '-')) : ('Ref: ' + (res.reference || '-')));
+      $('#qp-duitku-result').show();
+      toastr.success('Link pembayaran Duitku berhasil dibuat.');
+    } else {
+      toastr.error((res && res.message) || 'Gagal membuat link pembayaran Duitku.');
+    }
+  }, 'json').fail(function() {
+    toastr.error('Gagal menghubungi server Duitku.');
+  }).always(function() {
+    $btn.prop('disabled', false).html(orig);
+  });
+}
+
+function copyDuitkuUrl() {
+  var val = $('#qp-duitku-url').val();
+  if (!val) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(val).then(function() { toastr.success('Link disalin.'); });
+  } else {
+    var el = document.getElementById('qp-duitku-url');
+    el.select();
+    document.execCommand('copy');
+    toastr.success('Link disalin.');
+  }
+}
 
 $(document).on('input', '#qp-partial-display', function() {
   var raw = qpUnformatRp($(this).val());
