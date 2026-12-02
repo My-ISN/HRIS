@@ -123,6 +123,37 @@ class FlipService
     }
 
     /**
+     * Render HTML <option> & <optgroup> untuk dropdown bank agar selalu sinkron dengan FlipService::getBankList().
+     */
+    public function renderBankOptions(?string $selectedBank = null, string $emptyLabel = '-- Pilih Bank --'): string
+    {
+        $rawSelected = trim((string) $selectedBank);
+        $selectedCode = $rawSelected !== '' ? $this->getBankCode($rawSelected) : false;
+
+        $html = '<option value=""' . ($rawSelected === '' ? ' selected' : '') . '>' . esc($emptyLabel) . '</option>';
+        $matched = ($rawSelected === '');
+
+        foreach ($this->getBankList() as $groupLabel => $banks) {
+            $html .= '<optgroup label="' . esc($groupLabel) . '">';
+            foreach ($banks as $code => $label) {
+                $isSelected = false;
+                if (!$matched && ($selectedCode === $code || strcasecmp($rawSelected, $label) === 0 || strcasecmp($rawSelected, $code) === 0)) {
+                    $isSelected = true;
+                    $matched = true;
+                }
+                $html .= '<option value="' . esc($label) . '"' . ($isSelected ? ' selected' : '') . '>' . esc($label) . '</option>';
+            }
+            $html .= '</optgroup>';
+        }
+
+        if (!$matched && $rawSelected !== '') {
+            $html .= '<option value="' . esc($rawSelected) . '" selected>' . esc($rawSelected) . ' (Kustom)</option>';
+        }
+
+        return $html;
+    }
+
+    /**
      * Petakan nama/kode bank apa pun ke kode resmi Flip Disbursement.
      * Mengembalikan string kode, atau false bila tidak dikenali.
      */
