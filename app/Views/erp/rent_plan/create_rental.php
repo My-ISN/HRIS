@@ -475,7 +475,7 @@ $priceRanges = $price_ranges;
                       <option value="<?= $j['constants_id'] ?>"><?= $j['category_name'] ?></option>
                     <?php endforeach; ?>
                   </select>
-                  <small class="text-muted" style="font-size: 11px;">Pilih dokumen jaminan. Deposit opsional (Rp 0 jika tanpa deposit, Rp 700.000 / Rp 2.500.000 jika ada deposit).</small>
+                  <small class="text-muted" style="font-size: 11px;">Pilih dokumen jaminan. Tanpa deposit (Rp 0) wajib <strong>4 dokumen asli</strong>; jika &lt; 4 dokumen wajib deposit (Rp 700.000 / Rp 2.500.000).</small>
                 </div>
               </div>
               <div class="col-md-4 pr-0 pl-md-3 pl-0">
@@ -630,22 +630,27 @@ $priceRanges = $price_ranges;
               const selectedText = $select.find('option:selected').map(function() { return $(this).text().trim(); }).get();
               const container = isPribadi ? $('#jaminan-files-container-pribadi') : $('#jaminan-files-container-perusahaan');
 
-              // Deteksi apakah DEPOSIT dipilih
+              // Deteksi apakah DEPOSIT dipilih & hitung jumlah dokumen fisik non-deposit
               let hasDeposit = false;
+              let nonDepositCount = 0;
               selectedText.forEach(function(txt) {
                 if (txt.toUpperCase().indexOf('DEPOSIT') !== -1) {
                   hasDeposit = true;
+                } else if (txt !== '') {
+                  nonDepositCount++;
                 }
               });
 
-              // Sinkronisasi nominal deposit
+              // Sinkronisasi nominal deposit (di bawah 4 dokumen pribadi wajib deposit minimal 700.000)
               const $depInput = $('#create_jumlah_deposit');
               if ($depInput.length) {
                 if (!isPribadi) {
                   $depInput.val(0);
-                } else if (hasDeposit && parseInt($depInput.val() || 0) === 0) {
-                  $depInput.val(700000);
-                } else if (!hasDeposit && parseInt($depInput.val() || 0) === 700000) {
+                } else if (hasDeposit || nonDepositCount < 4) {
+                  if (parseInt($depInput.val() || 0, 10) <= 0) {
+                    $depInput.val(700000);
+                  }
+                } else if (nonDepositCount >= 4 && !hasDeposit && parseInt($depInput.val() || 0, 10) === 700000) {
                   $depInput.val(0);
                 }
               }

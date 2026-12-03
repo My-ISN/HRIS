@@ -2933,17 +2933,43 @@
                 'accessories'       => $post['accessories_json'] ?? '[]',
                 'laptop_cadangan'   => $post['laptop_cadangan_json'] ?? '[]',
                 'status'            => 'new',
-                // Deposit uang: Perusahaan = 0. Pribadi = nominal dari form jika ada, atau cek jaminan
-                'jumlah_deposit'    => ($post['jenis_sewa'] === 'perusahaan') 
-                                        ? 0 
-                                        : (isset($post['jumlah_deposit']) && $post['jumlah_deposit'] !== ''
-                                            ? (int)$post['jumlah_deposit']
-                                            : ((function() use ($jaminan) {
-                                                foreach ((array)$jaminan as $j) {
-                                                    if (stripos((string)$j, 'deposit') !== false) return 700000;
+                // Deposit uang: Perusahaan = 0. Pribadi: < 4 dokumen non-deposit wajib deposit minimal standar (700.000)
+                'jumlah_deposit'    => ($post['jenis_sewa'] === 'perusahaan')
+                                        ? 0
+                                        : (function() use ($post, $jaminan, $db) {
+                                            $depVal = (isset($post['jumlah_deposit']) && $post['jumlah_deposit'] !== '') ? (int)$post['jumlah_deposit'] : 0;
+                                            $nonDepCount = 0;
+                                            $hasDepTag   = false;
+                                            $idsToCheck  = [];
+                                            foreach ((array)$jaminan as $j) {
+                                                $js = trim((string)$j);
+                                                if ($js === '') continue;
+                                                if (stripos($js, 'deposit') !== false || $js === '212') {
+                                                    $hasDepTag = true;
+                                                } elseif (ctype_digit($js)) {
+                                                    $idsToCheck[] = (int)$js;
+                                                } else {
+                                                    $nonDepCount++;
                                                 }
-                                                return 0;
-                                            })())),
+                                            }
+                                            if (!empty($idsToCheck)) {
+                                                $cRows = $db->table('ci_erp_constants')->select('constants_id, category_name')->whereIn('constants_id', $idsToCheck)->get()->getResultArray();
+                                                $cMap = [];
+                                                foreach ($cRows as $cr) { $cMap[(int)$cr['constants_id']] = (string)$cr['category_name']; }
+                                                foreach ($idsToCheck as $cid) {
+                                                    $cname = $cMap[$cid] ?? '';
+                                                    if ($cname !== '' && stripos($cname, 'deposit') !== false) {
+                                                        $hasDepTag = true;
+                                                    } else {
+                                                        $nonDepCount++;
+                                                    }
+                                                }
+                                            }
+                                            if (($hasDepTag || $nonDepCount < 4) && $depVal <= 0) {
+                                                return function_exists('get_rental_deposit_standar') ? get_rental_deposit_standar(2) : 700000;
+                                            }
+                                            return max(0, $depVal);
+                                        })(),
                 'rak'               => (function() {
                     try {
                         $db = \Config\Database::connect();
