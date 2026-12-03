@@ -3,11 +3,9 @@
    CV ISTANA KOMPUTER (ISKOM) - Universal Mobile Compatibility
    ========================================================================== */
 
-/* 1. Global Viewport & Container Reset */
+/* 1. Global Viewport & Container Reset (overflow-x: clip agar tidak membuat scroll container baru & scroll tetap mulus) */
 html, body {
-  overflow-x: hidden !important;
-  max-width: 100vw !important;
-  width: 100% !important;
+  overflow-x: clip !important;
   -webkit-text-size-adjust: 100%;
 }
 

@@ -1202,10 +1202,14 @@ if ($is_company) {
       }, 350);
     });
 
-    // Simpan juga secara berkala saat user melakukan scroll manual
+    // Simpan juga secara berkala (debounced) saat user melakukan scroll manual
     if (container) {
+      let _sbScrollTimer = null;
       container.addEventListener('scroll', function() {
-        localStorage.setItem('sidebar_scroll_position', container.scrollTop);
+        clearTimeout(_sbScrollTimer);
+        _sbScrollTimer = setTimeout(function() {
+          localStorage.setItem('sidebar_scroll_position', container.scrollTop);
+        }, 150);
       }, { passive: true });
     }
   });
