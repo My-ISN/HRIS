@@ -5956,5 +5956,86 @@
             return $this->response->setJSON(['success' => false, 'message' => 'Server error: ' . $e->getMessage() . ' (line ' . $e->getLine() . ')']);
         }
     }
+
+    /**
+     * POST erp/rentals/block-renter/{rental_id}
+     * Memblokir penyewa agar admin tahu penyewa tidak boleh diproses (#6026).
+     */
+    public function blockRenter($rental_id = 0)
+    {
+        $session = \Config\Services::session();
+        $usession = $session->get('sup_username');
+        if (!$usession) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Sesi berakhir.']);
+        }
+
+        $rentalId = (int) $rental_id;
+        $alasan   = trim((string) ($this->request->getPost('alasan') ?? ''));
+        $db       = \Config\Database::connect();
+
+        $db->query("CREATE TABLE IF NOT EXISTS ci_rental_blacklist (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            rental_id INT DEFAULT 0,
+            nama VARCHAR(191) NOT NULL,
+            nik VARCHAR(64) DEFAULT '',
+            whatsapp VARCHAR(50) DEFAULT '',
+            alasan TEXT DEFAULT NULL,
+            blocked_by INT DEFAULT 0,
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_wa (whatsapp),
+            INDEX idx_nik (nik),
+            INDEX idx_active (is_active)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        $rental = $db->table('ci_rentals')->where('rental_id', $rentalId)->get()->getRowArray();
+        if (!$rental) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Data sewa tidak ditemukan.', 'csrf_hash' => csrf_hash()]);
+        }
+
+        $nama = trim((string) ($rental['nama_pribadi'] ?: ($rental['nama_perusahaan'] ?: 'Pelanggan')));
+        $nik  = trim((string) ($rental['nik_pribadi'] ?? ''));
+        $wa   = preg_replace('/\D/', '', (string) ($rental['whatsapp'] ?? ''));
+
+        $db->table('ci_rental_blacklist')->insert([
+            'rental_id'  => $rentalId,
+            'nama'       => $nama,
+            'nik'        => $nik,
+            'whatsapp'   => $wa,
+            'alasan'     => $alasan !== '' ? $alasan : 'Diblokir oleh admin dari Rent Plan',
+            'blocked_by' => (int) ($usession['sup_user_id'] ?? 0),
+            'is_active'  => 1,
+        ]);
+
+        return $this->response->setJSON([
+            'success'   => true,
+            'message'   => "Penyewa {$nama} berhasil diblokir.",
+            'csrf_hash' => csrf_hash(),
+        ]);
+    }
+
+    /**
+     * POST erp/rentals/unblock-renter/{blacklist_id}
+     * Membuka blokir penyewa dari daftar blacklist (#6026).
+     */
+    public function unblockRenter($blacklist_id = 0)
+    {
+        $session = \Config\Services::session();
+        if (!$session->get('sup_username')) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Sesi berakhir.']);
+        }
+
+        $id = (int) $blacklist_id;
+        $db = \Config\Database::connect();
+        if ($db->tableExists('ci_rental_blacklist')) {
+            $db->table('ci_rental_blacklist')->where('id', $id)->update(['is_active' => 0]);
+        }
+
+        return $this->response->setJSON([
+            'success'   => true,
+            'message'   => 'Blokir penyewa berhasil dibuka.',
+            'csrf_hash' => csrf_hash(),
+        ]);
+    }
 }
 

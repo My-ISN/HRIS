@@ -175,6 +175,133 @@ if (!function_exists('renderQuickPayBadge')) {
     }
 }
 
+if (!function_exists('renderPendingVerificationBar')) {
+    /**
+     * Hitung skor verifikasi data penyewa Pending (1-100) untuk meminimalkan input asal (#6028).
+     */
+    function renderPendingVerificationBar(array $r): string {
+        $score  = 0;
+        $issues = [];
+
+        $nama = trim((string)($r['nama_pribadi'] ?: ($r['nama_perusahaan'] ?? '')));
+        if (mb_strlen($nama) >= 3 && preg_match('/[a-zA-Z]{3,}/', $nama)) {
+            $score += 10;
+        } else {
+            $issues[] = 'Nama tidak valid/terlalu pendek';
+        }
+
+        $jenis = strtolower((string)($r['jenis_sewa'] ?? 'pribadi'));
+        $nik   = preg_replace('/\D/', '', (string)($r['nik_pribadi'] ?? ''));
+        if ($jenis === 'perusahaan') {
+            $npwp = preg_replace('/\D/', '', (string)($r['npwp'] ?? $nik));
+            if (strlen($npwp) >= 10 && !preg_match('/^(\d)\1{7,}$/', $npwp)) {
+                $score += 15;
+            } else {
+                $issues[] = 'NPWP/identitas perusahaan lemah';
+            }
+        } else {
+            if (strlen($nik) === 16 && !preg_match('/^(\d)\1{10,}$/', $nik)) {
+                $score += 15;
+            } else {
+                $issues[] = 'NIK belum 16 digit valid';
+            }
+        }
+
+        $wa = preg_replace('/\D/', '', (string)($r['whatsapp'] ?? ''));
+        if (strlen($wa) >= 10 && strlen($wa) <= 15 && !preg_match('/^(\d)\1{6,}$/', $wa)) {
+            $score += 15;
+        } else {
+            $issues[] = 'No. WA tidak valid';
+        }
+
+        $emg = preg_replace('/\D/', '', (string)($r['emergency_contact_number'] ?? ''));
+        if (strlen($emg) >= 10 && strlen($emg) <= 15 && !preg_match('/^(\d)\1{6,}$/', $emg) && $emg !== $wa) {
+            $score += 15;
+        } else {
+            $issues[] = ($emg !== '' && $emg === $wa) ? 'HP darurat sama dengan WA' : 'HP darurat belum valid';
+        }
+
+        $dom = trim((string)($r['domisili'] ?? ''));
+        $prov = trim((string)($r['provinsi_ktp'] ?? ''));
+        $kab  = trim((string)($r['kabupaten_ktp'] ?? ''));
+        if (mb_strlen($dom) >= 10 && ($prov !== '' || $kab !== '')) {
+            $score += 15;
+        } else {
+            $issues[] = 'Alamat domisili/KTP kurang lengkap';
+        }
+
+        $uploadBase = FCPATH . 'uploads/rentals/';
+        $ktpFile = trim((string)($r['file_ktp'] ?? ''));
+        $ktpPath = $ktpFile !== '' ? $uploadBase . $ktpFile : '';
+        if ($ktpFile !== '' && is_file($ktpPath) && filesize($ktpPath) >= 15360) {
+            $score += 15;
+        } else {
+            $issues[] = $ktpFile === '' ? 'KTP belum diupload' : 'Dokumen KTP terlalu kecil/asal (<15KB)';
+        }
+
+        $validExtraDocs = 0;
+        foreach (['foto_jaminan1', 'foto_jaminan2', 'foto_jaminan3', 'foto_jaminan4'] as $col) {
+            $fn = trim((string)($r[$col] ?? ''));
+            if ($fn !== '' && is_file($uploadBase . $fn) && filesize($uploadBase . $fn) >= 15360) {
+                $validExtraDocs++;
+            }
+        }
+        if ($validExtraDocs >= 2) {
+            $score += 15;
+        } elseif ($validExtraDocs === 1) {
+            $score += 8;
+            $issues[] = 'Dokumen jaminan baru 1 valid';
+        } else {
+            $issues[] = 'Dokumen jaminan kosong/asal (<15KB)';
+        }
+
+        $score = max(1, min(100, $score));
+        if ($score >= 80) {
+            $color = '#16a34a'; $bg = '#dcfce7'; $lbl = 'Kuat';
+        } elseif ($score >= 50) {
+            $color = '#d97706'; $bg = '#fef3c7'; $lbl = 'Sedang';
+        } else {
+            $color = '#dc2626'; $bg = '#fee2e2'; $lbl = 'Lemah';
+        }
+
+        $tip = empty($issues) ? 'Semua data & dokumen valid (100/100)' : ('Perlu cek: ' . implode(', ', $issues));
+        return '<div class="mt-1" title="' . esc($tip) . '" style="max-width:170px;cursor:help;">'
+            . '<div class="d-flex justify-content-between align-items-center" style="font-size:9.5px;font-weight:700;color:' . $color . ';margin-bottom:2px;">'
+            . '<span>Verifikasi: ' . $lbl . '</span><span>' . $score . '/100</span>'
+            . '</div>'
+            . '<div style="height:5px;background:#e2e8f0;border-radius:99px;overflow:hidden;">'
+            . '<div style="width:' . $score . '%;height:100%;background:' . $color . ';border-radius:99px;"></div>'
+            . '</div>'
+            . '</div>';
+    }
+}
+
+$blocked_list    = [];
+$blocked_wa_map  = [];
+$blocked_nik_map = [];
+try {
+    $db_blk = \Config\Database::connect();
+    if ($db_blk->tableExists('ci_rental_blacklist')) {
+        $blocked_list = $db_blk->table('ci_rental_blacklist')->where('is_active', 1)->orderBy('id', 'DESC')->get()->getResultArray() ?: [];
+        foreach ($blocked_list as $bl) {
+            $bWa = preg_replace('/\D/', '', (string)($bl['whatsapp'] ?? ''));
+            $bNik = trim((string)($bl['nik'] ?? ''));
+            if ($bWa !== '') $blocked_wa_map[$bWa] = $bl;
+            if ($bNik !== '') $blocked_nik_map[$bNik] = $bl;
+        }
+    }
+} catch (\Throwable $e) {}
+
+if (!function_exists('isRentalBlocked')) {
+    function isRentalBlocked(array $r, array $waMap, array $nikMap): ?array {
+        $wa = preg_replace('/\D/', '', (string)($r['whatsapp'] ?? ''));
+        if ($wa !== '' && isset($waMap[$wa])) return $waMap[$wa];
+        $nik = trim((string)($r['nik_pribadi'] ?? ''));
+        if ($nik !== '' && isset($nikMap[$nik])) return $nikMap[$nik];
+        return null;
+    }
+}
+
 // Get date range & search parameters
 $request = \Config\Services::request();
 $start_date = isset($start_date) ? $start_date : $request->getGet('start_date');
@@ -1832,6 +1959,14 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
               <?php endif; ?>
             </a>
           </li>
+          <li class="nav-item">
+            <a class="nav-link" id="tab-blocked-tab" data-toggle="tab" href="#tab-blocked" role="tab" style="color:#dc2626;">
+              <i class="fas fa-ban mr-1"></i> Diblokir
+              <?php if (!empty($blocked_list)): ?>
+              <span class="badge badge-danger ml-1"><?= count($blocked_list) ?></span>
+              <?php endif; ?>
+            </a>
+          </li>
 
           <?php endif; ?>
         </ul>
@@ -1945,7 +2080,8 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                   </div>
                   <!-- Info -->
                   <div style="min-width:0;flex:1;">
-                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px;"><?= $client_name ?><?= renderPinnedBadge($r['created_at'] ?? '', !empty($r['is_extend'])) ?></div>
+                    <?php $blk_r = isRentalBlocked($r, $blocked_wa_map, $blocked_nik_map); ?>
+                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px;"><?= $client_name ?><?= renderPinnedBadge($r['created_at'] ?? '', !empty($r['is_extend'])) ?><?php if ($blk_r): ?> <span class="badge badge-danger" style="font-size:9px;" title="Diblokir: <?= esc($blk_r['alasan'] ?? '') ?>">DIBLOKIR</span><?php endif; ?></div>
                     <div class="d-flex flex-wrap mt-1" style="gap:4px;align-items:center;">
                       <!-- Jenis sewa pill -->
                       <span style="background:<?= $jenisBg ?>;color:<?= $jenisColor ?>;font-size:9px;padding:1px 7px;border-radius:99px;font-weight:600;letter-spacing:.3px;">
@@ -2016,6 +2152,9 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                      class="tbl-action-btn btn-detail" title="Detail">
                     <i class="fas fa-eye"></i>
                   </a>
+                  <button type="button" class="tbl-action-btn btn-block-renter" data-id="<?= $r['rental_id'] ?>" data-name="<?= esc($client_name) ?>" title="Blokir Orang Ini" style="background:#fff1f2;color:#e11d48;border-color:#fecdd3;">
+                    <i class="fas fa-ban"></i>
+                  </button>
                   <?php if ($_canDel): ?>
                   <button class="delete-rental tbl-action-btn btn-delete" data-id="<?= $r['rental_id'] ?>" title="Hapus">
                     <i class="fas fa-trash-alt"></i>
@@ -2467,12 +2606,14 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     <?php endif; ?>
                   </div>
                   <div>
-                    <div style="font-weight:600;font-size:13px;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?= $cname ?><?= renderPinnedBadge($r['created_at'] ?? '', !empty($r['is_extend'])) ?></div>
+                    <?php $blk_x = isRentalBlocked($r, $blocked_wa_map, $blocked_nik_map); ?>
+                    <div style="font-weight:600;font-size:13px;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?= $cname ?><?= renderPinnedBadge($r['created_at'] ?? '', !empty($r['is_extend'])) ?><?php if ($blk_x): ?> <span class="badge badge-danger" style="font-size:9px;" title="Diblokir: <?= esc($blk_x['alasan'] ?? '') ?>">DIBLOKIR</span><?php endif; ?></div>
                     <div class="d-flex flex-wrap mt-1" style="gap:3px;">
                       <span style="font-size:10px;color:#94a3b8;"><?= $jenis_x === 'perusahaan' ? '🏢 Perusahaan' : '👤 Pribadi' ?></span>
                       <?php if ($denda_x === 'yes'): ?><span style="font-size:10px;color:#ef4444;">⚠ Denda</span><?php endif; ?>
                       <?php if ($rak_x > 0): ?><span style="font-size:10px;color:#0369a1;background:#e0f2fe;padding:1px 6px;border-radius:99px;font-weight:600;">Rak <?= $rak_x ?></span><?php endif; ?>
                     </div>
+                    <?= renderPendingVerificationBar($r) ?>
                   </div>
                 </div>
               </td>
@@ -2516,6 +2657,9 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                      class="tbl-action-btn btn-detail" title="Detail">
                     <i class="fas fa-eye"></i>
                   </a>
+                  <button type="button" class="tbl-action-btn btn-block-renter" data-id="<?= $r['rental_id'] ?>" data-name="<?= esc($cname) ?>" title="Blokir Orang Ini" style="background:#fff1f2;color:#e11d48;border-color:#fecdd3;">
+                    <i class="fas fa-ban"></i>
+                  </button>
                   <?php if ($_canDel): ?>
                   <button class="delete-rental tbl-action-btn btn-delete" data-id="<?= $r['rental_id'] ?>" title="Hapus">
                     <i class="fas fa-trash-alt"></i>
@@ -2985,6 +3129,9 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                      class="tbl-action-btn btn-detail" title="Detail">
                     <i class="fas fa-eye"></i>
                   </a>
+                  <button type="button" class="tbl-action-btn btn-block-renter" data-id="<?= $r['rental_id'] ?>" data-name="<?= esc($client_name) ?>" title="Blokir Orang Ini" style="background:#fff1f2;color:#e11d48;border-color:#fecdd3;">
+                    <i class="fas fa-ban"></i>
+                  </button>
                   <?php if ($_canDel): ?>
                   <button class="delete-rental tbl-action-btn btn-delete" data-id="<?= $r['rental_id'] ?>" title="Hapus">
                     <i class="fas fa-trash-alt"></i>
@@ -3482,6 +3629,9 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                      class="tbl-action-btn btn-detail" title="Detail">
                     <i class="fas fa-eye"></i>
                   </a>
+                  <button type="button" class="tbl-action-btn btn-block-renter" data-id="<?= $r['rental_id'] ?>" data-name="<?= esc($client_name) ?>" title="Blokir Orang Ini" style="background:#fff1f2;color:#e11d48;border-color:#fecdd3;">
+                    <i class="fas fa-ban"></i>
+                  </button>
                   <?php if ($_canDel): ?>
                   <button class="delete-rental tbl-action-btn btn-delete" data-id="<?= $r['rental_id'] ?>" title="Hapus">
                     <i class="fas fa-trash-alt"></i>
@@ -4272,6 +4422,50 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
               </table>
             </div>
           </div><!-- end tab-point -->
+
+          <!-- TAB DIBLOKIR (#6026) -->
+          <div class="tab-pane fade" id="tab-blocked" role="tabpanel">
+            <div class="alert alert-danger d-flex align-items-center mb-3" style="border-radius:10px;font-size:12.5px;">
+              <i class="fas fa-ban mr-2"></i>
+              <span>Daftar penyewa yang <strong>diblokir</strong> agar tidak diproses oleh admin saat pengajuan sewa baru.</span>
+            </div>
+            <div class="box-datatable table-responsive">
+              <table class="rental-table" style="width:100%">
+                <thead style="background:linear-gradient(135deg,#fff1f2,#ffe4e6);">
+                  <tr>
+                    <th style="width:44px;padding:12px;text-align:center;color:#be123c;font-size:10px;font-weight:700;text-transform:uppercase;">#</th>
+                    <th style="padding:12px;color:#be123c;font-size:10px;font-weight:700;text-transform:uppercase;">Nama Penyewa</th>
+                    <th style="padding:12px;color:#be123c;font-size:10px;font-weight:700;text-transform:uppercase;">NIK</th>
+                    <th style="padding:12px;color:#be123c;font-size:10px;font-weight:700;text-transform:uppercase;">No. WhatsApp</th>
+                    <th style="padding:12px;color:#be123c;font-size:10px;font-weight:700;text-transform:uppercase;">Alasan Blokir</th>
+                    <th style="padding:12px;color:#be123c;font-size:10px;font-weight:700;text-transform:uppercase;">Tanggal</th>
+                    <th style="padding:12px;color:#be123c;font-size:10px;font-weight:700;text-transform:uppercase;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <?php if (empty($blocked_list)): ?>
+                  <tr>
+                    <td colspan="7" class="text-center text-muted py-4">Belum ada penyewa yang diblokir.</td>
+                  </tr>
+                  <?php else: $no_blk = 1; foreach ($blocked_list as $bl): ?>
+                  <tr>
+                    <td class="text-center"><?= $no_blk++ ?></td>
+                    <td><strong><?= esc($bl['nama']) ?></strong></td>
+                    <td style="font-family:monospace;font-size:12px;"><?= esc($bl['nik'] ?: '-') ?></td>
+                    <td style="font-family:monospace;font-size:12px;"><?= esc($bl['whatsapp'] ?: '-') ?></td>
+                    <td><?= esc($bl['alasan'] ?: '-') ?></td>
+                    <td style="font-size:12px;color:#64748b;"><?= !empty($bl['created_at']) ? date('d/m/Y H:i', strtotime($bl['created_at'])) : '-' ?></td>
+                    <td>
+                      <button type="button" class="btn btn-sm btn-outline-success btn-unblock-renter" data-id="<?= (int)$bl['id'] ?>" data-name="<?= esc($bl['nama']) ?>">
+                        <i class="fas fa-unlock mr-1"></i>Buka Blokir
+                      </button>
+                    </td>
+                  </tr>
+                  <?php endforeach; endif; ?>
+                </tbody>
+              </table>
+            </div>
+          </div><!-- end tab-blocked -->
           <?php endif; ?>
 
 
@@ -5651,4 +5845,64 @@ function submitQuickPayStatus() {
     $save.prop('disabled', false).html(origHtml);
   });
 }
+
+$(document).on('click', '.btn-block-renter', function(e) {
+  e.preventDefault();
+  var id = $(this).data('id');
+  var name = $(this).data('name') || 'penyewa ini';
+  Swal.fire({
+    title: 'Blokir ' + name + '?',
+    text: 'Penyewa yang diblokir akan ditandai merah dan masuk tab Diblokir agar tidak diproses admin.',
+    input: 'text',
+    inputPlaceholder: 'Alasan blokir (mis. data palsu / bermasalah)...',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Ya, Blokir!',
+    cancelButtonText: 'Batal',
+    confirmButtonColor: '#e11d48'
+  }).then(function(res) {
+    if (!res.isConfirmed) return;
+    var csrfName = '<?= csrf_token() ?>';
+    var csrfHash = $('input[name="' + csrfName + '"]').val() || '<?= csrf_hash() ?>';
+    var payload = { alasan: res.value || '' };
+    payload[csrfName] = csrfHash;
+    $.post('<?= site_url("erp/rentals/block-renter/") ?>' + id, payload, function(r) {
+      if (r && r.csrf_hash) $('input[name="' + csrfName + '"]').val(r.csrf_hash);
+      if (r && r.success) {
+        toastr.success(r.message || 'Penyewa diblokir.');
+        setTimeout(function() { location.reload(); }, 500);
+      } else {
+        toastr.error((r && r.message) || 'Gagal memblokir penyewa.');
+      }
+    }, 'json').fail(function() { toastr.error('Gagal terhubung ke server.'); });
+  });
+});
+
+$(document).on('click', '.btn-unblock-renter', function(e) {
+  e.preventDefault();
+  var id = $(this).data('id');
+  var name = $(this).data('name') || 'penyewa ini';
+  Swal.fire({
+    title: 'Buka blokir ' + name + '?',
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonText: 'Ya, Buka Blokir',
+    cancelButtonText: 'Batal'
+  }).then(function(res) {
+    if (!res.isConfirmed) return;
+    var csrfName = '<?= csrf_token() ?>';
+    var csrfHash = $('input[name="' + csrfName + '"]').val() || '<?= csrf_hash() ?>';
+    var payload = {};
+    payload[csrfName] = csrfHash;
+    $.post('<?= site_url("erp/rentals/unblock-renter/") ?>' + id, payload, function(r) {
+      if (r && r.csrf_hash) $('input[name="' + csrfName + '"]').val(r.csrf_hash);
+      if (r && r.success) {
+        toastr.success(r.message || 'Blokir dibuka.');
+        setTimeout(function() { location.reload(); }, 500);
+      } else {
+        toastr.error((r && r.message) || 'Gagal membuka blokir.');
+      }
+    }, 'json').fail(function() { toastr.error('Gagal terhubung ke server.'); });
+  });
+});
 </script>

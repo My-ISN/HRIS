@@ -1208,7 +1208,7 @@ $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
     });
   });
 
-  // ── HANDLER: SETUJUI & TRANSFER FLIP KOMISI REFERRAL ──────
+  // ── HANDLER: SETUJUI KOMISI REFERRAL (MANUAL / FLIP) ──────
   $(document).on('click', '.btn-acc-payout', function(e) {
     e.preventDefault();
     var id = $(this).data('id');
@@ -1218,16 +1218,20 @@ $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
     var $btn = $(this);
 
     Swal.fire({
-      title: "Setujui & Transfer Flip?",
-      html: "Sistem akan langsung mengeksekusi transfer dana sebesar <b>Rp " + amount + "</b> ke rekening <b>" + bank + " a.n. " + holder + "</b> via Flip API Disbursement.",
-      icon: "warning",
+      title: "Setujui Pencairan Komisi?",
+      html: "Nominal: <b>Rp " + amount + "</b><br>Rekening: <b>" + bank + " a.n. " + holder + "</b><br><br>Pilih metode pencairan:",
+      icon: "question",
       showCancelButton: true,
-      confirmButtonText: "Ya, Transfer Sekarang!",
+      showDenyButton: true,
+      confirmButtonText: "ACC Manual / Cash (Tanpa Flip)",
+      denyButtonText: "ACC & Transfer Flip",
       cancelButtonText: "Batal",
-      confirmButtonColor: "#28a745"
+      confirmButtonColor: "#28a745",
+      denyButtonColor: "#0284c7"
     }).then((result) => {
-      if (!result.isConfirmed) return;
-      $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i> Mentransfer...');
+      if (!result.isConfirmed && !result.isDenied) return;
+      var method = result.isDenied ? 'flip' : 'manual';
+      $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i> Memproses...');
 
       $.ajax({
         url: '<?= site_url("erp/referrals/approve_payout") ?>',
@@ -1235,21 +1239,22 @@ $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
         dataType: 'json',
         data: {
           payout_id: id,
+          method: method,
           '<?= csrf_token() ?>': $('input[name="<?= csrf_token() ?>"]').val() || ''
         },
         success: function(res) {
           if (res.csrf_hash) $('input[name="<?= csrf_token() ?>"]').val(res.csrf_hash);
           if (res.error) {
             toastr.error(res.error);
-            $btn.prop('disabled', false).html('<i class="feather icon-check mr-1"></i> Transfer Flip');
+            $btn.prop('disabled', false).html('<i class="feather icon-check mr-1"></i> Setujui');
           } else {
-            toastr.success(res.result || 'Transfer berhasil dieksekusi via Flip!');
+            toastr.success(res.result || 'Pencairan komisi berhasil disetujui!');
             handleRowRemoval('#row_payout_' + id, 'payout');
           }
         },
         error: function() {
           toastr.error('Terjadi kesalahan koneksi.');
-          $btn.prop('disabled', false).html('<i class="feather icon-check mr-1"></i> Transfer Flip');
+          $btn.prop('disabled', false).html('<i class="feather icon-check mr-1"></i> Setujui');
         }
       });
     });

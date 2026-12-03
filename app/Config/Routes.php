@@ -1060,6 +1060,8 @@ $routes->get('erp/rentals/kwitansi/(:num)', 'RentalController::kwitansi/$1', ['n
 $routes->get('erp/invoices/download-pdf/(:any)', 'Invoices::download_pdf/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/detail/(:num)', 'RentalController::detail/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/delete/(:num)', 'RentalController::deleteRental/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rentals/block-renter/(:num)', 'RentalController::blockRenter/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rentals/unblock-renter/(:num)', 'RentalController::unblockRenter/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/return-deposit/(:num)', 'RentalController::returnDeposit/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/upload-foto-pengembalian/(:num)', 'RentalController::upload_foto_pengembalian/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/upload-foto-gudang/(:num)',       'RentalController::upload_foto_gudang/$1',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

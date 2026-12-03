@@ -1201,6 +1201,47 @@ class Referrals extends BaseController
             return $this->response->setJSON($Return);
         }
 
+        $method = strtolower(trim((string)($this->request->getPost('method') ?? 'flip')));
+        if (!in_array($method, ['flip', 'manual'], true)) {
+            $method = 'flip';
+        }
+
+        // Jika ACC Manual / Cash (tanpa Flip)
+        if ($method === 'manual') {
+            $affected = $this->db->table('ci_commission_payouts')
+                ->where('id', $payoutId)
+                ->where('status', 'pending')
+                ->update([
+                    'status'       => 'success',
+                    'processed_at' => date('Y-m-d H:i:s'),
+                    'processed_by' => $userId,
+                    'notes'        => 'Disetujui & dicairkan manual / cash (tanpa Flip) oleh Admin.',
+                    'updated_at'   => date('Y-m-d H:i:s'),
+                ]);
+            if (!$affected || $this->db->affectedRows() === 0) {
+                $Return['error'] = 'Pengajuan penarikan ini sudah atau sedang diproses oleh permintaan lain.';
+                return $this->response->setJSON($Return);
+            }
+
+            // Tandai komisi referral terkait sudah lunas agar tidak bisa diajukan penarikan ulang
+            $refCodeStr = (string)($refRow['referral_code'] ?? '');
+            $updBuilder = $this->db->table('ci_client_referrals')
+                ->whereIn('commission_status', ['pending', 'ready']);
+            if ($payoutRefId > 0 && $refCodeStr !== '') {
+                $updBuilder->groupStart()
+                    ->where('referrer_id', $payoutRefId)
+                    ->orWhere('referral_code', $refCodeStr)
+                    ->groupEnd();
+            } else {
+                $updBuilder->where('referrer_id', $payoutRefId);
+            }
+            $updBuilder->update(['commission_status' => 'paid']);
+
+            $Return['result']    = 'Pencairan komisi sebesar Rp ' . number_format((float)$payout['amount'], 0, ',', '.') . ' berhasil disetujui (Manual / Cash).';
+            $Return['csrf_hash'] = csrf_hash();
+            return $this->response->setJSON($Return);
+        }
+
         // Transisi status atomik untuk mencegah race condition / double transfer
         $affected = $this->db->table('ci_commission_payouts')
             ->where('id', $payoutId)
@@ -1301,11 +1342,19 @@ class Referrals extends BaseController
             'notes'            => 'Transfer berhasil dieksekusi via Flip. ID: ' . $flipResponse->id
         ]);
 
-        // Tandai referal terkait jadi paid
-        $this->db->table('ci_client_referrals')
-            ->where('referrer_id', $payout['referrer_id'])
-            ->where('commission_status', 'ready')
-            ->update(['commission_status' => 'paid']);
+        // Tandai referal terkait jadi paid agar tidak bisa diajukan penarikan ulang
+        $refCodeStr = (string)($refRow['referral_code'] ?? '');
+        $updBuilder = $this->db->table('ci_client_referrals')
+            ->whereIn('commission_status', ['pending', 'ready']);
+        if ($payoutRefId > 0 && $refCodeStr !== '') {
+            $updBuilder->groupStart()
+                ->where('referrer_id', $payoutRefId)
+                ->orWhere('referral_code', $refCodeStr)
+                ->groupEnd();
+        } else {
+            $updBuilder->where('referrer_id', $payout['referrer_id']);
+        }
+        $updBuilder->update(['commission_status' => 'paid']);
 
         $Return['result']    = 'Transfer dana komisi sebesar Rp ' . number_format($payout['amount'], 0, ',', '.') . ' berhasil disetujui dan dieksekusi via Flip!';
         $Return['csrf_hash'] = csrf_hash();
