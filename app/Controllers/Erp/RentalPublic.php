@@ -303,9 +303,8 @@ class RentalPublic extends BaseController
             ]);
         }
 
-        // Skema Jaminan & Nilai Deposit
+        // Skema Jaminan & Nilai Deposit (wajib ditentukan server berdasarkan skema, abaikan manipulasi deposit_uang dari client)
         $skemaJaminan = trim($request->getPost('skema_jaminan') ?? 'deposit_2dok');
-        $depositPost  = $request->getPost('deposit_uang');
 
         $depositKtpVal = get_rental_deposit_ktp(2);
         $depositStdVal = get_rental_deposit_standar(2);
@@ -323,10 +322,6 @@ class RentalPublic extends BaseController
             $requiredDocs   = 2;
         }
 
-        if ($depositPost !== null && is_numeric($depositPost)) {
-            $DEPOSIT_AMOUNT = (int)$depositPost;
-        }
-
         // Validation of deposit bank account (hanya jika ada deposit uang > 0)
         $namaBank = trim($request->getPost('nama_bank') ?? '');
         $nomorRek = trim($request->getPost('nomor_rekening') ?? '');
@@ -339,18 +334,18 @@ class RentalPublic extends BaseController
             ]);
         }
 
-        // Validation of guarantees count
+        // Validation of guarantees count (unik, tidak boleh duplikat)
         $jaminan_arr = json_decode($request->getPost('jaminan_types_json') ?? '[]', true) ?: [];
-        $jaminan_arr = array_values(array_filter($jaminan_arr, function($v) {
-            return stripos($v, 'deposit') === false;
-        }));
+        $jaminan_arr = array_values(array_unique(array_filter(array_map('trim', $jaminan_arr), function($v) {
+            return $v !== '' && stripos($v, 'deposit') === false;
+        })));
 
         if ($requiredDocs > 0 && count($jaminan_arr) !== $requiredDocs) {
             ob_clean();
             return $this->response->setJSON([
                 'success' => false,
                 'message' => $requiredDocs === 4
-                    ? 'Skema Tanpa Deposit wajib melampirkan tepat 4 dokumen jaminan asli.'
+                    ? 'Skema Tanpa Deposit wajib melampirkan tepat 4 dokumen jaminan asli yang berbeda.'
                     : 'Skema Deposit Rp 700.000 wajib melampirkan tepat 2 jaminan tambahan.'
             ]);
         }
@@ -360,11 +355,11 @@ class RentalPublic extends BaseController
             foreach ($jaminan_arr as $val) {
                 $slug = preg_replace('/[^a-z0-9]/', '_', strtolower($val));
                 $file = $this->request->getFile('jaminan_doc_' . $slug);
-                if (!$file || !$file->isValid()) {
+                if (!$file || !$file->isValid() || $file->getSize() <= 0) {
                     ob_clean();
                     return $this->response->setJSON([
                         'success' => false,
-                        'message' => 'Harap upload dokumen untuk jaminan: ' . $val
+                        'message' => 'Harap upload dokumen yang valid untuk jaminan: ' . $val
                     ]);
                 }
             }
