@@ -2498,7 +2498,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     ?>
                       <div class="group-item-row" style="align-items:center; justify-content: flex-start;">
                         <div class="tbl-aksi-wrap">
-                          <?= renderQuickPayBadge($r_g, (float) $item_price, (string) $client_name, $_canChangeBayar) ?>
+                          <?= renderQuickPayBadge($r_g, (float) $item_price, (string) $client_key, $_canChangeBayar) ?>
                           <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
                             <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
                           <?php endif; ?>
@@ -2978,7 +2978,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     ?>
                       <div class="group-item-row" style="align-items:center; justify-content: flex-start;">
                         <div class="tbl-aksi-wrap">
-                          <?= renderQuickPayBadge($r_g, (float) $item_price, (string) $cname, $_canChangeBayar) ?>
+                          <?= renderQuickPayBadge($r_g, (float) $item_price, (string) $client_key, $_canChangeBayar) ?>
                           <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
                              class="tbl-action-btn btn-detail" title="Detail">
                             <i class="fas fa-eye"></i>
@@ -3457,7 +3457,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     ?>
                       <div class="group-item-row" style="align-items:center; justify-content: flex-start;">
                         <div class="tbl-aksi-wrap">
-                          <?= renderQuickPayBadge($r_g, (float) $item_price, (string) $client_name, $_canChangeBayar) ?>
+                          <?= renderQuickPayBadge($r_g, (float) $item_price, (string) $client_key, $_canChangeBayar) ?>
                           <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
                             <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
                           <?php endif; ?>
@@ -3986,7 +3986,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     ?>
                       <div class="group-item-row" style="align-items:center; justify-content: flex-start;">
                         <div class="tbl-aksi-wrap">
-                          <?= renderQuickPayBadge($r_g, (float) $item_price, (string) $client_name, $_canChangeBayar) ?>
+                          <?= renderQuickPayBadge($r_g, (float) $item_price, (string) $client_key, $_canChangeBayar) ?>
                           <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
                             <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
                           <?php endif; ?>
