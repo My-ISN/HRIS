@@ -712,8 +712,8 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 
 
 <!-- Tabs restored, Kanban Board hidden as requested -->
-<div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2 d-flex align-items-center justify-content-between">
-  <ul class="nav nav-tabs step-anchor mb-0">
+<div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
+  <ul class="nav nav-tabs step-anchor">
     <li class="nav-item active"> 
       <a href="<?= site_url('erp/rentals-list'); ?>" class="mb-3 nav-link"> 
         <span class="sw-done-icon feather icon-check-circle"></span> 
@@ -729,26 +729,6 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
         </a> </li>
     <?php } ?>
   </ul>
-  <?php if ($_canIncome): ?>
-  <div class="pr-1 mb-2">
-    <button id="toggleMoneyBtn" type="button"
-      title="Tampilkan / Sembunyikan Nominal"
-      style="width:36px;height:36px;padding:0;border-radius:50%;border:1.5px solid #dee2e6;background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all .2s;color:#6c757d;box-shadow:0 1px 3px rgba(0,0,0,.05);"
-      onmouseover="this.style.background='#f8f9fa';this.style.borderColor='#adb5bd'"
-      onmouseout="this.style.background='#fff';this.style.borderColor='#dee2e6'">
-      <i class="fas fa-eye" id="global-toggle-icon" style="font-size:15px"></i>
-    </button>
-  </div>
-  <script>
-  (function(){
-    var icon = document.getElementById('global-toggle-icon');
-    var hidden = localStorage.getItem('hide_income') === 'true';
-    if (icon) {
-      icon.className = hidden ? 'fas fa-eye-slash' : 'fas fa-eye';
-    }
-  })();
-  </script>
-  <?php endif; ?>
 </div>
 <hr class="border-light m-0 mb-3">
 
@@ -814,10 +794,28 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
       <div>
         <div class="d-flex align-items-center justify-content-between mb-2">
           <span class="exp-stat-label" style="text-transform: uppercase; letter-spacing: 0.5px;">Pendapatan (Income)<?= (empty($start_date) && empty($end_date)) ? ' — ' . date('M Y') : ' — Periode Filter' ?></span>
-          <div style="width: 32px; height: 32px; border-radius: 8px; background: #ecfdf5; border: 1px solid #d1fae5; display: flex; align-items: center; justify-content: center; color: #059669; font-size: 13px;">
-            <i class="fas fa-money-bill-wave"></i>
+          <div class="d-flex align-items-center" style="gap: 6px; flex-shrink: 0;">
+            <button id="toggleMoneyBtn" type="button"
+              title="Tampilkan / Sembunyikan Nominal"
+              style="width: 32px; height: 32px; padding: 0; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: #64748b; font-size: 13px; transition: all .15s;"
+              onmouseover="this.style.background='#f8fafc';this.style.borderColor='#cbd5e1'"
+              onmouseout="this.style.background='#fff';this.style.borderColor='#e2e8f0'">
+              <i class="fas fa-eye" id="global-toggle-icon"></i>
+            </button>
+            <div style="width: 32px; height: 32px; border-radius: 8px; background: #ecfdf5; border: 1px solid #d1fae5; display: flex; align-items: center; justify-content: center; color: #059669; font-size: 13px;">
+              <i class="fas fa-money-bill-wave"></i>
+            </div>
           </div>
         </div>
+        <script>
+        (function(){
+          var icon = document.getElementById('global-toggle-icon');
+          var hidden = localStorage.getItem('hide_income') === 'true';
+          if (icon) {
+            icon.className = hidden ? 'fas fa-eye-slash' : 'fas fa-eye';
+          }
+        })();
+        </script>
         <div class="exp-stat-value" id="income-amount-display"
             data-income="Rp <?= number_format($income, 0, ',', '.') ?>"
             style="color: #0f172a; visibility:hidden;">—</div>
