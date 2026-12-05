@@ -712,8 +712,8 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 
 
 <!-- Tabs restored, Kanban Board hidden as requested -->
-<div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
-  <ul class="nav nav-tabs step-anchor">
+<div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2 d-flex align-items-center justify-content-between">
+  <ul class="nav nav-tabs step-anchor mb-0">
     <li class="nav-item active"> 
       <a href="<?= site_url('erp/rentals-list'); ?>" class="mb-3 nav-link"> 
         <span class="sw-done-icon feather icon-check-circle"></span> 
@@ -729,6 +729,26 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
         </a> </li>
     <?php } ?>
   </ul>
+  <?php if ($_canIncome): ?>
+  <div class="pr-1 mb-2">
+    <button id="toggleMoneyBtn" type="button"
+      title="Tampilkan / Sembunyikan Nominal"
+      style="width:36px;height:36px;padding:0;border-radius:50%;border:1.5px solid #dee2e6;background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all .2s;color:#6c757d;box-shadow:0 1px 3px rgba(0,0,0,.05);"
+      onmouseover="this.style.background='#f8f9fa';this.style.borderColor='#adb5bd'"
+      onmouseout="this.style.background='#fff';this.style.borderColor='#dee2e6'">
+      <i class="fas fa-eye" id="global-toggle-icon" style="font-size:15px"></i>
+    </button>
+  </div>
+  <script>
+  (function(){
+    var icon = document.getElementById('global-toggle-icon');
+    var hidden = localStorage.getItem('hide_income') === 'true';
+    if (icon) {
+      icon.className = hidden ? 'fas fa-eye-slash' : 'fas fa-eye';
+    }
+  })();
+  </script>
+  <?php endif; ?>
 </div>
 <hr class="border-light m-0 mb-3">
 
@@ -783,30 +803,6 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 // Responsiveness for summary cards: if both income and laptop stats visible => 4 cards (col-xl-3), if only one visible => 2 cards (col-xl-6)
 $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 col-md-6';
 ?>
-
-<?php if ($_canIncome): ?>
-<!-- Toggle Show/Hide Button -->
-<div class="row mb-3">
-  <div class="col-12 text-right">
-    <button id="toggleMoneyBtn"
-      title="Tampilkan / Sembunyikan Nominal"
-      style="width:36px;height:36px;padding:0;border-radius:50%;border:1.5px solid #dee2e6;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all .2s;color:#6c757d"
-      onmouseover="this.style.background='#f8f9fa';this.style.borderColor='#adb5bd'"
-      onmouseout="this.style.background='transparent';this.style.borderColor='#dee2e6'">
-      <i class="fas fa-eye" id="global-toggle-icon" style="font-size:15px"></i>
-    </button>
-  </div>
-</div>
-<script>
-(function(){
-  var icon = document.getElementById('global-toggle-icon');
-  var hidden = localStorage.getItem('hide_income') === 'true';
-  if (icon) {
-    icon.className = hidden ? 'fas fa-eye-slash' : 'fas fa-eye';
-  }
-})();
-</script>
-<?php endif; ?>
 
 <?php if ($_canIncome || $_canLaptop): ?>
 <!-- Dashboard Summary Cards (.exp-stat-card) -->
