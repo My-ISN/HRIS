@@ -781,7 +781,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 
 <?php
 // Responsiveness for summary cards: if both income and laptop stats visible => 4 cards (col-xl-3), if only one visible => 2 cards (col-xl-6)
-$statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 col-md-6';
+$statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6 mb-2' : 'col-xl-6 col-md-6 mb-2';
 ?>
 
 <?php if ($_canIncome || $_canLaptop): ?>
@@ -789,11 +789,11 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
 <div class="row mb-3">
   <?php if ($_canIncome): ?>
   <!-- Card 1: PENDAPATAN (INCOME) -->
-  <div class="<?= $statCardCol ?> d-flex mb-3 mb-xl-0">
+  <div class="<?= $statCardCol ?> d-flex">
     <div class="exp-stat-card w-100 mb-0 d-flex flex-column justify-content-between">
       <div>
-        <div class="d-flex align-items-center justify-content-between mb-2">
-          <span class="exp-stat-label" style="text-transform: uppercase; letter-spacing: 0.5px;">Pendapatan (Income)<?= (empty($start_date) && empty($end_date)) ? ' — ' . date('M Y') : ' — Periode Filter' ?></span>
+        <div class="d-flex align-items-center justify-content-between mb-2" style="gap: 8px;">
+          <span class="exp-stat-label" style="text-transform: uppercase; letter-spacing: 0.4px; line-height: 1.3;">Pendapatan (Income)<?= (empty($start_date) && empty($end_date)) ? ' — ' . date('M Y') : ' — Periode Filter' ?></span>
           <div class="d-flex align-items-center" style="gap: 6px; flex-shrink: 0;">
             <button id="toggleMoneyBtn" type="button"
               title="Tampilkan / Sembunyikan Nominal"
@@ -862,7 +862,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
   </div>
 
   <!-- Card 2: TOTAL DEPOSIT (BELUM KEMBALI) -->
-  <div class="<?= $statCardCol ?> d-flex mb-3 mb-xl-0">
+  <div class="<?= $statCardCol ?> d-flex">
     <div class="exp-stat-card w-100 mb-0 d-flex flex-column justify-content-between">
       <div>
         <div class="d-flex align-items-center justify-content-between mb-2">
@@ -926,7 +926,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
 
   <?php if ($_canLaptop): ?>
   <!-- Card 3: STATUS UNIT LAPTOP -->
-  <div class="<?= $statCardCol ?> d-flex mb-3 mb-xl-0">
+  <div class="<?= $statCardCol ?> d-flex">
     <div class="exp-stat-card w-100 mb-0 d-flex flex-column justify-content-between">
       <div>
         <div class="d-flex align-items-center justify-content-between mb-2">
@@ -955,7 +955,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
   </div>
 
   <!-- Card 4: CLIENT & TAGIHAN -->
-  <div class="<?= $statCardCol ?> d-flex mb-3 mb-xl-0">
+  <div class="<?= $statCardCol ?> d-flex">
     <div class="exp-stat-card w-100 mb-0 d-flex flex-column justify-content-between">
       <div>
         <div class="d-flex align-items-center justify-content-between mb-2">
@@ -996,7 +996,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
     $stokLabel = $stok == 0 ? 'Habis' : ($stok <= 1 ? 'Hampir Habis' : 'Tersedia');
   ?>
   <div class="col-xl col-md-4 col-sm-6 mb-2 d-flex">
-    <div class="exp-stat-card w-100 d-flex align-items-center justify-content-between" style="padding:14px 18px; gap:12px;">
+    <div class="exp-stat-card w-100 d-flex align-items-center justify-content-between" style="padding:16px 20px; gap:12px;">
       <div style="min-width:0;">
         <div class="exp-stat-label" style="text-transform:uppercase;letter-spacing:.4px;">Unit Laptop</div>
         <div class="text-truncate" title="<?= esc($sl['nama_laptop']) ?>" style="font-size:13px;font-weight:700;color:#0f172a;margin-top:2px;"><?= esc($sl['nama_laptop']) ?></div>
