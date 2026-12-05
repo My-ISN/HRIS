@@ -2206,18 +2206,41 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                     <input class="form-control" placeholder="08xxxxxxxxxx" name="emergency_contact_number" id="edit_emergency_contact_number" type="text" value="<?= esc($rental['emergency_contact_number'] ?? '') ?>" required>
                                                 </div>
                                             </div>
+                                            <?php
+                                                $_depStandarVal = function_exists('get_rental_deposit_standar') ? (int)get_rental_deposit_standar(2) : 700000;
+                                                $_depKtpVal     = function_exists('get_rental_deposit_ktp') ? (int)get_rental_deposit_ktp(2) : 2500000;
+                                                $_curEditDep    = (int)($rental['jumlah_deposit'] ?? 0);
+                                                $_editSkemaInit = 'custom';
+                                                if ($_curEditDep === 0) {
+                                                    $_editSkemaInit = 'tanpa_deposit4';
+                                                } elseif ($_curEditDep === $_depStandarVal) {
+                                                    $_editSkemaInit = 'deposit_2dok';
+                                                } elseif ($_curEditDep === $_depKtpVal) {
+                                                    $_editSkemaInit = 'ktp_deposit25';
+                                                }
+                                            ?>
                                             <div class="col-md-3">
                                                 <div class="form-group mb-0">
                                                     <label>Jaminan Diserahkan</label>
                                                     <select id="jaminan_edit_select" name="jaminan_pribadi[]" class="form-control select2 jaminan-select" multiple>
                                                     </select>
+                                                    <small id="edit_jaminan_hint" class="text-muted" style="font-size: 10.5px;"></small>
                                                 </div>
                                             </div>
-                                            <div class="col-md-3">
+                                            <div class="col-md-3" id="edit_deposit_col" style="<?= ($rental['jenis_sewa'] ?? '') === 'perusahaan' ? 'display:none;' : '' ?>">
+                                                <div class="form-group mb-2">
+                                                    <label for="edit_skema_deposit">Opsi Skema Deposit</label>
+                                                    <select id="edit_skema_deposit" class="form-control form-control-sm">
+                                                        <option value="deposit_2dok" <?= $_editSkemaInit === 'deposit_2dok' ? 'selected' : '' ?>>Deposit Rp <?= number_format($_depStandarVal, 0, ',', '.') ?> + 2 Dokumen</option>
+                                                        <option value="tanpa_deposit4" <?= $_editSkemaInit === 'tanpa_deposit4' ? 'selected' : '' ?>>Tanpa Deposit (Rp 0) + 4 Dokumen</option>
+                                                        <option value="ktp_deposit25" <?= $_editSkemaInit === 'ktp_deposit25' ? 'selected' : '' ?>>KTP + Deposit Rp <?= number_format($_depKtpVal, 0, ',', '.') ?></option>
+                                                        <option value="custom" <?= $_editSkemaInit === 'custom' ? 'selected' : '' ?>>Nominal Custom</option>
+                                                    </select>
+                                                </div>
                                                 <div class="form-group mb-0">
                                                     <label for="edit_jumlah_deposit">Jumlah Deposit (Rp)</label>
-                                                    <input class="form-control font-weight-bold" name="jumlah_deposit" id="edit_jumlah_deposit" type="number" min="0" step="50000" value="<?= (int)($rental['jumlah_deposit'] ?? 0) ?>" placeholder="0">
-                                                    <small class="text-muted" style="font-size: 11px;">Set 0 jika tanpa deposit.</small>
+                                                    <input class="form-control font-weight-bold" name="jumlah_deposit" id="edit_jumlah_deposit" type="number" min="0" step="50000" value="<?= $_curEditDep ?>" placeholder="0">
+                                                    <small id="edit_deposit_hint" class="text-muted" style="font-size: 11px;">Sesuai skema jaminan yang dipilih.</small>
                                                 </div>
                                             </div>
                                         </div>
@@ -3098,6 +3121,74 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                         width: '100%'
                                     });
 
+                                    var EDIT_DEP_STD = <?= (int)(function_exists('get_rental_deposit_standar') ? get_rental_deposit_standar(2) : 700000) ?>;
+                                    var EDIT_DEP_KTP = <?= (int)(function_exists('get_rental_deposit_ktp') ? get_rental_deposit_ktp(2) : 2500000) ?>;
+
+                                    function updateEditDepositHint(skema) {
+                                        var $jHint = $('#edit_jaminan_hint');
+                                        var $dHint = $('#edit_deposit_hint');
+                                        if (skema === 'deposit_2dok') {
+                                            $jHint.text('Wajib 2 dokumen fisik asli + deposit.');
+                                            $dHint.text('Standar Rp ' + EDIT_DEP_STD.toLocaleString('id-ID') + ' (dikembalikan).');
+                                        } else if (skema === 'tanpa_deposit4') {
+                                            $jHint.text('Tanpa deposit wajib 4 dokumen fisik asli.');
+                                            $dHint.text('Bebas deposit (Rp 0).');
+                                        } else if (skema === 'ktp_deposit25') {
+                                            $jHint.text('Cukup foto KTP (tanpa dokumen tambahan).');
+                                            $dHint.text('Deposit KTP Rp ' + EDIT_DEP_KTP.toLocaleString('id-ID') + ' (dikembalikan).');
+                                        } else {
+                                            $jHint.text('');
+                                            $dHint.text('Nominal deposit custom.');
+                                        }
+                                    }
+
+                                    function syncEditSkemaFromInput() {
+                                        var val = parseInt($('#edit_jumlah_deposit').val() || 0, 10);
+                                        var skema = 'custom';
+                                        if (val === 0) skema = 'tanpa_deposit4';
+                                        else if (val === EDIT_DEP_STD) skema = 'deposit_2dok';
+                                        else if (val === EDIT_DEP_KTP) skema = 'ktp_deposit25';
+                                        $('#edit_skema_deposit').val(skema);
+                                        updateEditDepositHint(skema);
+                                    }
+
+                                    $('#edit_skema_deposit').on('change', function() {
+                                        var skema = $(this).val();
+                                        var $depInput = $('#edit_jumlah_deposit');
+                                        var $sel = $('#jaminan_edit_select');
+                                        var tipe = $('#tipe_penyewa_edit').val() || 'pribadi';
+                                        var currentOpts = jaminanData[tipe] || [];
+                                        var depOpt = currentOpts.find(function(o) { return o.text.toUpperCase().indexOf('DEPOSIT') !== -1; });
+                                        var ktpOpt = currentOpts.find(function(o) { return o.text.toUpperCase().indexOf('KTP') !== -1; });
+                                        var vals = ($sel.val() || []).map(String);
+
+                                        if (skema === 'deposit_2dok') {
+                                            $depInput.val(EDIT_DEP_STD);
+                                            if (depOpt && vals.indexOf(String(depOpt.id)) === -1) {
+                                                vals.push(String(depOpt.id));
+                                                $sel.val(vals).trigger('change.select2');
+                                            }
+                                        } else if (skema === 'tanpa_deposit4') {
+                                            $depInput.val(0);
+                                            if (depOpt) {
+                                                vals = vals.filter(function(v) { return v !== String(depOpt.id); });
+                                                $sel.val(vals).trigger('change.select2');
+                                            }
+                                        } else if (skema === 'ktp_deposit25') {
+                                            $depInput.val(EDIT_DEP_KTP);
+                                            if (ktpOpt && vals.indexOf(String(ktpOpt.id)) === -1) {
+                                                vals.push(String(ktpOpt.id));
+                                            }
+                                            if (depOpt && vals.indexOf(String(depOpt.id)) === -1) {
+                                                vals.push(String(depOpt.id));
+                                            }
+                                            $sel.val(vals).trigger('change.select2');
+                                        }
+                                        updateEditDepositHint(skema);
+                                    });
+
+                                    $('#edit_jumlah_deposit').on('input change', syncEditSkemaFromInput);
+
                                     $('#jaminan_edit_select').on('change', function() {
                                         var vals = $(this).val() || [];
                                         var tipe = $('#tipe_penyewa_edit').val() || 'pribadi';
@@ -3113,15 +3204,18 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                         });
                                         var $depInput = $('#edit_jumlah_deposit');
                                         if ($depInput.length) {
-                                            if (hasDep && parseInt($depInput.val() || 0) === 0) {
-                                                $depInput.val(700000);
-                                            } else if (!hasDep && parseInt($depInput.val() || 0) === 700000) {
+                                            var curVal = parseInt($depInput.val() || 0, 10);
+                                            if (hasDep && curVal === 0) {
+                                                $depInput.val(EDIT_DEP_STD);
+                                            } else if (!hasDep && curVal === EDIT_DEP_STD) {
                                                 $depInput.val(0);
                                             }
+                                            syncEditSkemaFromInput();
                                         }
                                     });
 
                                     reloadJaminan(savedTipe, savedIds);
+                                    syncEditSkemaFromInput();
 
                                     // Dynamic switch when Tipe Penyewa changes
                                     $('#tipe_penyewa_edit').on('change', function() {
@@ -3129,6 +3223,10 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                         reloadJaminan(tipe, []);
                                         if (tipe === 'perusahaan') {
                                             $('#edit_jumlah_deposit').val(0);
+                                            $('#edit_deposit_col').hide();
+                                        } else {
+                                            $('#edit_deposit_col').show();
+                                            syncEditSkemaFromInput();
                                         }
 
                                         var namaLbl = $('#lbl_edit_nama');
@@ -4125,12 +4223,25 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                             </div>
                                         </div>
 
-                                        <!-- Jumlah Deposit (Opsional, Default 0) -->
-                                        <div class="col-md-3">
-                                            <div class="form-group">
+                                        <!-- Opsi Skema & Jumlah Deposit (3 Opsi Standar) -->
+                                        <?php
+                                            $_extDepStandar = function_exists('get_rental_deposit_standar') ? (int)get_rental_deposit_standar(2) : 700000;
+                                            $_extDepKtp     = function_exists('get_rental_deposit_ktp') ? (int)get_rental_deposit_ktp(2) : 2500000;
+                                        ?>
+                                        <div class="col-md-3" id="extend_deposit_col" style="<?= ($rental['jenis_sewa'] ?? '') === 'perusahaan' ? 'display:none;' : '' ?>">
+                                            <div class="form-group mb-2">
+                                                <label for="extend_skema_deposit">Opsi Skema Deposit</label>
+                                                <select id="extend_skema_deposit" class="form-control form-control-sm">
+                                                    <option value="tanpa_deposit4" selected>Tanpa Deposit Baru (Rp 0) + 4 Dokumen</option>
+                                                    <option value="deposit_2dok">Deposit Rp <?= number_format($_extDepStandar, 0, ',', '.') ?> + 2 Dokumen</option>
+                                                    <option value="ktp_deposit25">KTP + Deposit Rp <?= number_format($_extDepKtp, 0, ',', '.') ?></option>
+                                                    <option value="custom">Nominal Custom</option>
+                                                </select>
+                                            </div>
+                                            <div class="form-group mb-0">
                                                 <label for="extend_jumlah_deposit">Jumlah Deposit (Rp) <small class="text-muted">(Opsional)</small></label>
                                                 <input class="form-control font-weight-bold" name="jumlah_deposit" id="extend_jumlah_deposit" type="number" min="0" step="50000" value="0" placeholder="0">
-                                                <small class="text-muted" style="font-size: 11px;">Default Rp 0 untuk perpanjangan sewa.</small>
+                                                <small id="extend_deposit_hint" class="text-muted" style="font-size: 11px;">Default Rp 0 untuk perpanjangan sewa.</small>
                                             </div>
                                         </div>
 
@@ -4240,7 +4351,74 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                       // Jaminan Deposit bebas dihapus dan diganti dokumen lain (tidak dikunci/dipaksa auto-select)
                                       $jaminanSelect.off('select2:unselecting');
 
+                                      const EXT_DEP_STD = <?= (int)(function_exists('get_rental_deposit_standar') ? get_rental_deposit_standar(2) : 700000) ?>;
+                                      const EXT_DEP_KTP = <?= (int)(function_exists('get_rental_deposit_ktp') ? get_rental_deposit_ktp(2) : 2500000) ?>;
+
+                                      function updateExtendDepositHint(skema) {
+                                          const $dHint = $('#extend_deposit_hint');
+                                          if (!$dHint.length) return;
+                                          if (skema === 'deposit_2dok') {
+                                              $dHint.text('Standar Rp ' + EXT_DEP_STD.toLocaleString('id-ID') + ' + 2 dokumen asli.');
+                                          } else if (skema === 'tanpa_deposit4') {
+                                              $dHint.text('Tanpa deposit baru (Rp 0) / 4 dokumen asli.');
+                                          } else if (skema === 'ktp_deposit25') {
+                                              $dHint.text('Hanya KTP + deposit Rp ' + EXT_DEP_KTP.toLocaleString('id-ID') + '.');
+                                          } else {
+                                              $dHint.text('Nominal deposit custom.');
+                                          }
+                                      }
+
+                                      function syncExtendSkemaFromInput() {
+                                          const val = parseInt($('#extend_jumlah_deposit').val() || 0, 10);
+                                          let skema = 'custom';
+                                          if (val === 0) skema = 'tanpa_deposit4';
+                                          else if (val === EXT_DEP_STD) skema = 'deposit_2dok';
+                                          else if (val === EXT_DEP_KTP) skema = 'ktp_deposit25';
+                                          $('#extend_skema_deposit').val(skema);
+                                          updateExtendDepositHint(skema);
+                                      }
+
                                       if (isExtend) {
+                                          $('#extend_skema_deposit').off('change.skemaExt').on('change.skemaExt', function() {
+                                              if ($('#potong_deposit').is(':checked')) return;
+                                              const skema = $(this).val();
+                                              const $depInput = $('#extend_jumlah_deposit');
+                                              const depOpt = options.find(o => o.text.toUpperCase().indexOf('DEPOSIT') !== -1);
+                                              const ktpOpt = options.find(o => o.text.toUpperCase().indexOf('KTP') !== -1);
+                                              let vals = ($jaminanSelect.val() || []).map(String);
+
+                                              if (skema === 'deposit_2dok') {
+                                                  $depInput.val(EXT_DEP_STD);
+                                                  if (depOpt && !vals.includes(String(depOpt.id))) {
+                                                      vals.push(String(depOpt.id));
+                                                      $jaminanSelect.val(vals).trigger('change.select2');
+                                                  }
+                                              } else if (skema === 'tanpa_deposit4') {
+                                                  $depInput.val(0);
+                                                  if (depOpt) {
+                                                      vals = vals.filter(v => v !== String(depOpt.id));
+                                                      $jaminanSelect.val(vals).trigger('change.select2');
+                                                  }
+                                              } else if (skema === 'ktp_deposit25') {
+                                                  $depInput.val(EXT_DEP_KTP);
+                                                  if (ktpOpt && !vals.includes(String(ktpOpt.id))) {
+                                                      vals.push(String(ktpOpt.id));
+                                                  }
+                                                  if (depOpt && !vals.includes(String(depOpt.id))) {
+                                                      vals.push(String(depOpt.id));
+                                                  }
+                                                  $jaminanSelect.val(vals).trigger('change.select2');
+                                              }
+                                              updateExtendDepositHint(skema);
+                                              validateSelection();
+                                          });
+
+                                          $('#extend_jumlah_deposit').off('input.skemaExt change.skemaExt').on('input.skemaExt change.skemaExt', function() {
+                                              if ($('#potong_deposit').is(':checked')) return;
+                                              syncExtendSkemaFromInput();
+                                              validateSelection();
+                                          });
+
                                           $jaminanSelect.off('change.depSync').on('change.depSync', function() {
                                               if ($('#potong_deposit').is(':checked')) {
                                                   return; // Jangan override jika potong deposit aktif
@@ -4255,11 +4433,13 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                               });
                                               let $depInput = $('#extend_jumlah_deposit');
                                               if ($depInput.length) {
-                                                  if (hasDep && parseInt($depInput.val() || 0) === 0) {
-                                                      $depInput.val(700000);
-                                                  } else if (!hasDep && parseInt($depInput.val() || 0) === 700000) {
+                                                  const curVal = parseInt($depInput.val() || 0, 10);
+                                                  if (hasDep && curVal === 0) {
+                                                      $depInput.val(EXT_DEP_STD);
+                                                  } else if (!hasDep && curVal === EXT_DEP_STD) {
                                                       $depInput.val(0);
                                                   }
+                                                  syncExtendSkemaFromInput();
                                               }
                                           });
                                       }
@@ -4267,7 +4447,8 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
                                 function validateSelection() {
                                     const tenantType = $tenantType.val();
-                                    const requiredMin = tenantType === 'pribadi' ? 2 : 1;
+                                    const isKtp25 = isExtend && ($('#extend_skema_deposit').val() === 'ktp_deposit25');
+                                    const requiredMin = (tenantType === 'pribadi' && !isKtp25) ? 2 : 1;
                                     const selectedCount = $jaminanSelect.val()?.length || 0;
                                     const isValid = selectedCount >= requiredMin;
                                     const formGroup = $jaminanSelect.closest('.form-group');
