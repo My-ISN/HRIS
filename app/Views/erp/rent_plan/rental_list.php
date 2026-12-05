@@ -733,11 +733,11 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 <hr class="border-light m-0 mb-3">
 
 <style>
-/* Stat Cards Styles - Seragam sesuai Views/erp/bugs */
-.exp-stat-card { background:#fff; border-radius:12px; padding:16px 20px; box-shadow:0 1px 5px rgba(0,0,0,.07); border:none; height:100%; }
-.exp-stat-label { font-size:11px; color:#8492a6; font-weight:500; }
-.exp-stat-value { font-size:22px; font-weight:700; margin-top:4px; line-height:1.25; }
-.exp-stat-sub   { font-size:11px; color:#8492a6; margin-top:4px; }
+/* Stat Cards Styles like Bugs & Assets */
+.exp-stat-card { background:#fff; border-radius:12px; padding:16px 20px; box-shadow:0 1px 5px rgba(0,0,0,.07); border: none; }
+.exp-stat-label { font-size:11px; color:#8492a6; }
+.exp-stat-value { font-size:22px; font-weight:700; margin-top:4px; }
+.exp-stat-sub   { font-size:11px; color:#8492a6; margin-top:2px; }
 </style>
 
 <!-- Statistics Overview Cards (.exp-stat-card) -->
@@ -752,7 +752,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
     <div class="col-xl col-md-4 col-sm-6 mb-2">
         <div class="exp-stat-card">
             <div class="exp-stat-label">New Client</div>
-            <div class="exp-stat-value text-primary" id="card-new-rentals"><?= number_format(count($rentals), 0, ',', '.') ?></div>
+            <div class="exp-stat-value" style="color: #6366f1;" id="card-new-rentals"><?= number_format(count($rentals), 0, ',', '.') ?></div>
             <div class="exp-stat-sub">Permintaan sewa baru</div>
         </div>
     </div>
@@ -766,51 +766,65 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
     <div class="col-xl col-md-4 col-sm-6 mb-2">
         <div class="exp-stat-card">
             <div class="exp-stat-label">Client Masalah</div>
-            <div class="exp-stat-value" style="color: #ff4d4f;" id="card-masalah-rentals"><?= number_format(count($rentals_masalah), 0, ',', '.') ?></div>
+            <div class="exp-stat-value" style="color: #ef4444;" id="card-masalah-rentals"><?= number_format(count($rentals_masalah), 0, ',', '.') ?></div>
             <div class="exp-stat-sub">Kendala pembayaran/unit</div>
         </div>
     </div>
     <div class="col-xl col-md-4 col-sm-6 mb-2">
         <div class="exp-stat-card">
             <div class="exp-stat-label">Selesai (Old Client)</div>
-            <div class="exp-stat-value" style="color: #22c55e;" id="card-completed-rentals"><?= number_format(count($rentals_completed), 0, ',', '.') ?></div>
+            <div class="exp-stat-value" style="color: #10b981;" id="card-completed-rentals"><?= number_format(count($rentals_completed), 0, ',', '.') ?></div>
             <div class="exp-stat-sub">Sewa dikembalikan</div>
         </div>
     </div>
 </div>
 
 <?php
-$statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6 mb-2' : 'col-xl-6 col-md-6 mb-2';
+// Responsiveness for summary cards: if both income and laptop stats visible => 4 cards (col-xl-3), if only one visible => 2 cards (col-xl-6)
+$statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 col-md-6';
 ?>
 
+<?php if ($_canIncome): ?>
+<!-- Toggle Show/Hide Button -->
+<div class="row mb-3">
+  <div class="col-12 text-right">
+    <button id="toggleMoneyBtn"
+      title="Tampilkan / Sembunyikan Nominal"
+      style="width:36px;height:36px;padding:0;border-radius:50%;border:1.5px solid #dee2e6;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all .2s;color:#6c757d"
+      onmouseover="this.style.background='#f8f9fa';this.style.borderColor='#adb5bd'"
+      onmouseout="this.style.background='transparent';this.style.borderColor='#dee2e6'">
+      <i class="fas fa-eye" id="global-toggle-icon" style="font-size:15px"></i>
+    </button>
+  </div>
+</div>
+<script>
+(function(){
+  var icon = document.getElementById('global-toggle-icon');
+  var hidden = localStorage.getItem('hide_income') === 'true';
+  if (icon) {
+    icon.className = hidden ? 'fas fa-eye-slash' : 'fas fa-eye';
+  }
+})();
+</script>
+<?php endif; ?>
+
 <?php if ($_canIncome || $_canLaptop): ?>
-<!-- Dashboard Summary Cards (.exp-stat-card seragam) -->
+<!-- Dashboard Summary Cards (.exp-stat-card) -->
 <div class="row mb-3">
   <?php if ($_canIncome): ?>
   <!-- Card 1: PENDAPATAN (INCOME) -->
-  <div class="<?= $statCardCol ?>">
-    <div class="exp-stat-card d-flex flex-column justify-content-between">
+  <div class="<?= $statCardCol ?> d-flex mb-3 mb-xl-0">
+    <div class="exp-stat-card w-100 mb-0 d-flex flex-column justify-content-between">
       <div>
-        <div class="d-flex align-items-center justify-content-between">
-          <span class="exp-stat-label">Pendapatan (Income)<?= (empty($start_date) && empty($end_date)) ? ' — ' . date('M Y') : ' — Periode Filter' ?></span>
-          <button id="toggleMoneyBtn" type="button"
-            title="Tampilkan / Sembunyikan Nominal"
-            style="width:24px;height:24px;padding:0;border-radius:6px;border:1px solid #e2e8f0;background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;color:#8492a6;">
-            <i class="fas fa-eye" id="global-toggle-icon" style="font-size:11px;"></i>
-          </button>
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span class="exp-stat-label" style="text-transform: uppercase; letter-spacing: 0.5px;">Pendapatan (Income)<?= (empty($start_date) && empty($end_date)) ? ' — ' . date('M Y') : ' — Periode Filter' ?></span>
+          <div style="width: 32px; height: 32px; border-radius: 8px; background: #ecfdf5; border: 1px solid #d1fae5; display: flex; align-items: center; justify-content: center; color: #059669; font-size: 13px;">
+            <i class="fas fa-money-bill-wave"></i>
+          </div>
         </div>
-        <script>
-        (function(){
-          var icon = document.getElementById('global-toggle-icon');
-          var hidden = localStorage.getItem('hide_income') === 'true';
-          if (icon) {
-            icon.className = hidden ? 'fas fa-eye-slash' : 'fas fa-eye';
-          }
-        })();
-        </script>
         <div class="exp-stat-value" id="income-amount-display"
             data-income="Rp <?= number_format($income, 0, ',', '.') ?>"
-            style="color: #22c55e; visibility:hidden;">—</div>
+            style="color: #0f172a; visibility:hidden;">—</div>
         <script>
         (function(){
           var el = document.getElementById('income-amount-display');
@@ -822,50 +836,57 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6 mb-2' : 'col-xl
         })();
         </script>
       </div>
-      <div class="exp-stat-sub d-flex justify-content-between align-items-center flex-wrap" style="border-top: 1px solid #f1f5f9; margin-top: 8px; padding-top: 8px; gap: 6px;">
-        <span>Pribadi: <strong id="pribadi-amount-display" data-pribadi="Rp <?= number_format($net_pribadi, 0, ',', '.') ?>" style="color:#334155; visibility:hidden;">—</strong></span>
-        <script>
-        (function(){
-          var el = document.getElementById('pribadi-amount-display');
-          var hidden = localStorage.getItem('hide_income') === 'true';
-          if (el) {
-            el.textContent = hidden ? 'Rp ••••••' : el.dataset.pribadi;
-            el.style.visibility = 'visible';
-          }
-        })();
-        </script>
-        <span>PT: <strong id="perusahaan-amount-display" data-perusahaan="Rp <?= number_format($net_perusahaan, 0, ',', '.') ?>" style="color:#334155; visibility:hidden;">—</strong></span>
-        <script>
-        (function(){
-          var el = document.getElementById('perusahaan-amount-display');
-          var hidden = localStorage.getItem('hide_income') === 'true';
-          if (el) {
-            el.textContent = hidden ? 'Rp ••••••' : el.dataset.perusahaan;
-            el.style.visibility = 'visible';
-          }
-        })();
-        </script>
+      <div style="border-top: 1px solid #f1f5f9; margin-top: 10px; padding-top: 8px;" class="d-flex justify-content-between align-items-center flex-wrap gap-1">
+        <div style="font-size: 11px; color: #64748b;">
+          <i class="fas fa-user mr-1 text-info"></i>Pribadi: <strong id="pribadi-amount-display" data-pribadi="Rp <?= number_format($net_pribadi, 0, ',', '.') ?>" style="color:#334155; visibility:hidden;">—</strong>
+          <script>
+          (function(){
+            var el = document.getElementById('pribadi-amount-display');
+            var hidden = localStorage.getItem('hide_income') === 'true';
+            if (el) {
+              el.textContent = hidden ? 'Rp ••••••' : el.dataset.pribadi;
+              el.style.visibility = 'visible';
+            }
+          })();
+          </script>
+        </div>
+        <div style="font-size: 11px; color: #64748b;">
+          <i class="fas fa-building mr-1 text-purple" style="color:#7c3aed;"></i>PT: <strong id="perusahaan-amount-display" data-perusahaan="Rp <?= number_format($net_perusahaan, 0, ',', '.') ?>" style="color:#334155; visibility:hidden;">—</strong>
+          <script>
+          (function(){
+            var el = document.getElementById('perusahaan-amount-display');
+            var hidden = localStorage.getItem('hide_income') === 'true';
+            if (el) {
+              el.textContent = hidden ? 'Rp ••••••' : el.dataset.perusahaan;
+              el.style.visibility = 'visible';
+            }
+          })();
+          </script>
+        </div>
       </div>
     </div>
   </div>
 
   <!-- Card 2: TOTAL DEPOSIT (BELUM KEMBALI) -->
-  <div class="<?= $statCardCol ?>">
-    <div class="exp-stat-card d-flex flex-column justify-content-between">
+  <div class="<?= $statCardCol ?> d-flex mb-3 mb-xl-0">
+    <div class="exp-stat-card w-100 mb-0 d-flex flex-column justify-content-between">
       <div>
-        <div class="d-flex align-items-center justify-content-between">
-          <span class="exp-stat-label">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span class="exp-stat-label" style="text-transform: uppercase; letter-spacing: 0.5px;">
             Total Deposit (Aktif)
             <?php if ($_isComp): ?>
-            <a href="#" onclick="openDepositOverrideModal(<?= (int)$auto_total_deposit ?>, <?= $deposit_override_active ? 'true' : 'false' ?>, <?= (int)$deposit_override_value ?>); return false;" title="Sesuaikan Manual" style="color:#8492a6;margin-left:4px;">
+            <a href="#" onclick="openDepositOverrideModal(<?= (int)$auto_total_deposit ?>, <?= $deposit_override_active ? 'true' : 'false' ?>, <?= (int)$deposit_override_value ?>); return false;" title="Sesuaikan Manual" style="color:#94a3b8;margin-left:4px;">
               <i class="fas fa-pen" style="font-size:9px;"></i>
             </a>
             <?php endif; ?>
           </span>
+          <div style="width: 32px; height: 32px; border-radius: 8px; background: #eff6ff; border: 1px solid #dbeafe; display: flex; align-items: center; justify-content: center; color: #2563eb; font-size: 13px;">
+            <i class="fas fa-shield-alt"></i>
+          </div>
         </div>
-        <div class="exp-stat-value text-primary" id="deposit-amount-display"
+        <div class="exp-stat-value" id="deposit-amount-display"
             data-deposit="Rp <?= number_format($total_unreturned_deposit, 0, ',', '.') ?>"
-            style="visibility:hidden;">—</div>
+            style="color: #0f172a; visibility:hidden;">—</div>
         <script>
         (function(){
           var el = document.getElementById('deposit-amount-display');
@@ -877,29 +898,33 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6 mb-2' : 'col-xl
         })();
         </script>
       </div>
-      <div class="exp-stat-sub d-flex justify-content-between align-items-center flex-wrap" style="border-top: 1px solid #f1f5f9; margin-top: 8px; padding-top: 8px; gap: 6px;">
-        <span>Pribadi: <strong id="deposit-pribadi-display" data-pribadi-deposit="Rp <?= number_format($deposit_pribadi_unreturned, 0, ',', '.') ?>" style="color:#334155; visibility:hidden;">—</strong></span>
-        <script>
-        (function(){
-          var el = document.getElementById('deposit-pribadi-display');
-          var hidden = localStorage.getItem('hide_income') === 'true';
-          if (el) {
-            el.textContent = hidden ? 'Rp ••••••' : el.dataset.pribadiDeposit;
-            el.style.visibility = 'visible';
-          }
-        })();
-        </script>
-        <span>PT: <strong id="deposit-perusahaan-display" data-perusahaan-deposit="Rp <?= number_format($deposit_perusahaan_unreturned, 0, ',', '.') ?>" style="color:#334155; visibility:hidden;">—</strong></span>
-        <script>
-        (function(){
-          var el = document.getElementById('deposit-perusahaan-display');
-          var hidden = localStorage.getItem('hide_income') === 'true';
-          if (el) {
-            el.textContent = hidden ? 'Rp ••••••' : el.dataset.perusahaanDeposit;
-            el.style.visibility = 'visible';
-          }
-        })();
-        </script>
+      <div style="border-top: 1px solid #f1f5f9; margin-top: 10px; padding-top: 8px;" class="d-flex justify-content-between align-items-center flex-wrap gap-1">
+        <div style="font-size: 11px; color: #64748b;">
+          <i class="fas fa-user-shield mr-1 text-info"></i>Pribadi: <strong id="deposit-pribadi-display" data-pribadi-deposit="Rp <?= number_format($deposit_pribadi_unreturned, 0, ',', '.') ?>" style="color:#334155; visibility:hidden;">—</strong>
+          <script>
+          (function(){
+            var el = document.getElementById('deposit-pribadi-display');
+            var hidden = localStorage.getItem('hide_income') === 'true';
+            if (el) {
+              el.textContent = hidden ? 'Rp ••••••' : el.dataset.pribadiDeposit;
+              el.style.visibility = 'visible';
+            }
+          })();
+          </script>
+        </div>
+        <div style="font-size: 11px; color: #64748b;">
+          <i class="fas fa-building mr-1 text-purple" style="color:#7c3aed;"></i>PT: <strong id="deposit-perusahaan-display" data-perusahaan-deposit="Rp <?= number_format($deposit_perusahaan_unreturned, 0, ',', '.') ?>" style="color:#334155; visibility:hidden;">—</strong>
+          <script>
+          (function(){
+            var el = document.getElementById('deposit-perusahaan-display');
+            var hidden = localStorage.getItem('hide_income') === 'true';
+            if (el) {
+              el.textContent = hidden ? 'Rp ••••••' : el.dataset.perusahaanDeposit;
+              el.style.visibility = 'visible';
+            }
+          })();
+          </script>
+        </div>
       </div>
     </div>
   </div>
@@ -907,39 +932,64 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6 mb-2' : 'col-xl
 
   <?php if ($_canLaptop): ?>
   <!-- Card 3: STATUS UNIT LAPTOP -->
-  <div class="<?= $statCardCol ?>">
-    <div class="exp-stat-card d-flex flex-column justify-content-between">
+  <div class="<?= $statCardCol ?> d-flex mb-3 mb-xl-0">
+    <div class="exp-stat-card w-100 mb-0 d-flex flex-column justify-content-between">
       <div>
-        <div class="exp-stat-label">Laptop Belum Kembali</div>
-        <div class="exp-stat-value" style="color: #ffa940;">
-          <?= $count_unreturned_units ?>
-          <span class="font-weight-normal" style="font-size: 12px; color: #8492a6;">Unit (<?= $count_unreturned_clients ?> Client)</span>
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span class="exp-stat-label" style="text-transform: uppercase; letter-spacing: 0.5px;">Laptop Belum Kembali</span>
+          <div style="width: 32px; height: 32px; border-radius: 8px; background: #fffbeb; border: 1px solid #fef3c7; display: flex; align-items: center; justify-content: center; color: #d97706; font-size: 13px;">
+            <i class="fas fa-laptop"></i>
+          </div>
+        </div>
+        <div class="d-flex align-items-baseline">
+          <div class="exp-stat-value" style="color: #d97706 !important;">
+            <?= $count_unreturned_units ?>
+          </div>
+          <span class="ml-2 font-weight-bold" style="font-size: 13px; color: #d97706;">Unit Disewa</span>
+          <span class="ml-1 text-muted" style="font-size: 11px;">(<?= $count_unreturned_clients ?> Client)</span>
         </div>
       </div>
-      <div class="exp-stat-sub d-flex justify-content-between align-items-center" style="border-top: 1px solid #f1f5f9; margin-top: 8px; padding-top: 8px;">
-        <span>Total Unit: <strong style="color:#334155;"><?= $jumlah_laptop ?></strong></span>
-        <span>Pending: <strong style="color:#334155;"><?= $pending_client ?></strong></span>
+      <div style="border-top: 1px solid #f1f5f9; margin-top: 10px; padding-top: 8px;" class="d-flex justify-content-between align-items-center">
+        <div style="font-size: 11px; color: #64748b;">
+          <i class="fas fa-warehouse mr-1 text-secondary"></i>Total Unit: <strong style="color:#334155;"><?= $jumlah_laptop ?></strong>
+        </div>
+        <div style="font-size: 11px; color: #64748b;">
+          <i class="fas fa-clock mr-1 text-warning"></i>Pending: <strong style="color:#334155;"><?= $pending_client ?></strong>
+        </div>
       </div>
     </div>
   </div>
 
   <!-- Card 4: CLIENT & TAGIHAN -->
-  <div class="<?= $statCardCol ?>">
-    <div class="exp-stat-card d-flex flex-column justify-content-between">
+  <div class="<?= $statCardCol ?> d-flex mb-3 mb-xl-0">
+    <div class="exp-stat-card w-100 mb-0 d-flex flex-column justify-content-between">
       <div>
-        <div class="exp-stat-label">Client &amp; Tagihan</div>
-        <div class="exp-stat-value text-primary">
-          <?= $client_pribadi + $client_perusahaan ?>
-          <span class="font-weight-normal" style="font-size: 12px; color: #8492a6;">(<?= $client_pribadi ?> Pribadi, <?= $client_perusahaan ?> PT)</span>
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span class="exp-stat-label" style="text-transform: uppercase; letter-spacing: 0.5px;">Client & Tagihan</span>
+          <div style="width: 32px; height: 32px; border-radius: 8px; background: #fdf2f8; border: 1px solid #fce7f3; display: flex; align-items: center; justify-content: center; color: #db2777; font-size: 13px;">
+            <i class="fas fa-users"></i>
+          </div>
+        </div>
+        <div class="d-flex align-items-baseline">
+          <div class="exp-stat-value" style="color: #0f172a;">
+            <?= $client_pribadi + $client_perusahaan ?>
+          </div>
+          <span class="ml-2 font-weight-bold text-muted" style="font-size: 13px;">Client Baru</span>
+          <span class="ml-1 text-muted" style="font-size: 11px;">(<?= $client_pribadi ?> Pribadi, <?= $client_perusahaan ?> PT)</span>
         </div>
       </div>
-      <div class="exp-stat-sub d-flex justify-content-between align-items-center" style="border-top: 1px solid #f1f5f9; margin-top: 8px; padding-top: 8px;">
-        <span>Aktif: <strong style="color:#22c55e;"><?= $active ?></strong></span>
-        <span>Belum Bayar: <strong style="color:#ff4d4f;"><?= $no_paid ?></strong></span>
+      <div style="border-top: 1px solid #f1f5f9; margin-top: 10px; padding-top: 8px;" class="d-flex justify-content-between align-items-center">
+        <div style="font-size: 11px; color: #64748b;">
+          <i class="fas fa-user-check mr-1 text-success"></i>Aktif: <strong style="color:#334155;"><?= $active ?></strong>
+        </div>
+        <div style="font-size: 11px; color: #e11d48;">
+          <i class="fas fa-file-invoice-dollar mr-1"></i>Belum Bayar: <strong style="color:#e11d48;"><?= $no_paid ?></strong>
+        </div>
       </div>
     </div>
   </div>
   <?php endif; ?>
+</div>
 </div>
 <?php endif; ?>
 
@@ -948,14 +998,20 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6 mb-2' : 'col-xl
   <?php foreach ($stok_laptops as $sl): ?>
   <?php
     $stok = (int)($sl['stok'] ?? 0);
-    $stokColor = $stok == 0 ? '#ff4d4f' : ($stok <= 1 ? '#ffa940' : '#22c55e');
-    $stokStatus = $stok == 0 ? 'Habis' : ($stok <= 1 ? 'Hampir Habis' : 'Tersedia');
+    $stokColor = $stok == 0 ? '#ef4444' : ($stok <= 1 ? '#f59e0b' : '#22c55e');
+    $stokLabel = $stok == 0 ? 'Habis' : ($stok <= 1 ? 'Hampir Habis' : 'Tersedia');
   ?>
-  <div class="col-xl col-md-4 col-sm-6 mb-2">
-    <div class="exp-stat-card">
-      <div class="exp-stat-label text-truncate" title="<?= esc($sl['nama_laptop']) ?>"><?= esc($sl['nama_laptop']) ?></div>
-      <div class="exp-stat-value" style="color: <?= $stokColor ?>;"><?= $stok ?></div>
-      <div class="exp-stat-sub"><?= esc($sl['kode_laptop']) ?> &middot; <?= $stokStatus ?></div>
+  <div class="col-xl col-md-4 col-sm-6 mb-2 d-flex">
+    <div class="exp-stat-card w-100 d-flex align-items-center justify-content-between" style="padding:14px 18px; gap:12px;">
+      <div style="min-width:0;">
+        <div class="exp-stat-label" style="text-transform:uppercase;letter-spacing:.4px;">Unit Laptop</div>
+        <div class="text-truncate" title="<?= esc($sl['nama_laptop']) ?>" style="font-size:13px;font-weight:700;color:#0f172a;margin-top:2px;"><?= esc($sl['nama_laptop']) ?></div>
+        <div style="font-size:11px;color:#8492a6;margin-top:2px;"><?= esc($sl['kode_laptop']) ?></div>
+      </div>
+      <div class="text-right flex-shrink-0">
+        <div style="font-size:24px;font-weight:800;line-height:1.1;color:<?= $stokColor ?>;"><?= $stok ?></div>
+        <div style="font-size:10px;font-weight:600;color:#8492a6;margin-top:2px;"><?= $stokLabel ?></div>
+      </div>
     </div>
   </div>
   <?php endforeach; ?>
