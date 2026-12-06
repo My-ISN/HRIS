@@ -2004,7 +2004,15 @@ if ($type === 'image') {
     }
 
     // Deteksi apakah gambar yang dikirim adalah BUKTI PEMBAYARAN / TRANSFER
+    // Kategori eksplisit dari model vision (DeepSeek/9router/Gemini) dipakai lebih dulu.
+    // Tanpa ini, kalimat prompt ("BUKTI TRANSFER") bisa ter-echo di jawaban model dan
+    // gambar apa pun dikira bukti transfer (kejadian 6 Des 2026 21:32 WIB).
     $imgTextLower = strtolower($imageExtractedText);
+    $visionKategori = '';
+    if (preg_match('/kategori\s*[:\-]\s*(transfer|identitas|laptop|lainnya)/i', $imageExtractedText, $mk)) {
+        $visionKategori = strtoupper($mk[1]);
+        logIt("IMAGE KATEGORI (vision): $visionKategori");
+    }
     $hasPaymentKeywords = (
         strpos($imgTextLower, 'bukti_transfer') !== false ||
         strpos($imgTextLower, 'transfer berhasil') !== false ||
@@ -2034,8 +2042,13 @@ if ($type === 'image') {
         (strpos($imgTextLower, 'pembayaran') !== false && (strpos($imgTextLower, 'rp') !== false || strpos($imgTextLower, 'idr') !== false))
     );
 
-    // Dianggap bukti pembayaran HANYA JIKA ada indikasi kuat bukti transfer atau teks user menyatakan transfer
-    if (($isTransferQuery && !$isAskingHowToTransfer) || $hasPaymentKeywords) {
+    // Dianggap bukti pembayaran HANYA JIKA ada indikasi kuat bukti transfer atau teks user menyatakan transfer.
+    // Kalau model vision sudah menyebut kategori selain TRANSFER, keyword dari teks gambar diabaikan.
+    if ($visionKategori !== '' && $visionKategori !== 'TRANSFER') {
+        $hasPaymentKeywords = false;
+        $isTransferQuery = false;
+    }
+    if ($visionKategori === 'TRANSFER' || ($isTransferQuery && !$isAskingHowToTransfer) || $hasPaymentKeywords) {
         $isDefiniteProofOfPayment = true;
     }
 }
@@ -7054,11 +7067,14 @@ function callDeepSeekVision($base64DataUrl, $endpoint, $apiKey, $model = 'deepse
     if (empty($endpoint) || empty($apiKey)) return '';
 
     $prompt = "Kamu adalah sistem AI Vision & OCR profesional untuk toko komputer & IT (Istana Komputer).\n"
-            . "Analisis gambar ini dengan teliti:\n"
-            . "1. BUKTI TRANSFER (bank/e-wallet/QRIS): sebutkan TIPE: BUKTI_TRANSFER, bank pengirim & tujuan, nama pengirim/penerima, nomor rekening, nominal, tanggal & jam, status, no referensi.\n"
+            . "WAJIB: baris PERTAMA jawaban harus tepat salah satu dari: KATEGORI: TRANSFER / KATEGORI: IDENTITAS / KATEGORI: LAPTOP / KATEGORI: LAINNYA.\n"
+            . "Pilih TRANSFER hanya jika gambar benar-benar screenshot/struk bukti pembayaran (m-banking, e-wallet, QRIS, ATM).\n"
+            . "Jangan pernah menulis kata 'bukti transfer' untuk gambar yang bukan bukti pembayaran.\n"
+            . "Setelah baris kategori, jelaskan isi gambar secara faktual dan ringkas (Bahasa Indonesia):\n"
+            . "1. TRANSFER: bank/e-wallet pengirim & tujuan, nama pengirim/penerima, nomor rekening, nominal, tanggal & jam, status, no referensi.\n"
             . "2. IDENTITAS/SYARAT SEWA (KTP/SIM/NPWP/NIB/surat instansi): nama, NIK, alamat, instansi, keperluan.\n"
-            . "3. FOTO LAPTOP/SPESIFIKASI/SCREENSHOT ERROR/NOTA: transkripsikan teks, merk, prosesor, RAM, SSD/HDD, seri model, pesan error.\n"
-            . "4. FOTO PRODUK/LAINNYA: jelaskan isi gambar secara faktual, ringkas, Bahasa Indonesia.";
+            . "3. LAPTOP/SPESIFIKASI/SCREENSHOT ERROR/NOTA: transkripsikan teks, merk, prosesor, RAM, SSD/HDD, seri model, pesan error.\n"
+            . "4. FOTO PRODUK/LAINNYA: sebutkan objek yang terlihat dan pertanyaan yang mungkin dimaksud.";
 
     $payload = [
         'model'       => $model,
@@ -7120,6 +7136,7 @@ function callNineRouterVision($base64DataUrl, $endpoint = '', $apiKey = '') {
     $models = ['nv/nvidia/nemotron-3.5-super-vl-120b-a12b', 'VISION_OCR', 'oc/nemotron-3.5-super-vl-free', 'oc/glm-5.3-flash-free', 'oc/mimo-v2.6-flash-free', 'oc/deepseek-v4.1-flash-free'];
 
     $prompt = "Kamu adalah sistem AI Vision & OCR profesional untuk toko komputer & IT (Istana Komputer).\n"
+            . "WAJIB: baris PERTAMA jawaban harus tepat salah satu dari: KATEGORI: TRANSFER / KATEGORI: IDENTITAS / KATEGORI: LAPTOP / KATEGORI: LAINNYA (TRANSFER hanya untuk screenshot/struk bukti pembayaran).\n"
             . "Tugasmu: Analisis gambar/dokumen ini dengan sangat teliti dan rinci:\n\n"
             . "1. BUKTI TRANSFER / PEMBAYARAN BANK / E-WALLET / QRIS:\n"
             . "Jika gambar adalah bukti transfer (BCA, Mandiri, BRI, BNI, BSI, CIMB, Jago, Seabank, Blu, QRIS, Dana, OVO, Gopay, ShopeePay, dll), ekstrak informasi berikut:\n"
