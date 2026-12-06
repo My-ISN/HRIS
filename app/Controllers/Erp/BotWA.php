@@ -7042,8 +7042,10 @@ function callNineRouterVision($base64DataUrl, $endpoint = '', $apiKey = '') {
         $apiKey = 'sk-f6c36293801b3be8-vsmqo7-68cffaee';
     }
 
-    // Model vision gratis 9router secara berurutan (prioritaskan model free)
-    $models = ['VISION_OCR', 'oc/glm-5.3-flash-free', 'oc/nemotron-3.5-super-vl-free', 'oc/mimo-v2.6-flash-free', 'oc/deepseek-v4.1-flash-free'];
+    // Model vision gratis 9router secara berurutan (prioritaskan model free).
+    // 6 Des 2026: VISION_OCR combo & oc/*free sedang mati (403 / free-limit),
+    // nemotron VL terbukti membaca gambar dengan baik -> taruh paling depan.
+    $models = ['nv/nvidia/nemotron-3.5-super-vl-120b-a12b', 'VISION_OCR', 'oc/nemotron-3.5-super-vl-free', 'oc/glm-5.3-flash-free', 'oc/mimo-v2.6-flash-free', 'oc/deepseek-v4.1-flash-free'];
 
     $prompt = "Kamu adalah sistem AI Vision & OCR profesional untuk toko komputer & IT (Istana Komputer).\n"
             . "Tugasmu: Analisis gambar/dokumen ini dengan sangat teliti dan rinci:\n\n"
@@ -7088,6 +7090,10 @@ function callNineRouterVision($base64DataUrl, $endpoint = '', $apiKey = '') {
             ],
             'max_tokens'  => 1200,
             'temperature' => 0.1,
+            // Model vision 9router = reasoning model: tanpa ini seluruh token habis di
+            // reasoning_content -> content kosong (finish_reason=length) dan bot tidak
+            // bisa membaca isi gambar sama sekali.
+            'reasoning_effort' => 'none',
             'stream'      => false
         ];
 
