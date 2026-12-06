@@ -7085,7 +7085,10 @@ function callDeepSeekVision($base64DataUrl, $endpoint, $apiKey, $model = 'deepse
                 ['type' => 'image_url', 'image_url' => ['url' => $base64DataUrl]],
             ],
         ]],
-        'max_tokens'  => 1200,
+        // deepseek-flash memakai token "berpikir" (reasoning) sebelum menjawab.
+        // Dengan 1200 token, jawaban sering terpotong/habis (finish_reason=length,
+        // content kosong/terpotong) -> bot mengira gambar tak terbaca. 3000 aman.
+        'max_tokens'  => 3000,
         'temperature' => 0.1,
         'stream'      => false,
     ];
@@ -7099,7 +7102,7 @@ function callDeepSeekVision($base64DataUrl, $endpoint, $apiKey, $model = 'deepse
             'Authorization: Bearer ' . $apiKey,
         ],
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => 60,
+        CURLOPT_TIMEOUT        => 90,
         CURLOPT_SSL_VERIFYPEER => true,
     ]);
     $res     = curl_exec($ch);
