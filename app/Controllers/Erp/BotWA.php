@@ -6927,6 +6927,22 @@ function botReadImageAndExtractText($imageUrl, $cfg = []) {
 
     $base64Image = 'data:' . $mime . ';base64,' . base64_encode($rawImage);
 
+    // 0. STRATEGI UTAMA (Owner 6 Des 2026): DeepSeek berbayar.
+    // deepseek-chat = teks saja; yang bisa melihat gambar adalah model `deepseek-flash`
+    // (multimodal, input gambar dihitung token biasa). Kunci memakai providers.deepseek.api_key.
+    $dsCfg      = $cfg['providers']['deepseek'] ?? [];
+    $dsKey      = $dsCfg['api_key'] ?? '';
+    $dsEndpoint = $dsCfg['endpoint'] ?? 'https://api.deepseek.com/v1/chat/completions';
+    $dsModel    = $dsCfg['vision_model'] ?? 'deepseek-flash';
+    if (!empty($dsKey)) {
+        logIt("BOT IMAGE READ: Mencoba membaca gambar menggunakan DeepSeek Vision ($dsModel)...");
+        $dsText = callDeepSeekVision($base64Image, $dsEndpoint, $dsKey, $dsModel);
+        if (!empty($dsText)) {
+            logIt("BOT IMAGE READ: Sukses via DeepSeek Vision (" . strlen($dsText) . " chars)");
+            return $dsText;
+        }
+    }
+
     // 1. Strategi Utama: 9router Vision In-House VPS (100% Free & Cepat)
     $nineEndpoint = $cfg['providers']['ninerouter']['endpoint'] ?? 'http://103.197.189.173:20129/v1/chat/completions';
     $nineKey      = $cfg['providers']['ninerouter']['api_key'] ?? 'sk-f6c36293801b3be8-vsmqo7-68cffaee';
@@ -7034,6 +7050,62 @@ function callOcrSpaceApi($base64Image) {
 }
 
 // ── 9router Multimodal Vision API (100% Free In-House VPS) ──
+function callDeepSeekVision($base64DataUrl, $endpoint, $apiKey, $model = 'deepseek-flash') {
+    if (empty($endpoint) || empty($apiKey)) return '';
+
+    $prompt = "Kamu adalah sistem AI Vision & OCR profesional untuk toko komputer & IT (Istana Komputer).\n"
+            . "Analisis gambar ini dengan teliti:\n"
+            . "1. BUKTI TRANSFER (bank/e-wallet/QRIS): sebutkan TIPE: BUKTI_TRANSFER, bank pengirim & tujuan, nama pengirim/penerima, nomor rekening, nominal, tanggal & jam, status, no referensi.\n"
+            . "2. IDENTITAS/SYARAT SEWA (KTP/SIM/NPWP/NIB/surat instansi): nama, NIK, alamat, instansi, keperluan.\n"
+            . "3. FOTO LAPTOP/SPESIFIKASI/SCREENSHOT ERROR/NOTA: transkripsikan teks, merk, prosesor, RAM, SSD/HDD, seri model, pesan error.\n"
+            . "4. FOTO PRODUK/LAINNYA: jelaskan isi gambar secara faktual, ringkas, Bahasa Indonesia.";
+
+    $payload = [
+        'model'       => $model,
+        'messages'    => [[
+            'role'    => 'user',
+            'content' => [
+                ['type' => 'text', 'text' => $prompt],
+                ['type' => 'image_url', 'image_url' => ['url' => $base64DataUrl]],
+            ],
+        ]],
+        'max_tokens'  => 1200,
+        'temperature' => 0.1,
+        'stream'      => false,
+    ];
+
+    $ch = curl_init($endpoint);
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => json_encode($payload),
+        CURLOPT_HTTPHEADER     => [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . $apiKey,
+        ],
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 60,
+        CURLOPT_SSL_VERIFYPEER => true,
+    ]);
+    $res     = curl_exec($ch);
+    $http    = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlErr = curl_error($ch);
+    curl_close($ch);
+
+    if ($http !== 200 || empty($res)) {
+        logIt("DEEPSEEK VISION: gagal (http=$http err=$curlErr) " . substr((string)$res, 0, 160));
+        return '';
+    }
+    $json = json_decode($res, true);
+    $text = trim($json['choices'][0]['message']['content'] ?? '');
+    if ($text === '' && !empty($json['choices'][0]['message']['reasoning_content'])) {
+        logIt('DEEPSEEK VISION: content kosong (habis di reasoning) — cek max_tokens/model');
+    }
+    if ($text !== '') {
+        logIt("DEEPSEEK VISION: berhasil dengan model $model (" . strlen($text) . " chars)");
+    }
+    return $text;
+}
+
 function callNineRouterVision($base64DataUrl, $endpoint = '', $apiKey = '') {
     if (empty($endpoint)) {
         $endpoint = 'http://103.197.189.173:20129/v1/chat/completions';
