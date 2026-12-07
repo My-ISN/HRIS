@@ -691,6 +691,26 @@ class Broadcast extends BaseController
               AND h1.content NOT LIKE '%hubungi kakak%'
               AND h1.content NOT LIKE '%konfirmasi jadwal%'
               AND h1.content NOT LIKE '%salah kirim%'
+              AND h1.content NOT LIKE '%berubah pikiran%'
+              AND h1.content NOT LIKE '%kabarin aja%'
+              AND h1.content NOT LIKE '%chat sini aja%'
+              AND h1.content NOT LIKE '%butuh dibantu lagi%'
+              AND h1.content NOT LIKE '%makasih udah nanya%'
+              AND h1.content NOT LIKE '%di luar jangkauan%'
+              AND h1.content NOT LIKE '%belum bisa kami layani%'
+              AND h1.content NOT LIKE '%tidak bisa kami layani%'
+              AND h1.content NOT LIKE '%belum bisa kami proses%'
+              AND NOT EXISTS (
+                  -- Jika bot sudah menyatakan di luar jangkauan / tidak bisa melayani
+                  -- dalam percakapan ini, jangan follow up lagi.
+                  SELECT 1 FROM bot_wa_history h4
+                  WHERE h4.phone = h1.phone
+                    AND h4.role = 'assistant'
+                    AND h4.id >= h1.id - 40
+                    AND (h4.content LIKE '%di luar jangkauan%'
+                      OR h4.content LIKE '%belum bisa kami layani%'
+                      OR h4.content LIKE '%tidak bisa kami layani%')
+              )
               AND NOT EXISTS (
                   -- Pelanggan yang sudah menyatakan TIDAK JADI sewa tidak boleh
                   -- ditindaklanjuti lagi. Tanpa pagar ini, pelanggan yang sudah
@@ -706,8 +726,26 @@ class Broadcast extends BaseController
                       OR h5.content LIKE '%gak jadi%'
                       OR h5.content LIKE '%ga jadi%'
                       OR h5.content LIKE '%nggak jadi%'
+                      OR h5.content LIKE '%gajadi%'
+                      OR h5.content LIKE '%ngga deh%'
+                      OR h5.content LIKE '%nga deh%'
+                      OR h5.content LIKE '%ga deh%'
+                      OR h5.content LIKE '%gak deh%'
+                      OR h5.content LIKE '%enggak deh%'
+                      OR h5.content LIKE '%tidak deh%'
+                      OR h5.content LIKE '%nggak dulu%'
+                      OR h5.content LIKE '%ngga dulu%'
+                      OR h5.content LIKE '%ga dulu%'
+                      OR h5.content LIKE '%gak dulu%'
+                      OR h5.content LIKE '%enggak dulu%'
+                      OR h5.content LIKE '%tidak dulu%'
+                      OR h5.content LIKE '%belum dulu%'
+                      OR h5.content LIKE '%skip dulu%'
                       OR h5.content LIKE '%tidak perlu%'
                       OR h5.content LIKE '%batal%'
+                      OR h5.content LIKE '%cancel%'
+                      OR h5.content LIKE '%makasih info%'
+                      OR h5.content LIKE '%terima kasih info%'
                       OR h5.content LIKE '%sudah sewa%'
                       OR h5.content LIKE '%sudah dapat%'
                       OR h5.content LIKE '%sudah punya%'
