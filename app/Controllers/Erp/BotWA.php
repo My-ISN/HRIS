@@ -5359,16 +5359,39 @@ function koordinatDariTautanPeta($teks) {
     }
 
     // Fase 3 — cadangan terakhir: koordinat yang ada di dalam isi halaman.
-    $namaBody = '';
-    $k = koordinatDariTeksMaps($body, $namaBody);
-    if ($k) {
-        $k['sumber'] = 'tautan_peta_halaman';
-        logIt("TAUTAN PETA (cadangan dari isi halaman): '$url' -> lat={$k['lat']} lng={$k['lng']}");
-        return $k;
+    // DUA syarat keras (bug 8 Des 2026, nomor 6287828812179):
+    //   a) HANYA dipakai kalau tautan tidak menyebut nama tempat. Kalau nama ada dan
+    //      geocode gagal, angka di halaman Google hanyalah pusat tampilan peta /
+    //      POI lain — dulu ini menghasilkan jarak 20.241 km untuk alamat Cengkareng.
+    //   b) Titiknya wajib masuk akal (Indonesia + dekat toko). Di luar itu -> null,
+    //      supaya bot minta share location, bukan mengarang jarak.
+    if ($nama === '') {
+        $namaBody = '';
+        $k = koordinatDariTeksMaps($body, $namaBody);
+        if ($k && koordinatHalamanMasukAkal($k['lat'], $k['lng'])) {
+            $k['sumber'] = 'tautan_peta_halaman';
+            logIt("TAUTAN PETA (cadangan dari isi halaman): '$url' -> lat={$k['lat']} lng={$k['lng']}");
+            return $k;
+        }
+        if ($k) {
+            logIt("TAUTAN PETA: koordinat halaman DITOLAK (di luar wilayah wajar): lat={$k['lat']} lng={$k['lng']}");
+        }
     }
 
     logIt("TAUTAN PETA: tidak terbaca ($url) — teks pelanggan dipertahankan, bot minta alamat lengkap");
     return null;
+}
+
+/**
+ * Wajar-tidaknya koordinat yang dipungut dari ISI HALAMAN Google Maps.
+ * Koordinat halaman tidak bisa dipercaya (pusat peta/POI lain), jadi hanya diterima
+ * bila masih di Indonesia dan tidak lebih dari 200 km dari toko — di luar itu jarak
+ * yang dilaporkan ke pelanggan pasti ngawur (bukti 8 Des 2026: 20.241 km).
+ */
+function koordinatHalamanMasukAkal($lat, $lng) {
+    $lat = (float) $lat; $lng = (float) $lng;
+    if ($lat < -11.1 || $lat > 6.1 || $lng < 94.9 || $lng > 141.1) return false;
+    return hitungJarak(TOKO_LAT, TOKO_LNG, $lat, $lng) <= 200.0;
 }
 
 function locationToText($loc) {
@@ -5555,8 +5578,16 @@ function geocodeAddress($address) {
     $percobaan = 0;
     $terbaik = null;
     $skorTerbaik = -1;
+    // Bug 8 Des 2026 (nomor 6287828812179): batas 3 percobaan hanya menyentuh
+    // kandidat yang masih memuat nama tempat usaha ("Kosan Ibu Debby ...") yang
+    // tidak pernah ditemukan Nominatim, padahal kandidat ke-4/ke-5 (kelurahan/
+    // kecamatan) ADA hasilnya -> geocode gagal, bot memakai koordinat ngawur dari
+    // halaman Google, jarak dilaporkan 20.241 km untuk alamat Cengkareng.
+    // Sekarang semua kandidat dicoba, dibatasi anggaran waktu agar webhook aman.
+    $batasWaktuGeo = microtime(true) + 12.0;
+    $maksCoba      = count($kandidat);
     foreach ($kandidat as $q) {
-        if ($percobaan >= 3) break;                 // batas percobaan Nominatim
+        if ($percobaan >= $maksCoba || microtime(true) > $batasWaktuGeo) break;
         $percobaan++;
         $hasil = geocodeNominatim($q, $address);
         if (!$hasil) continue;
@@ -5599,8 +5630,11 @@ function geocodeAddress($address) {
     $percobaanPhoton = 0;
     $terbaikPhoton = null;
     $skorPhoton = -1;
+    // Sama seperti Nominatim: jangan berhenti di 3 kandidat pertama yang masih
+    // memuat nama tempat usaha (lihat catatan bug 8 Des 2026 di atas).
+    $batasWaktuPhoton = microtime(true) + 8.0;
     foreach ($kandidat as $q) {
-        if ($percobaanPhoton >= 3) break;
+        if ($percobaanPhoton >= $maksCoba || microtime(true) > $batasWaktuPhoton) break;
         $percobaanPhoton++;
         $hasil = geocodePhoton($q, $address);
         if (!$hasil) continue;
@@ -5657,6 +5691,19 @@ function geocodeCandidates($address) {
     $bagian = array_values(array_filter(array_map('trim', explode(',', $sederhana))));
     if (count($bagian) > 3) $tambah(implode(', ', array_slice($bagian, -3)));  // 4. 3 komponen terakhir
     if (count($bagian) > 2) $tambah(implode(', ', array_slice($bagian, -2)));  // 5. 2 komponen terakhir
+
+    // 6-8. Buang RT/RW lalu ambil 4/3 komponen terakhir. Sebab (bug 8 Des 2026,
+    // nomor 6287828812179): "RT.3/RW.6" membuat kandidat tingkat kelurahan tidak
+    // pernah terbentuk, sehingga alamat valid (Cengkareng, Jakarta Barat) gagal
+    // di-geocode dan bot memakai koordinat ngawur dari halaman Google.
+    $tanpaRt = preg_replace('/\brt\s*\.?\s*\d{1,3}\s*\/?\s*rw\s*\.?\s*\d{1,3}\b/u', ' ', $sederhana);
+    $tanpaRt = trim(preg_replace('/\s+/u', ' ', $tanpaRt), " ,.;-/");
+    if ($tanpaRt !== $sederhana) {
+        $bagianRt = array_values(array_filter(array_map('trim', explode(',', $tanpaRt))));
+        if (count($bagianRt) > 4) $tambah(implode(', ', array_slice($bagianRt, -4)));
+        if (count($bagianRt) > 3) $tambah(implode(', ', array_slice($bagianRt, -3)));
+        if (count($bagianRt) > 2) $tambah(implode(', ', array_slice($bagianRt, -2)));
+    }
 
     return $keluar;
 }
