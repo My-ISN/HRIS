@@ -866,6 +866,9 @@ class Offers extends BaseController
         $data['xin_system'] = $xin_system;
         $data['client'] = $UsersModel->where('user_id', $offer['customer_id'])->first();
         $data['company'] = $UsersModel->where('user_id', $offer['company_id'])->first();
+        // Penanda tangan penawaran (arahan Owner, 9 Des 2026): Ridwan — Marketing Leader.
+        $data['ttd_nama'] = 'Ridwan';
+        $data['ttd_jabatan'] = 'Marketing Leader';
 
         // Items
         $items = $OfferitemsModel->where('offer_id', $id)->findAll();

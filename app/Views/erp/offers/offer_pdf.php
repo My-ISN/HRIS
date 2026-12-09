@@ -265,8 +265,8 @@
                 <div>Hormat Kami,</div>
                 <div class="company-name" style="font-size: 13px; margin-top: 5px;">Istana Komputer</div>
                 <div class="sign-space"></div>
-                <div style="text-decoration: underline; font-weight: bold;"><?= esc($company ? $company['first_name'] . ' ' . $company['last_name'] : 'Marketing'); ?></div>
-                <div style="font-size: 10px; color: #777777; margin-top: 3px;">Marketing Division</div>
+                <div style="text-decoration: underline; font-weight: bold;"><?= esc($ttd_nama ?? ($company ? trim($company['first_name'] . ' ' . $company['last_name']) : 'Ridwan')); ?></div>
+                <div style="font-size: 10px; color: #777777; margin-top: 3px;"><?= esc($ttd_jabatan ?? 'Marketing Leader'); ?></div>
             </td>
         </tr>
     </table>
