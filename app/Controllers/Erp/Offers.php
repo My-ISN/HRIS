@@ -39,23 +39,41 @@ class Offers extends BaseController
 
     private function clean_amount($val)
     {
-        if (empty($val)) {
+        if ($val === null || $val === '') {
             return 0.0;
         }
-        if (is_numeric($val)) {
+        if (is_int($val) || is_float($val)) {
             return (float)$val;
         }
         $str = trim((string)$val);
-        $str = preg_replace('/[^\d,\.\-]/', '', $str);
-        if (strpos($str, '.') !== false && strpos($str, ',') !== false) {
-            $str = str_replace('.', '', $str);
-            $str = str_replace(',', '.', $str);
-        } elseif (strpos($str, '.') !== false) {
-            $str = str_replace('.', '', $str);
-        } elseif (strpos($str, ',') !== false) {
-            $str = str_replace(',', '', $str);
+        $str = preg_replace('/[^0-9,\.\-]/', '', $str);
+        if ($str === '' || $str === '-' || $str === '.' || $str === ',') {
+            return 0.0;
         }
-        return (float)$str;
+
+        // Format Indonesia: titik = pemisah ribuan, koma = desimal ("1.500.000,50").
+        // Catatan: is_numeric("487.000") bernilai true di PHP, sehingga TIDAK boleh
+        // langsung di-cast — harga "487.000" akan terbaca 487. (bug 9 Des 2026)
+        $posTitik = strrpos($str, '.');
+        $posKoma = strrpos($str, ',');
+        $posAkhir = max($posTitik === false ? -1 : $posTitik, $posKoma === false ? -1 : $posKoma);
+
+        if ($posAkhir === -1) {
+            return (float)$str;                       // "487000"
+        }
+
+        $ekor = substr($str, $posAkhir + 1);
+        if (strlen($ekor) === 3) {
+            // 3 digit di belakang pemisah terakhir -> pemisah ribuan
+            // ("487.000" => 487000, "1.500.000" => 1500000, "500,000" => 500000)
+            $str = str_replace([',', '.'], '', $str);
+            return (float)$str;
+        }
+
+        // Selain itu dianggap desimal: buang pemisah ribuan, pemisah terakhir jadi titik.
+        $depan = substr($str, 0, $posAkhir);
+        $depan = str_replace([',', '.'], '', $depan);
+        return (float)($depan . '.' . $ekor);
     }
 
     public function index()
