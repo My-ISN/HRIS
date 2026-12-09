@@ -136,9 +136,10 @@
     <table class="header-table">
         <tr>
             <td>
-                <div class="company-name">ISTANA KOMPUTER</div>
+                <div class="company-name" style="font-size: 18px;">PT. ISKOM SARANA NUSANTARA</div>
                 <div class="company-details">
-                    Telp: 0812-9655-5552 | Email: info@istanakomputer.com
+                    Jl. Bukti No. 29 B, RT 11 / RW 01, Kp. Makasar, Jakarta Timur<br>
+                    Telp: 0812-1084-6420 | Email: info@istanakomputer.com
                 </div>
             </td>
             <td style="vertical-align: top;">
@@ -172,7 +173,10 @@
                     <?php 
                     $disp_company = !empty($offer['customer_company']) ? $offer['customer_company'] : ($client && !empty($client['company_name']) ? $client['company_name'] : '');
                     if (!empty($disp_company)): ?>
-                        <?= esc($disp_company); ?>
+                        <?= esc($disp_company); ?><br>
+                    <?php endif; ?>
+                    <?php if (!empty($offer['customer_address'])): ?>
+                        Alamat: <?= esc($offer['customer_address']); ?>
                     <?php endif; ?>
                 </div>
             </td>
@@ -256,7 +260,7 @@
             <td style="width: 50%;"></td>
             <td class="sign-col">
                 <div>Hormat Kami,</div>
-                <div class="company-name" style="font-size: 13px; margin-top: 5px;">Istana Komputer</div>
+                <div class="company-name" style="font-size: 13px; margin-top: 5px;">PT. ISKOM SARANA NUSANTARA</div>
                 <div class="sign-space"></div>
                 <div style="text-decoration: underline; font-weight: bold;"><?= esc($ttd_nama ?? ($company ? trim($company['first_name'] . ' ' . $company['last_name']) : 'Ridwan')); ?></div>
                 <div style="font-size: 10px; color: #777777; margin-top: 3px;"><?= esc($ttd_jabatan ?? 'Marketing Leader'); ?></div>

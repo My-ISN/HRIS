@@ -55,6 +55,11 @@ $currency = $xin_system['default_currency_symbol'] ?? 'Rp';
               <input type="text" class="form-control" name="customer_company" placeholder="Nama perusahaan (opsional)"
                 value="<?= isset($prefill['customer_company']) ? esc($prefill['customer_company']) : ''; ?>">
             </div>
+            <div class="form-group">
+              <label class="form-label" style="font-weight: 500;">Alamat Pelanggan</label>
+              <input type="text" class="form-control" name="customer_address" placeholder="Alamat pelanggan (opsional)"
+                value="<?= isset($prefill['customer_address']) ? esc($prefill['customer_address']) : ''; ?>">
+            </div>
           </div>
 
           <!-- Nomor Penawaran -->

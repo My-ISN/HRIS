@@ -395,6 +395,7 @@ class Offers extends BaseController
         $customer_id = $this->request->getPost('customer_id');
         $customer_name_manual = $this->request->getPost('customer_name_manual');
         $customer_company = $this->request->getPost('customer_company');
+        $customer_address = $this->request->getPost('customer_address');
         $invoice_date = $this->request->getPost('invoice_date');
         $invoice_due_date = $this->request->getPost('invoice_due_date');
         $offer_number = $this->request->getPost('offer_number');
@@ -466,6 +467,7 @@ class Offers extends BaseController
             'customer_id' => $customer_id ? intval($customer_id) : null,
             'customer_name_manual' => $customer_name_manual,
             'customer_company' => $customer_company,
+            'customer_address' => $customer_address,
             'invoice_month' => date('Y-m', strtotime($invoice_date)),
             'invoice_date' => date('Y-m-d', strtotime($invoice_date)),
             'invoice_due_date' => date('Y-m-d', strtotime($invoice_due_date)),
@@ -597,6 +599,7 @@ class Offers extends BaseController
         $customer_id = $this->request->getPost('customer_id');
         $customer_name_manual = $this->request->getPost('customer_name_manual');
         $customer_company = $this->request->getPost('customer_company');
+        $customer_address = $this->request->getPost('customer_address');
         $invoice_date = $this->request->getPost('invoice_date');
         $invoice_due_date = $this->request->getPost('invoice_due_date');
         $discount_type = $this->request->getPost('discount_type');
@@ -665,6 +668,7 @@ class Offers extends BaseController
             'customer_id' => !empty($customer_id) ? intval($customer_id) : null,
             'customer_name_manual' => $customer_name_manual,
             'customer_company' => $customer_company,
+            'customer_address' => $customer_address,
             'invoice_month' => date('Y-m', strtotime($invoice_date)),
             'invoice_date' => date('Y-m-d', strtotime($invoice_date)),
             'invoice_due_date' => date('Y-m-d', strtotime($invoice_due_date)),
