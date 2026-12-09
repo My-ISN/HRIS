@@ -138,13 +138,10 @@
             <td>
                 <div class="company-name">ISTANA KOMPUTER</div>
                 <div class="company-details">
-                    Jl. H. Asmawi No.14, Beji, Kecamatan Beji,<br>
-                    Kota Depok, Jawa Barat 16421<br>
                     Telp: 0812-9655-5552 | Email: info@istanakomputer.com
                 </div>
             </td>
             <td style="vertical-align: top;">
-                <div class="doc-title">Surat Penawaran Harga</div>
                 <table class="doc-meta" style="float: right;">
                     <tr>
                         <td class="font-weight-bold" style="padding-right: 10px;">Nomor Penawaran:</td>
@@ -163,6 +160,8 @@
         </tr>
     </table>
 
+    <div class="doc-title" style="text-align: center; margin: 16px 0 18px 0;">Surat Penawaran Harga</div>
+
     <!-- Billing/Customer Section -->
     <table class="billing-table">
         <tr>
@@ -173,21 +172,11 @@
                     <?php 
                     $disp_company = !empty($offer['customer_company']) ? $offer['customer_company'] : ($client && !empty($client['company_name']) ? $client['company_name'] : '');
                     if (!empty($disp_company)): ?>
-                        <?= esc($disp_company); ?><br>
-                    <?php endif; ?>
-                    <?php if ($client && !empty($client['address_1'])): ?>
-                        <?= esc($client['address_1']); ?><br>
-                    <?php endif; ?>
-                    <?php if ($client && !empty($client['city'])): ?>
-                        <?= esc($client['city']); ?><br>
-                    <?php endif; ?>
-                    <?php if ($client && !empty($client['contact_number'])): ?>
-                        Telp: <?= esc($client['contact_number']); ?>
+                        <?= esc($disp_company); ?>
                     <?php endif; ?>
                 </div>
             </td>
             <td class="billing-col" style="padding-left: 20px;">
-                <div class="billing-title">Keterangan:</div>
                 <div class="billing-details" style="font-size: 12px; color: #555555;">
                     Dengan hormat,<br>
                     Bersama ini kami sampaikan penawaran harga untuk produk/layanan jasa sewa sebagaimana tertera di bawah ini.
@@ -252,15 +241,19 @@
         </div>
     <?php endif; ?>
 
-    <!-- Signature Section -->
+    <!-- Generic Terms -->
+    <div class="terms-box">
+        <strong>Syarat & Ketentuan Umum:</strong>
+        <ol style="margin-top: 4px; padding-left: 15px;">
+            <li>Harga penawaran di atas bersifat mengikat selama masa berlaku penawaran masih aktif.</li>
+            <li>Pembayaran dapat dilakukan melalui transfer bank resmi ke rekening perusahaan Istana Komputer.</li>
+        </ol>
+    </div>
+
+    <!-- Signature Section: hanya pihak ISKOM (tanpa kolom tanda tangan penyewa) -->
     <table class="sign-table">
         <tr>
-            <td class="sign-col">
-                <div>Penerima / Pelanggan</div>
-                <div class="sign-space"></div>
-                <div style="text-decoration: underline; font-weight: bold;">( ____________________ )</div>
-                <div style="font-size: 10px; color: #777777; margin-top: 3px;">Tanda Tangan & Stempel</div>
-            </td>
+            <td style="width: 50%;"></td>
             <td class="sign-col">
                 <div>Hormat Kami,</div>
                 <div class="company-name" style="font-size: 13px; margin-top: 5px;">Istana Komputer</div>
@@ -270,16 +263,6 @@
             </td>
         </tr>
     </table>
-
-    <!-- Generic Terms -->
-    <div class="terms-box">
-        <strong>Syarat & Ketentuan Umum:</strong>
-        <ol style="margin-top: 4px; padding-left: 15px;">
-            <li>Harga penawaran di atas bersifat mengikat selama masa berlaku penawaran masih aktif.</li>
-            <li>Pembayaran dapat dilakukan melalui transfer bank resmi ke rekening perusahaan Istana Komputer.</li>
-            <li>Barang/jasa sewa yang telah dipesan akan disiapkan setelah penandatanganan PO atau kontrak penawaran ini.</li>
-        </ol>
-    </div>
 
 </body>
 </html>
