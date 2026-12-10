@@ -2761,9 +2761,13 @@ if ($isPromoCheck && !$isLocation) {
         }
         logIt("PROMO: pelanggan lama ($nama) — pause + sambungkan admin");
     } else {
-        // Orang baru / belum pernah sewa — arahkan ke halaman diskon
-        $msg = "Info promo bisa cek di sini kak:\n🏷️ https://istanakomputer.com/HRIS/erp/diskon\n\nAda yang bisa dibantu lagi?";
-        logIt("PROMO: pelanggan baru — arahkan ke halaman diskon");
+        // Orang baru / belum pernah sewa — arahkan ke grup FB (khusus calon penyewa baru) + halaman diskon
+        $msg = "Ada promo kak 🏷️ Khusus calon penyewa yang belum pernah sewa di ISKOM, syaratnya gampang:\n"
+            . "1. Gabung dulu ke grup Facebook kami di sini 👇\nhttps://www.facebook.com/groups/1064851076370031/\n"
+            . "2. Setelah gabung, komentar *mau sewa* di grup tersebut\n\n"
+            . "Nanti admin kami langsung proses promo untuk kakak 😊\n"
+            . "Detail promo: https://istanakomputer.com/HRIS/erp/diskon";
+        logIt("PROMO: pelanggan baru — arahkan ke grup FB + halaman diskon");
     }
 
     sendWA($phone, $msg, $token, $url);
