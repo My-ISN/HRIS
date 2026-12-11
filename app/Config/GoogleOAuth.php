@@ -10,12 +10,43 @@ class GoogleOAuth extends BaseConfig
      * Google OAuth Client ID
      * Dapatkan dari: https://console.cloud.google.com/
      */
-    public string $clientId = '211917341464-0n126m649m7elr0j5o08tse9e984rvc8.apps.googleusercontent.com';
+    /**
+     * Google OAuth Client ID (diambil dari .env atau ci_erp_company_settings)
+     */
+    public string $clientId = '';
 
     /**
-     * Google OAuth Client Secret
+     * Google OAuth Client Secret (diambil dari .env atau ci_erp_company_settings)
      */
-    public string $clientSecret = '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';
+    public string $clientSecret = '';
+
+    public function __construct()
+    {
+        parent::__construct();
+        $envId = getenv('GOOGLE_OAUTH_CLIENT_ID') ?: ($_ENV['GOOGLE_OAUTH_CLIENT_ID'] ?? '');
+        $envSecret = getenv('GOOGLE_OAUTH_CLIENT_SECRET') ?: ($_ENV['GOOGLE_OAUTH_CLIENT_SECRET'] ?? '');
+
+        if ($envId !== '' && $envSecret !== '') {
+            $this->clientId = (string) $envId;
+            $this->clientSecret = (string) $envSecret;
+            return;
+        }
+
+        try {
+            $db = \Config\Database::connect();
+            $row = $db->table('ci_erp_company_settings')
+                ->select('google_oauth_client_id, google_oauth_client_secret')
+                ->where('setting_id', 1)
+                ->get()
+                ->getRowArray();
+            if ($row) {
+                $this->clientId = trim((string) ($row['google_oauth_client_id'] ?? ''));
+                $this->clientSecret = trim((string) ($row['google_oauth_client_secret'] ?? ''));
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'GoogleOAuth config load failed: ' . $e->getMessage());
+        }
+    }
 
     /**
      * Redirect URI — harus sama persis dengan yang didaftarkan di Google Console
