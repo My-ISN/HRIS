@@ -535,6 +535,9 @@ if (in_array($text, array('*', '.'), true)) {
     $isFromMe = true;
 }
 $GLOBALS['_bot_wa_customer_phone'] = (!$isGroup && !$isFromMe) ? $phone : '';
+// Teks masuk disimpan di GLOBAL supaya penjaga link form di sendWA() bisa membaca
+// apakah pelanggan baru menyebut lokasi/alamat (Owner 11 Des 2026).
+$GLOBALS['_bot_wa_text_masuk'] = (string) $text;
 // Balasan untuk pesan MASUK dari pelanggan selalu boleh, termasuk nomor yang
 // pernah masuk daftar broadcast/CRM — mereka yang memulai chat, bukan bot.
 if (!$isGroup && !$isFromMe) {
@@ -574,6 +577,7 @@ if ($isLocation) {
 
     if ($locData) {
         $text = locationToText($locData);
+        $GLOBALS['_bot_wa_text_masuk'] = (string) $text;   // penjaga link form membaca teks final
         logIt("LOCATION parsed: lat={$locData['lat']} lng={$locData['lng']} sumber=" . ($locData['sumber'] ?? 'tidak diketahui'));
         // Simpan data koordinat mentah ke pending agar bisa dipakai di handler lokasi
         $GLOBALS['_locRaw'] = $locData;
@@ -2289,7 +2293,7 @@ if ($isAddressText || $isKonfirmasiPesanan) {
             'sumber'  => $sumberAlamat,
         ], 'address_confirm');
 
-        $replyMsg = "Kami deteksi lokasi kakak di sekitar:\n\xf0\x9f\x93\x8d *{$geo['display_name']}*\n\nJaraknya kira-kira *{$jarakTeks}* dari toko kami. Ini sudah sesuai kak? (Ya / Tidak)\n\n_Kalau mau lebih akurat, kakak juga bisa share lokasi langsung lewat WhatsApp ya \xf0\x9f\x99\x8f_";
+        $replyMsg = "Kami deteksi lokasi kakak di sekitar:\n\xf0\x9f\x93\x8d {$geo['display_name']}\n\nJaraknya kira-kira {$jarakTeks} dari toko kami. Ini sudah sesuai kak? (Ya / Tidak)\n\nKalau mau lebih akurat, kakak bisa share lokasi langsung lewat WhatsApp ya \xf0\x9f\x99\x8f";
         logIt("ADDR CONFIRM dikirim: sumber=$sumberAlamat jarak=" . number_format($jarak, 1, '.', '') . " km (presisi) / tampil='{$jarakTeks}' (" . metodeJarakTeks() . ")");
 
         // Hasil dari kandidat tingkat wilayah (mis. hanya "tangerang, banten")
@@ -3400,30 +3404,6 @@ if ($reply) {
     $reply = preg_replace('/login\s+(dulu\s+)?di\s+https?:\/\/[^\s]+\s+pakai\s+akun\s+Google\s+ya\.?/i', 'Isi form di https://istanakomputer.com/HRIS/rental-public ya kak.', $reply);
     // Tangkap pola "login dulu di [link]"
     $reply = preg_replace('/silakan\s+login\s+dulu\s+di\s+https?:\/\/[^\s]+/i', 'Silakan isi form di https://istanakomputer.com/HRIS/rental-public', $reply);
-    // ── WAJIB: link form ditempel begitu lokasi & kebutuhan sudah jelas ──────
-    // Data 11 Des 2026 (60 hari): 1.053 nomor chat, hanya 55 yang pernah menerima
-    // link form — kebocoran terbesar. Kalau pelanggan baru menyebut lokasi/alamat
-    // (dan bukan di luar jangkauan), link ditempelkan otomatis sekali per percakapan.
-    try {
-        $baruSebutLokasi = (strpos((string) $text, '[Lokasi:') !== false)
-            || (bool) preg_match('/\b(jl\.?|jalan|gang|gg\.?|kel\.?|kec\.?|kecamatan|kelurahan|rt\.?\s*0?\d)\b/i', (string) $text);
-        $diLuarJangkauan = (stripos((string) $reply, 'di luar jangkauan') !== false)
-            || (stripos((string) $reply, 'belum bisa kami layani') !== false);
-        if ($baruSebutLokasi && !$diLuarJangkauan && stripos((string) $reply, 'rental-public') === false) {
-            $stForm = $pdo->prepare("SELECT COUNT(*) FROM bot_wa_history WHERE phone = ? AND role = 'assistant' AND content LIKE '%rental-public%'");
-            $stForm->execute([$phone]);
-            if ((int) $stForm->fetchColumn() === 0) {
-                $reply .= "\n\n" . BalasanManusia::pilih([
-                    "Kalau mau saya siapkan unitnya, datanya bisa diisi di sini ya kak: https://istanakomputer.com/HRIS/rental-public",
-                    "Biar unitnya bisa langsung kami siapkan, isi data sewanya di sini ya kak: https://istanakomputer.com/HRIS/rental-public",
-                ]);
-                logIt("FORM LINK DITEMPELKAN: lokasi sudah disebut, link form belum pernah dikirim ($phone)");
-            }
-        }
-    } catch (\Throwable $e) {
-        logIt('FORM LINK gagal ditempel: ' . $e->getMessage());
-    }
-
     // Tangkap pola "cek data ... login ... rental-public"
     $reply = preg_replace('/untuk\s+cek\s+data[^.]*login[^.]*\./i', 'Data sudah kami terima kak, admin akan segera konfirmasi via WA.', $reply);
     // Ganti semua sisa kata "login" yang tidak relevan
@@ -4099,6 +4079,44 @@ function variasikanPembukaBot($msg) {
     return $pilih . $sisa;
 }
 
+/**
+ * Tempelkan link form pemesanan SEKALI per percakapan begitu pelanggan menyebut
+ * lokasi/alamat dan balasan bukan penolakan jarak (Owner 11 Des 2026).
+ *
+ * Sebab: 60 hari terakhir hanya 55 dari 1.053 nomor chat yang pernah menerima link
+ * form — kebocoran terbesar di corong sewa. Penjaga ini dipasang di sendWA() supaya
+ * berlaku untuk SEMUA jalur (balasan AI maupun balasan siap-pakai seperti ongkir).
+ */
+function tempelLinkFormOtomatis($msg, $phone) {
+    static $sudah = false;                       // satu kali per permintaan
+    if ($sudah) return $msg;
+    $teksMasuk = (string) ($GLOBALS['_bot_wa_text_masuk'] ?? '');
+    if ($teksMasuk === '') return $msg;
+    $sebutLokasi = (strpos($teksMasuk, '[Lokasi:') !== false)
+        || (bool) preg_match('/\b(jl\.?|jalan|gang|gg\.?|kel\.?|kec\.?|kecamatan|kelurahan|rt\.?\s*0?\d)\b/i', $teksMasuk);
+    if (!$sebutLokasi) return $msg;
+    if (stripos((string) $msg, 'rental-public') !== false) return $msg;
+    if (stripos((string) $msg, 'di luar jangkauan') !== false
+        || stripos((string) $msg, 'belum bisa kami layani') !== false) return $msg;
+
+    $pdo = $GLOBALS['_bot_wa_pdo'] ?? null;
+    if (!$pdo instanceof PDO) return $msg;
+    try {
+        $st = $pdo->prepare("SELECT COUNT(*) FROM bot_wa_history WHERE phone = ? AND role = 'assistant' AND content LIKE '%rental-public%'");
+        $st->execute([$phone]);
+        if ((int) $st->fetchColumn() > 0) return $msg;   // sudah pernah dikirim
+    } catch (\Throwable $e) {
+        logIt('FORM LINK: cek riwayat gagal: ' . $e->getMessage());
+        return $msg;
+    }
+    $sudah = true;
+    logIt("FORM LINK DITEMPELKAN: lokasi disebut, link form belum pernah dikirim ($phone)");
+    return rtrim((string) $msg) . "\n\n" . \App\Libraries\BalasanManusia::pilih([
+        "Kalau mau saya siapkan unitnya, datanya bisa diisi di sini ya kak: https://istanakomputer.com/HRIS/rental-public",
+        "Biar unitnya bisa langsung kami siapkan, isi data sewanya di sini ya kak: https://istanakomputer.com/HRIS/rental-public",
+    ]);
+}
+
 function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allowBlockedConversation = false) {
     // Semua balasan bot lewat sini — jadi cukup satu tambalan di pintu ini.
     $url = waGatewayBaseUrl($url);
@@ -4166,6 +4184,8 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
     // hindari semua chat dibuka dengan kata yang sama (Owner 11 Des 2026).
     if ($phone !== $groupId && !$grupDilayani) {
         $msg = variasikanPembukaBot($msg);
+        // Link form ditempel sekali per percakapan begitu lokasi pelanggan jelas (Owner 11 Des 2026).
+        $msg = tempelLinkFormOtomatis($msg, (string) $phone);
     }
     if ($phone !== $groupId && !$grupDilayani) {
         // Notifikasi grup admin jika pesan adalah penyambungan ke admin
