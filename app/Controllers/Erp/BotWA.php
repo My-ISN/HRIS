@@ -3124,7 +3124,13 @@ if ($isPerpanjang) {
 $system .= "\n\nPENTING: Pembayaran sewa TIDAK BOLEH menggunakan uang yang dipakai untuk deposit. Uang sewa dan uang deposit adalah hal yang berbeda dan terpisah. Uang deposit adalah jaminan yang baru bisa dikembalikan setelah laptop kembali dalam kondisi baik.";
 
 // Aturan sewa perusahaan
+// Owner 11 Des 2026: sewa PERUSAHAAN wajib diarahkan ke nomor pribadi Owner (…4416),
+// jangan dilayani lewat nomor bot ini — jangan sampai pelanggan korporat "nyangkut" di bot.
 $system .= "\n\nPENTING: Sewa atas nama PERUSAHAAN / KANTOR / INSTANSI wajib melakukan pembayaran/transfer sebesar 100% di awal sebelum unit laptop dikirim.";
+$system .= "\n\nWAJIB — RUTE SEWA PERUSAHAAN: begitu pelanggan menyebut dirinya perusahaan/kantor/instansi/PT/sekolah/kampus/dinas, arahkan chat PRIBADI ke WA 0895-3843-14416 (wa.me/62895384314416) — itu nomor admin/Owner untuk sewa perusahaan. Sebutkan dengan sopan bahwa untuk kebutuhan perusahaan dilayani langsung oleh admin di nomor tersebut, lalu tetap tawarkan bantuan info unit/harga di chat ini. JANGAN memproses sewa perusahaan sampai selesai di nomor bot ini.";
+
+// Aturan link form (Owner 11 Des 2026: form hanya dikirim 55x dari 1.053 chat — kebocoran terbesar)
+$system .= "\n\nWAJIB — KIRIM LINK FORM SAAT SUDAH JELAS: jika pelanggan sudah menyebut lokasi (share lokasi atau alamat lengkap) DAN durasi/unit yang diinginkan, kirim link https://istanakomputer.com/HRIS/rental-public dalam balasan itu juga (satu kali per percakapan), dengan kalimat mengajak — bukan perintah. Jangan menunggu pelanggan bertanya 'caranya gimana'. Jangan kirim link form bila lokasi belum jelas atau di luar jangkauan.";
 
 // Aturan komisi/referral sewa perusahaan
 $system .= "\n\nPENTING: Jika ada pelanggan dari PERUSAHAAN yang meminta komisi (referral/perantara), jelaskan/informasikan bahwa jika mereka merekomendasikan/menginfokan ke perusahaan mereka untuk sewa di tempat kita, maka akan mendapatkan DISKON sebesar 8% dari total transaksi.";
@@ -3394,6 +3400,30 @@ if ($reply) {
     $reply = preg_replace('/login\s+(dulu\s+)?di\s+https?:\/\/[^\s]+\s+pakai\s+akun\s+Google\s+ya\.?/i', 'Isi form di https://istanakomputer.com/HRIS/rental-public ya kak.', $reply);
     // Tangkap pola "login dulu di [link]"
     $reply = preg_replace('/silakan\s+login\s+dulu\s+di\s+https?:\/\/[^\s]+/i', 'Silakan isi form di https://istanakomputer.com/HRIS/rental-public', $reply);
+    // ── WAJIB: link form ditempel begitu lokasi & kebutuhan sudah jelas ──────
+    // Data 11 Des 2026 (60 hari): 1.053 nomor chat, hanya 55 yang pernah menerima
+    // link form — kebocoran terbesar. Kalau pelanggan baru menyebut lokasi/alamat
+    // (dan bukan di luar jangkauan), link ditempelkan otomatis sekali per percakapan.
+    try {
+        $baruSebutLokasi = (strpos((string) $text, '[Lokasi:') !== false)
+            || (bool) preg_match('/\b(jl\.?|jalan|gang|gg\.?|kel\.?|kec\.?|kecamatan|kelurahan|rt\.?\s*0?\d)\b/i', (string) $text);
+        $diLuarJangkauan = (stripos((string) $reply, 'di luar jangkauan') !== false)
+            || (stripos((string) $reply, 'belum bisa kami layani') !== false);
+        if ($baruSebutLokasi && !$diLuarJangkauan && stripos((string) $reply, 'rental-public') === false) {
+            $stForm = $pdo->prepare("SELECT COUNT(*) FROM bot_wa_history WHERE phone = ? AND role = 'assistant' AND content LIKE '%rental-public%'");
+            $stForm->execute([$phone]);
+            if ((int) $stForm->fetchColumn() === 0) {
+                $reply .= "\n\n" . BalasanManusia::pilih([
+                    "Kalau mau saya siapkan unitnya, datanya bisa diisi di sini ya kak: https://istanakomputer.com/HRIS/rental-public",
+                    "Biar unitnya bisa langsung kami siapkan, isi data sewanya di sini ya kak: https://istanakomputer.com/HRIS/rental-public",
+                ]);
+                logIt("FORM LINK DITEMPELKAN: lokasi sudah disebut, link form belum pernah dikirim ($phone)");
+            }
+        }
+    } catch (\Throwable $e) {
+        logIt('FORM LINK gagal ditempel: ' . $e->getMessage());
+    }
+
     // Tangkap pola "cek data ... login ... rental-public"
     $reply = preg_replace('/untuk\s+cek\s+data[^.]*login[^.]*\./i', 'Data sudah kami terima kak, admin akan segera konfirmasi via WA.', $reply);
     // Ganti semua sisa kata "login" yang tidak relevan
