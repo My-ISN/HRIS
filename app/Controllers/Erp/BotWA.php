@@ -4100,7 +4100,7 @@ function tempelLinkFormOtomatis($msg, $phone) {
         || stripos((string) $msg, 'belum bisa kami layani') !== false) return $msg;
 
     $pdo = $GLOBALS['_bot_wa_pdo'] ?? null;
-    if (!$pdo instanceof PDO) return $msg;
+    if (!$pdo instanceof \PDO) return $msg;
     try {
         $st = $pdo->prepare("SELECT COUNT(*) FROM bot_wa_history WHERE phone = ? AND role = 'assistant' AND content LIKE '%rental-public%'");
         $st->execute([$phone]);
