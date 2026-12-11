@@ -59,6 +59,22 @@ final class BalasanManusia
     public const JEDA_AWAL_MIN_MS = 900;
     public const JEDA_AWAL_MAKS_MS = 1800;
 
+    /**
+     * Irama balas manusia (Owner 11 Des 2026).
+     *
+     * Data 30 hari: rata-rata balasan keluar 5 detik setelah pesan pelanggan dan 65%
+     * di antaranya ≤5 detik — itu penanda bot paling jelas, jauh lebih mencolok
+     * daripada pilihan kata. Jadi total waktu tunggu sebelum seluruh balasan
+     * terkirim diacak 15–60 detik, lalu dibagi ke 1–3 gelembung.
+     *
+     * Pagar: bila koneksi HTTP tidak bisa ditutup lebih dulu (`tutupKoneksiHttp`),
+     * tunggu dijepit ke JEDA_TARGET_MAKS_TANPA_TUTUP_MS supaya webhook tidak timeout.
+     * Nomor uji `6200000000xxx` dikecualikan (uji regresi harus tetap cepat).
+     */
+    public const JEDA_TARGET_MIN_MS = 15000;
+    public const JEDA_TARGET_MAKS_MS = 60000;
+    public const JEDA_TARGET_MAKS_TANPA_TUTUP_MS = 20000;
+
     /** Batas emoji dalam satu gelembung (lebih dari ini dipangkas — tulisan manusia jarang penuh emoji). */
     public const MAKS_EMOJI = 3;
 
@@ -334,6 +350,57 @@ final class BalasanManusia
         return random_int(self::JEDA_AWAL_MIN_MS, self::JEDA_AWAL_MAKS_MS);
     }
 
+    /** Penanda: koneksi HTTP sudah ditutup lebih dulu (webhook tidak menunggu). */
+    private static $koneksiDitutup = false;
+
+    /**
+     * Tutup koneksi webhook lebih dulu supaya pelanggan/gateway tidak menunggu
+     * selama jeda manusia (15–60 detik). Aman dipanggil berkali-kali; bila host
+     * tidak menyediakan fungsinya, keadaan tetap "belum ditutup" dan pemanggil
+     * menjepit lama tunggu (lihat {@see jedaTotalMs()}).
+     */
+    private static function tutupKoneksiHttp(): bool
+    {
+        if (self::$koneksiDitutup) return true;
+        try {
+            if (function_exists('fastcgi_finish_request')) {
+                fastcgi_finish_request();
+                self::$koneksiDitutup = true;
+                return true;
+            }
+            if (function_exists('litespeed_finish_request')) {
+                litespeed_finish_request();
+                self::$koneksiDitutup = true;
+                return true;
+            }
+        } catch (\Throwable $e) {
+            // lanjut: tunggu akan dijepit oleh jedaTotalMs()
+        }
+        return self::$koneksiDitutup;
+    }
+
+    /**
+     * Total waktu tunggu untuk satu balasan (ms): 15–60 detik, dijepit bila koneksi
+     * webhook belum/tidak bisa ditutup. Nomor uji `6200000000xxx` tidak ditunda.
+     */
+    public static function jedaTotalMs(string $phone = ''): int
+    {
+        if (strpos($phone, '6200000000') === 0) return 1200;   // nomor uji regresi: tetap cepat
+        $ms = random_int(self::JEDA_TARGET_MIN_MS, self::JEDA_TARGET_MAKS_MS);
+        if (!self::$koneksiDitutup) {
+            $ms = min($ms, self::JEDA_TARGET_MAKS_TANPA_TUTUP_MS);
+        }
+        return $ms;
+    }
+
+    /** Jitter ±15% dengan lantai 800 ms supaya irama tidak pernah persis sama. */
+    public static function jedaAcak(int $ms): int
+    {
+        if ($ms <= 0) return 0;
+        $j = (int) round($ms * 0.15);
+        return max(800, $ms + random_int(-$j, $j));
+    }
+
     private static function tidur(int $ms): void
     {
         if ($ms <= 0) {
@@ -411,7 +478,12 @@ final class BalasanManusia
         }
 
         $lebihSatu = count($gelembung) > 1;
-        $anggaran  = self::JEDA_MAKS_TOTAL_MS;
+        // Irama manusia (Owner 11 Des 2026): total tunggu 15–60 detik dibagi ke gelembung.
+        // Koneksi webhook ditutup lebih dulu supaya gateway tidak menunggu selama itu;
+        // bila host tidak menyediakan fungsinya, jedaTotalMs() otomatis menjepit ≤20 detik.
+        self::tutupKoneksiHttp();
+        $anggaran  = self::jedaTotalMs($phone);
+        $bagi      = intdiv($anggaran, max(1, count($gelembung)));
         $ada200    = false;
         $httpTerakhir = 0;
         $presenceAda = false;
@@ -426,14 +498,16 @@ final class BalasanManusia
                 if (self::presence($phone, $url, $token, true)) {
                     $presenceAda = true;
                 }
-                $jeda = $lebihSatu ? self::jedaAwalMs() : self::jedaMs($bagian);
+                // Gelembung pertama membawa porsi tunggu paling besar: pelanggan melihat
+                // indikator "sedang menulis" lebih dulu sebelum pesan pertama tiba.
+                $jeda = self::jedaAcak((int) round($bagi * 1.1));
                 $jeda = min($jeda, max(0, $anggaran));
                 $anggaran -= $jeda;
                 self::tidur($jeda);
                 self::presence($phone, $url, $token, false);
                 $jedaPakai[] = $jeda;
             } else {
-                $jeda = self::jedaMs($bagian, $anggaran);
+                $jeda = min(self::jedaAcak($bagi), max(0, $anggaran));
                 $anggaran -= $jeda;
                 if (self::presence($phone, $url, $token, true)) {
                     $presenceAda = true;

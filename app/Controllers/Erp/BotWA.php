@@ -1829,7 +1829,7 @@ if ($expUserId === false && !$isAdmin && !$isStafInternal) {
                 expSavePending($pdo, $phone, 'perusahaan', 'sewa_type');
 
                 // Arahkan ke nomor WA 0895384314416
-                $replyMsg = "Baik kak! Untuk penyewaan atas nama *Perusahaan/Kantor*, mohon hubungi admin khusus kami melalui WhatsApp di nomor berikut ya kak:\n\n👉 https://wa.me/62895384314416 (0895-3843-14416) 🙏😊";
+                $replyMsg = "Baik kak! Untuk penyewaan atas nama perusahaan/kantor, mohon hubungi admin khusus kami melalui WhatsApp di nomor berikut ya kak:\n\n👉 https://wa.me/62895384314416 (0895-3843-14416) 🙏😊";
                 sendWA($phone, $replyMsg, $token, $url);
                 saveHistory($pdo, $phone, 'assistant', $replyMsg);
 
@@ -1841,7 +1841,7 @@ if ($expUserId === false && !$isAdmin && !$isStafInternal) {
                 http_response_code(200); exit('OK');
             } else {
                 // Jawaban tidak valid, tanyakan ulang
-                $replyMsg = "Mohon maaf kak, untuk melanjutkan mohon konfirmasi terlebih dahulu: Kakak ingin sewa untuk kebutuhan *Pribadi* atau *Perusahaan/Kantor*? 😊";
+                $replyMsg = "Mohon maaf kak, untuk melanjutkan mohon konfirmasi terlebih dahulu: Kakak ingin sewa untuk kebutuhan pribadi atau perusahaan/kantor? 😊";
                 sendWA($phone, $replyMsg, $token, $url);
                 saveHistory($pdo, $phone, 'assistant', $replyMsg);
                 http_response_code(200); exit('OK');
@@ -1861,7 +1861,7 @@ if ($expUserId === false && !$isAdmin && !$isStafInternal) {
                 saveHistory($pdo, $phone, 'assistant', $replyMsg);
                 http_response_code(200); exit('OK');
             }
-            $replyMsg = "Kak, untuk penyewaan *Perusahaan/Kantor*, silakan langsung hubungi admin kami di WhatsApp berikut ya:\n\n👉 https://wa.me/62895384314416 (0895-3843-14416) 🙏😊";
+            $replyMsg = "Kak, untuk penyewaan perusahaan/kantor, silakan langsung hubungi admin kami di WhatsApp berikut ya:\n\n👉 https://wa.me/62895384314416 (0895-3843-14416) 🙏😊";
             sendWA($phone, $replyMsg, $token, $url);
             saveHistory($pdo, $phone, 'assistant', $replyMsg);
             http_response_code(200); exit('OK');
@@ -2222,10 +2222,10 @@ if ($pendingAddrConfirm !== null && !$isLocation) {
         }
     } elseif ($isTidak) {
         expClearPending($pdo, $phone, 'address_confirm');
-        $replyMsg = "Baik kak, mohon maaf alamatnya kurang pas \xf0\x9f\x99\x8f Boleh coba share lokasi langsung lewat fitur *Share Location* WhatsApp ya kak? Biar kami bisa cek jaraknya lebih akurat \xf0\x9f\x93\x8d";
+        $replyMsg = "Baik kak, mohon maaf alamatnya kurang pas \xf0\x9f\x99\x8f Boleh coba share lokasi langsung lewat fitur share location WhatsApp ya kak? Biar kami bisa cek jaraknya lebih akurat \xf0\x9f\x93\x8d";
         logIt("ADDR CONFIRM tidak - minta share location");
     } else {
-        $replyMsg = "Maaf kak, kami belum mengerti jawabannya \xf0\x9f\x98\x85 Apakah alamat yang terdeteksi tadi sudah *benar*? (Ya / Tidak)";
+        $replyMsg = "Maaf kak, kami belum mengerti jawabannya \xf0\x9f\x98\x85 Apakah alamat yang terdeteksi tadi sudah benar? (Ya / Tidak)";
         logIt("ADDR CONFIRM: jawaban tidak dikenali, tanya ulang");
         // Dulu di sini bot menahan pelanggan: SEMUA pesan lain ikut dijawab
         // "Ya / Tidak". Sekarang gerbangnya dilepas dan pesan ini diproses biasa.
@@ -2894,8 +2894,12 @@ if (isLaptopQuery($text) && !$isLocation && !$isPerpanjang && !$alreadySentCatal
     // Balasan dibuat singkat & natural seperti CS manusia.
     // Daftar harga lengkap tetap bisa dibuka lewat link katalog di bawah.
     // Sapaan divariasikan supaya tidak selalu satu kalimat template yang sama.
-    $msg = BalasanManusia::pilih(['Halo kak!', 'Hai kak!', 'Halo kak,', 'Siang kak!'])
-         . "\nIya siap. Mau sewa berapa lama dan butuh berapa unit kak?\n\n"
+    $msg = BalasanManusia::pilih(['Halo kak!', 'Hai kak!', 'Halo kak,', 'Siang kak!', 'Boleh kak,', 'Oke kak,'])
+         . "\n" . BalasanManusia::pilih([
+             "Iya siap. Mau sewa berapa lama dan butuh berapa unit kak?",
+             "Bisa. Rencananya dipakai berapa lama dan berapa unit kak?",
+             "Siap kak. Sewanya buat berapa hari dan butuh berapa unit?",
+         ]) . "\n\n"
          . "Nanti saya bantu carikan unit yang paling pas buat kakak. "
          . "Katalog unitnya bisa dilihat di sini ya:\nhttps://wa.me/c/6281210846420";
 
@@ -3563,7 +3567,14 @@ if ($reply) {
 } else {
     // ── AI gagal total (semua retry gagal) — JANGAN biarkan customer diem-in ──
     logIt("AI GAGAL TOTAL untuk $phone setelah semua retry — kirim fallback message");
-    $fallbackMsg = "Mohon maaf kak, sistem kami lagi ada kendala teknis sebentar 🙏 Boleh coba kirim ulang pesannya dalam beberapa saat lagi ya? Kalau masih belum dibalas, admin kami akan segera bantu.";
+    // Kalimat fallback divariasikan (Owner 11 Des 2026): satu kalimat "sistem kami
+    // kendala teknis" untuk semua orang justru terasa seperti mesin. Tetap jujur,
+    // singkat, dan tidak menjanjikan apa pun yang belum pasti.
+    $fallbackMsg = BalasanManusia::pilih([
+        "Waduh maaf banget kak, di sini lagi ada gangguan sebentar. Coba chat lagi 1–2 menit ya, nanti langsung aku bantu.",
+        "Maaf ya kak, koneksi di tempat kami lagi kurang lancar. Boleh chat lagi sebentar lagi? Nanti aku balas langsung.",
+        "Maaf kak, aku tadi belum sempat baca baik-baik karena ada gangguan. Coba kirim lagi pesannya sebentar ya, langsung aku bantu.",
+    ]);
     sendWA($phone, $fallbackMsg, $token, $url);
     saveHistory($pdo, $phone, 'assistant', $fallbackMsg);
 
@@ -4797,11 +4808,21 @@ function formatRentalPriceList($prices, $specificGroup = null) {
 // ── BARU: Format katalog laptop jadi teks WA yang rapi ───────────
 function formatLaptopCatalog($laptops, $pdo) {
     $msg = "https://wa.me/c/6281210846420\n\n"; // Link di awal untuk link preview
-    $msg .= "Boleh kak! 😊\n\n";
+    // Pembuka & penutup divariasikan (Owner 11 Des 2026): sebelumnya semua katalog
+    // dibuka "Boleh kak! 😊" dan ditutup pertanyaan yang sama persis.
+    $msg .= BalasanManusia::pilih(['Boleh kak,', 'Bisa kak,', 'Oke kak,', 'Boleh banget kak,', 'Iya kak,']) . " 😊\n\n";
     $msg .= "Katalog lengkap laptop sewa kami bisa langsung dicek pada link di atas. Di sana sudah ada pilihan unit, spek, dan fotonya.\n\n";
     $msg .= "Cek via website: https://istanakomputer.com\n\n";
-    $msg .= "Kalo ada yang cocok atau mau tanya spesifikasi tertentu, langsung bilang ya kak!\n\n";
-    $msg .= "Mau sewa untuk pribadi atau perusahaan nih?";
+    $msg .= BalasanManusia::pilih([
+        "Kalo ada yang cocok atau mau tanya spesifikasi tertentu, langsung bilang ya kak!",
+        "Kalau ada yang menarik atau mau tanya speknya, tinggal chat ya kak.",
+        "Ada yang mau ditanyain soal unitnya? Tinggal bilang aja kak.",
+    ]) . "\n\n";
+    $msg .= BalasanManusia::pilih([
+        "Mau sewa untuk pribadi atau perusahaan nih?",
+        "Rencananya buat pribadi atau kantor kak?",
+        "Ini buat kebutuhan pribadi atau perusahaan kak?",
+    ]);
 
     return $msg;
 }

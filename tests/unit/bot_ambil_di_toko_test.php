@@ -87,13 +87,13 @@ cek(
 
 cek(
     "Balasan siap-pakai tier 2 minggu menyebut ambil di toko",
-    strpos($botWaCode, 'Kalau rencananya sewa lebih pendek dari 2 minggu, laptopnya tetap bisa kakak *ambil langsung di toko kami*') !== false,
+    strpos($botWaCode, 'Kalau sewanya lebih pendek dari 2 minggu, tetap bisa ambil langsung di toko kami') !== false,
     "Template responJarakJenisSewaInti tier 2 minggu belum menyebut ambil di toko"
 );
 
 cek(
     "Balasan siap-pakai tier 1 bulan menyebut ambil di toko",
-    strpos($botWaCode, 'Kalau rencananya sewa lebih pendek dari 1 bulan, laptopnya tetap bisa kakak *ambil langsung di toko kami*') !== false,
+    strpos($botWaCode, 'Kalau sewanya lebih pendek dari 1 bulan, tetap bisa ambil langsung di toko kami') !== false,
     "Template responJarakJenisSewaInti tier 1 bulan belum menyebut ambil di toko"
 );
 
@@ -105,8 +105,8 @@ cek(
 
 echo "\n=== 4. Daftar pilihan pengambilan tetap utuh ===\n";
 cek(
-    "Daftar ongkir memuat baris 'Ambil di toko: Gratis (Rp0)'",
-    strpos($botWaCode, 'Ambil di toko: Gratis (Rp0)') !== false,
+    "Daftar ongkir memuat pilihan ambil di toko gratis",
+    strpos($botWaCode, 'ambil sendiri di toko gratis') !== false,
     "Baris ambil di toko hilang dari daftar ongkir"
 );
 
