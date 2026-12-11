@@ -789,7 +789,15 @@ class Broadcast extends BaseController
                 continue;
             }
 
-            $pesan = "Halo kak, rencana sewa laptopnya bagaimana ya? Apakah ada keberatan dengan harga atau jaminannya? Barangkali ada yang bisa kami bantu sesuaikan 😊";
+            // Variasi kalimat follow-up (Owner 11 Des 2026): satu kalimat template yang
+            // sama untuk semua orang membuat bot gampang ditebak. Isi pesan tetap sopan
+            // dan tidak menekan; hanya bentuk kalimatnya yang berbeda per nomor.
+            $variasiFollowUp = [
+                "Halo kak, rencana sewa laptopnya bagaimana ya? Apakah ada keberatan dengan harga atau jaminannya? Barangkali ada yang bisa kami bantu sesuaikan 😊",
+                "Pagi/siang kak, mau lanjut sewa laptopnya? Kalau soal harga atau jaminan masih bikin ragu, boleh cerita ke kami ya kak.",
+                "Kak, unit laptopnya masih tersedia. Kalau jadi sewa, boleh kabari kami ya — kalau ada yang perlu disesuaikan soal harga atau jaminan, tinggal bilang.",
+            ];
+            $pesan = $variasiFollowUp[crc32($phone) % count($variasiFollowUp)];
 
             // PEMUTUS RUN: jalur kirim sudah gagal beruntun, jadi sisa kandidat
             // TIDAK ditembak lagi. Cukup dimasukkan antrean `ci_wa_outbox` SEKALI

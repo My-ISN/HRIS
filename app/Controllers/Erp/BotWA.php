@@ -3023,6 +3023,9 @@ $system .= "\n\n" . implode("\n", [
     "- SOP HARGA NETT / TIDAK BISA NEGO (arahan Owner 24 Okt 2026): Seluruh harga sewa, biaya ongkos kirim/antar-jemput, dan deposit di Istana Komputer adalah HARGA NETT/PAS dan TIDAK BISA DITAWAR / DINEGO APAPUN. Jika pelanggan menawar harga (contoh: 'ga bs 100rb?', 'bisa kurang?', 'boleh nego?'), tegaskan dengan sopan bahwa harga kami sudah nett/pas dan tidak bisa dinego. JANGAN melempar nego ke admin dan jangan memberi harapan ada diskon/penyesuaian di luar ketentuan resmi.",
     "- JANGAN memakai kalimat template kaku ('Mohon ditunggu', 'Kami akan segera', 'Pesan Anda telah kami terima', 'Ada yang bisa saya bantu'). Pakai kalimat wajar sehari-hari.",
     "- Jangan selalu membuka dengan 'Halo kak' dan jangan selalu menutup dengan kalimat yang sama — variasikan sapaan dan penutupnya.",
+    "- JANGAN mengulang informasi atau angka yang sudah kamu sebut di percakapan ini. Kalau pelanggan sudah tahu harga/jarak/alamat, jangan disebut lagi; langsung jawab pertanyaan barunya (arahan Owner 11 Des 2026).",
+    "- Jangan mengulang pertanyaan yang sudah dijawab pelanggan, dan jangan menutup setiap balasan dengan pertanyaan balik yang bentuknya sama. Kalau informasinya sudah cukup, cukup jawab dan beri satu langkah lanjutan.",
+    "- Hindari pembuka yang selalu sama (mis. selalu 'Siap kak!' atau selalu 'Oke kak!'). Kadang langsung ke inti tanpa sapaan, kadang 'oke', 'boleh', 'nah'. Jangan terdengar seperti template otomatis.",
     "- Emoji paling banyak satu, dan sering kali tidak perlu emoji sama sekali.",
     "- Kalau jawabannya harus dicek ke admin (jadwal antar, perpanjangan, keluhan), tetap pakai frasa 'kami sambungkan ke admin' supaya pengalihan ke admin jalan.",
     "- Jangan kasih daftar harga/katalog kalau tidak diminta. Jawab inti pertanyaannya aja dulu.",
@@ -4024,6 +4027,37 @@ function sendWAGambar($phone, $urlGambar, $caption, $token, $url) {
     return $http >= 200 && $http < 300;
 }
 
+/**
+ * Variasikan pembuka balasan bot (Owner 11 Des 2026).
+ *
+ * Masalah nyata: hampir semua chat dibuka "Siap kak!" / "Oke kak!" sehingga
+ * pelanggan gampang menebak ini bot. Fungsi ini hanya mengubah kata pembuka
+ * (tidak menyentuh isi, angka, syarat, atau tautan) dan tidak memakai pembuka
+ * yang sama dua kali berturut-turut untuk nomor yang sama.
+ */
+function variasikanPembukaBot($msg) {
+    $msg = (string) $msg;
+    if ($msg === '') return $msg;
+    if (!preg_match('/^(Siap kak|Oke kak|Halo kak|Baik kak|Siap|Oke|Halo)\s*([!,.]?)\s*/u', $msg, $m)) {
+        return $msg;
+    }
+    $sisa = ltrim((string) mb_substr($msg, mb_strlen($m[0])));
+    if ($sisa === '') return $msg;
+    // Huruf pertama sisa dikecilkan supaya tetap wajar setelah pembuka baru.
+    $sisa = mb_strtolower(mb_substr($sisa, 0, 1)) . mb_substr($sisa, 1);
+    $variasi = ['Siap kak, ', 'Oke kak, ', 'Boleh kak, ', 'Baik kak, ', 'Oke, ', 'Siap, ', 'Nah kak, '];
+    $nomor  = (string) ($GLOBALS['_bot_wa_customer_phone'] ?? '');
+    $kunci  = '_bot_wa_pembuka_terakhir';
+    $sebelum = $GLOBALS[$kunci] ?? '';
+    $pilih = $variasi[array_rand($variasi)];
+    if ($pilih === $sebelum) {
+        $pilih = $variasi[(array_search($pilih, $variasi, true) + 1) % count($variasi)];
+    }
+    $GLOBALS[$kunci] = $pilih;
+    logIt("PEMBUKA_DIVARIASI: {$sebelum} -> {$pilih} (phone={$nomor})");
+    return $pilih . $sisa;
+}
+
 function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allowBlockedConversation = false) {
     // Semua balasan bot lewat sini — jadi cukup satu tambalan di pintu ini.
     $url = waGatewayBaseUrl($url);
@@ -4087,6 +4121,11 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
     // menyebutnya langsung = "Undefined variable" -> ErrorException -> HTTP 500
     // untuk setiap balasan. Nilainya dibaca dari $GLOBALS yang diisi webhook().
     $grupDilayani = (bool) ($GLOBALS['_bot_wa_is_group'] ?? false);
+    // Variasi pembuka hanya untuk balasan ke PELANGGAN (bukan notifikasi grup admin):
+    // hindari semua chat dibuka dengan kata yang sama (Owner 11 Des 2026).
+    if ($phone !== $groupId && !$grupDilayani) {
+        $msg = variasikanPembukaBot($msg);
+    }
     if ($phone !== $groupId && !$grupDilayani) {
         // Notifikasi grup admin jika pesan adalah penyambungan ke admin
         $isRedirection = (stripos($msg, 'sambungkan ke admin') !== false);
@@ -6273,20 +6312,22 @@ function ongkirTeksRingkas($ongkirInfo, $jarakTeks) {
     $t = ongkirInfoTampil($ongkirInfo);
     if (!$t) return '';
     $bagian = [];
-    if ($t['antar']  > 0) $bagian[] = 'Antar saja Rp' . number_format($t['antar'], 0, ',', '.');
-    if ($t['jemput'] > 0) $bagian[] = 'Antar-Jemput Rp' . number_format($t['jemput'], 0, ',', '.');
-    return "\n💰 *Estimasi Ongkir ({$jarakTeks}):* " . implode(' | ', $bagian) . " _(ongkir dihitung terpisah dari sewa)_\n";
+    if ($t['antar']  > 0) $bagian[] = 'antar saja Rp' . number_format($t['antar'], 0, ',', '.');
+    if ($t['jemput'] > 0) $bagian[] = 'antar-jemput Rp' . number_format($t['jemput'], 0, ',', '.');
+    // Ditulis kalimat biasa (tanpa bintang/bullet/emoji) supaya tidak terasa template
+    // otomatis — Owner 11 Des 2026. Isi angka tidak berubah.
+    return "\nOngkir ke lokasi kakak ({$jarakTeks}): " . implode(', ', $bagian) . ", terpisah dari biaya sewa ya kak.\n";
 }
 
 /** Baris ongkir bentuk daftar (jalur Pribadi/Perusahaan); '' bila tanpa angka. */
 function ongkirTeksDaftar($ongkirInfo, $jarakTeks) {
     $t = ongkirInfoTampil($ongkirInfo);
     if (!$t) return '';
-    $baris = '';
-    $baris .= "\n• Ambil di toko: Gratis (Rp0)";
-    if ($t['antar']  > 0) $baris .= "\n• Antar saja: Rp" . number_format($t['antar'], 0, ',', '.');
-    if ($t['jemput'] > 0) $baris .= "\n• Antar & jemput: Rp" . number_format($t['jemput'], 0, ',', '.');
-    return "\n💰 *Pilihan Pengambilan & Ongkir ({$jarakTeks}):*{$baris}\n_(biaya ongkir terpisah dari sewa)_\n";
+    $bagian = [];
+    if ($t['antar']  > 0) $bagian[] = 'diantar Rp' . number_format($t['antar'], 0, ',', '.');
+    if ($t['jemput'] > 0) $bagian[] = 'antar & jemput Rp' . number_format($t['jemput'], 0, ',', '.');
+    // Kalimat biasa, tanpa bintang/bullet/emoji (Owner 11 Des 2026). Angka tetap sama.
+    return "\nUntuk jarak {$jarakTeks} ongkirnya: ambil sendiri di toko gratis, " . implode(', ', $bagian) . ". Ongkir terpisah dari biaya sewa ya kak.\n";
 }
 
 /**
@@ -6556,7 +6597,7 @@ function responJarakJenisSewaInti($pdo, $phone, $jarak, $jenisPenyewa) {
         // Keputusan pemilik 14 Okt 2026: perusahaan dilayani sampai 50 km (batas dari DB).
         // Perbandingan memakai jarak bulat ke bawah (aturan Owner 15 Okt 2026).
         if ($jarakTier > $a['maks_perusahaan']) {
-            return "Oke kak! Lokasi kantor/perusahaan berjarak *{$jarakTeks}* dari toko kami di Gang Kumpi, Makasar. Untuk jarak di atas " . angkaKm($a['maks_perusahaan']) . " km, pengantaran *belum bisa kami layani* karena di luar jangkauan operasional pengantaran kami ya kak 🙏";
+            return "Oke kak! Lokasi kantor/perusahaan berjarak {$jarakTeks} dari toko kami di Gang Kumpi, Makasar. Untuk jarak di atas " . angkaKm($a['maks_perusahaan']) . " km, pengantaran belum bisa kami layani karena di luar jangkauan operasional pengantaran kami ya kak.";
         }
 
         // Tidak ada angka yang boleh dikutip (tarif masih 0 / rentang belum ada di menu
@@ -6565,7 +6606,7 @@ function responJarakJenisSewaInti($pdo, $phone, $jarak, $jenisPenyewa) {
             ? "\nUntuk tarif pengantarannya akan kami konfirmasi oleh admin kami ya kak 🙏"
             : '';
 
-        return "Oke kak! Lokasi kantor/perusahaan berjarak *{$jarakTeks}* dari toko kami di Gang Kumpi, Makasar 😊{$ongkirMsg}{$catatanTarif}\nUntuk layanan dan pengantaran sewa perusahaan, mohon tunggu sebentar ya kak, kami sambungkan langsung ke admin kami 🙏";
+        return "Oke kak! Lokasi kantor/perusahaan berjarak {$jarakTeks} dari toko kami di Gang Kumpi, Makasar.{$ongkirMsg}{$catatanTarif}\nUntuk layanan dan pengantaran sewa perusahaan, mohon tunggu sebentar ya kak, kami sambungkan langsung ke admin kami.";
     }
 
     // Pribadi (juga dipakai sebagai default).
@@ -6582,17 +6623,17 @@ function responJarakJenisSewaInti($pdo, $phone, $jarak, $jenisPenyewa) {
     foreach ($a['batas'] as $i => $batas) {
         if ($jarakTier > $batas) continue;
         if ($i === 0) {
-            return "Siap kak! Lokasi kakak berjarak *{$jarakTeks}* dari Gang Kumpi, Makasar, masuk jangkauan pengantaran tanpa minimal masa sewa 😊{$ongkirMsg}\nKami bisa antarkan laptopnya langsung ke lokasi kakak. Rencana mau sewa laptop tipe apa dan berapa lama kak?";
+            return "Siap kak! Lokasi kakak berjarak {$jarakTeks} dari Gang Kumpi, Makasar, masuk jangkauan pengantaran tanpa minimal masa sewa.{$ongkirMsg}\nKami antarkan langsung ke lokasi kakak ya. Rencananya mau sewa tipe apa dan berapa lama kak?";
         }
         $teks = rentangOngkirTeks($a['rentang'][$i] ?? []);
         if ($i === 1) {
-            return "Siap kak! Lokasi kakak berjarak *{$jarakTeks}* dari Gang Kumpi, Makasar. Untuk jarak {$teks}, pengantaran berlaku dengan *minimal masa sewa 2 minggu* ya kak 😊{$ongkirMsg}\nKalau rencananya sewa lebih pendek dari 2 minggu, laptopnya tetap bisa kakak *ambil langsung di toko kami* di Gang Kumpi, Makasar, Jakarta Timur (Gratis ongkir).\nMau sewa 2 minggu atau lebih, atau ambil di toko kak?";
+            return "Siap kak! Lokasi kakak berjarak {$jarakTeks} dari Gang Kumpi, Makasar. Untuk jarak {$teks}, pengantaran berlaku dengan minimal masa sewa 2 minggu ya kak.{$ongkirMsg}\nKalau sewanya lebih pendek dari 2 minggu, tetap bisa ambil langsung di toko kami di Gang Kumpi, Makasar, Jakarta Timur (gratis ongkir).\nMau sewa 2 minggu atau lebih, atau ambil di toko kak?";
         }
-        return "Siap kak! Lokasi kakak berjarak *{$jarakTeks}* dari Gang Kumpi, Makasar. Untuk jarak {$teks}, pengantaran berlaku dengan *minimal masa sewa 1 bulan* ya kak 😊{$ongkirMsg}\nKalau rencananya sewa lebih pendek dari 1 bulan, laptopnya tetap bisa kakak *ambil langsung di toko kami* di Gang Kumpi, Makasar, Jakarta Timur (Gratis ongkir).\nMau sewa 1 bulan atau lebih, atau ambil di toko kak?";
+        return "Siap kak! Lokasi kakak berjarak {$jarakTeks} dari Gang Kumpi, Makasar. Untuk jarak {$teks}, pengantaran berlaku dengan minimal masa sewa 1 bulan ya kak.{$ongkirMsg}\nKalau sewanya lebih pendek dari 1 bulan, tetap bisa ambil langsung di toko kami di Gang Kumpi, Makasar, Jakarta Timur (gratis ongkir).\nMau sewa 1 bulan atau lebih, atau ambil di toko kak?";
     }
 
     // Di luar batas layanan pengantaran kurir: bisa ambil mandiri ke toko.
-    return "Maaf ya kak, untuk pengantaran ke lokasi dengan jarak *{$jarakTeks}* (di atas " . angkaKm($a['maks_pribadi']) . " km dari toko kami di Gang Kumpi, Makasar), saat ini di luar jangkauan kurir antar-jemput kami 🙏\n\nNamun kakak tetap bisa menyewa dengan memilih opsi *ambil langsung ke toko kami* di Gang Kumpi, Makasar, Jakarta Timur (Gratis biaya pengantaran/Rp0).";
+    return "Maaf ya kak, untuk pengantaran ke lokasi dengan jarak {$jarakTeks} (di atas " . angkaKm($a['maks_pribadi']) . " km dari toko kami di Gang Kumpi, Makasar), saat ini di luar jangkauan kurir antar-jemput kami.\n\nTapi kakak tetap bisa menyewa dengan ambil langsung di toko kami di Gang Kumpi, Makasar, Jakarta Timur (gratis biaya pengantaran).";
 }
 
 
