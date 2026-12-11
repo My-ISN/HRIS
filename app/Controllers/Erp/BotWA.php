@@ -3572,6 +3572,8 @@ if ($reply && !$isGroupDilayani) {
 }
 
 if ($reply) {
+    // Link form ditempel sekali per percakapan begitu lokasi pelanggan sudah jelas.
+    $reply = tempelLinkFormOtomatis($reply, (string) $phone, $pdo);
     sendWA($phone, $reply, $token, $url);
     saveHistory($pdo, $phone, 'assistant', $reply);
 } else {
@@ -4087,19 +4089,23 @@ function variasikanPembukaBot($msg) {
  * form — kebocoran terbesar di corong sewa. Penjaga ini dipasang di sendWA() supaya
  * berlaku untuk SEMUA jalur (balasan AI maupun balasan siap-pakai seperti ongkir).
  */
-function tempelLinkFormOtomatis($msg, $phone) {
+function tempelLinkFormOtomatis($msg, $phone, $pdo = null, $paksa = false) {
     static $sudah = false;                       // satu kali per permintaan
     if ($sudah) return $msg;
-    $teksMasuk = (string) ($GLOBALS['_bot_wa_text_masuk'] ?? '');
-    if ($teksMasuk === '') return $msg;
-    $sebutLokasi = (strpos($teksMasuk, '[Lokasi:') !== false)
-        || (bool) preg_match('/\b(jl\.?|jalan|gang|gg\.?|kel\.?|kec\.?|kecamatan|kelurahan|rt\.?\s*0?\d)\b/i', $teksMasuk);
-    if (!$sebutLokasi) return $msg;
     if (stripos((string) $msg, 'rental-public') !== false) return $msg;
     if (stripos((string) $msg, 'di luar jangkauan') !== false
-        || stripos((string) $msg, 'belum bisa kami layani') !== false) return $msg;
+        || stripos((string) $msg, 'belum bisa kami layani') !== false
+        || stripos((string) $msg, 'belum bisa kami antar') !== false) return $msg;
 
-    $pdo = $GLOBALS['_bot_wa_pdo'] ?? null;
+    if (!$paksa) {
+        $teksMasuk = (string) ($GLOBALS['_bot_wa_text_masuk'] ?? '');
+        if ($teksMasuk === '') return $msg;
+        $sebutLokasi = (strpos($teksMasuk, '[Lokasi:') !== false)
+            || (bool) preg_match('/\b(jl\.?|jalan|gang|gg\.?|kel\.?|kec\.?|kecamatan|kelurahan|rt\.?\s*0?\d)\b/i', $teksMasuk);
+        if (!$sebutLokasi) return $msg;
+    }
+
+    if (!$pdo instanceof \PDO) $pdo = $GLOBALS['_bot_wa_pdo'] ?? null;
     if (!$pdo instanceof \PDO) return $msg;
     try {
         $st = $pdo->prepare("SELECT COUNT(*) FROM bot_wa_history WHERE phone = ? AND role = 'assistant' AND content LIKE '%rental-public%'");
@@ -4184,8 +4190,6 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
     // hindari semua chat dibuka dengan kata yang sama (Owner 11 Des 2026).
     if ($phone !== $groupId && !$grupDilayani) {
         $msg = variasikanPembukaBot($msg);
-        // Link form ditempel sekali per percakapan begitu lokasi pelanggan jelas (Owner 11 Des 2026).
-        $msg = tempelLinkFormOtomatis($msg, (string) $phone);
     }
     if ($phone !== $groupId && !$grupDilayani) {
         // Notifikasi grup admin jika pesan adalah penyambungan ke admin
@@ -6617,7 +6621,10 @@ function responJarakJenisSewa($pdo, $phone, $jarak, $jenisPenyewa) {
         logIt("JARAK JENIS SEWA: jarak='" . $jarak . "' tidak sah (koordinat tak terbaca) -> minta share location/alamat");
         return pesanLokasiTidakTerbaca();
     }
-    return responJarakJenisSewaInti($pdo, $phone, $jarak, $jenisPenyewa) . catatanMetodeJarakPelanggan();
+    // Link form WAJIB ikut begitu jarak/ongkir sudah keluar (Owner 11 Des 2026):
+    // posisi ini paling tepat — lokasi sudah pasti & masih dalam jangkauan.
+    $balasan = responJarakJenisSewaInti($pdo, $phone, $jarak, $jenisPenyewa) . catatanMetodeJarakPelanggan();
+    return tempelLinkFormOtomatis($balasan, (string) $phone, $pdo, true);
 }
 
 /**
