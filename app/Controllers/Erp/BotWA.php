@@ -4779,11 +4779,11 @@ function formatRentalPriceList($prices, $specificGroup = null) {
     }
     
     $titleSuffix = $specificGroup ? " CORE " . strtoupper($specificGroup) : "";
-    $msg = "💰 *HARGA SEWA LAPTOP{$titleSuffix}:*\n\n";
+    $msg = "Harga sewa laptop{$titleSuffix} (per hari):\n\n";
     
     foreach ($grouped as $grp => $items) {
         if (!$specificGroup) {
-            $msg .= "💻 *Laptop Core " . $grp . ":*\n";
+            $msg .= "Laptop Core " . $grp . ":\n";
         }
         foreach ($items as $p) {
             $price = number_format((float)$p['price_per_unit'], 0, ',', '.');
@@ -4796,12 +4796,12 @@ function formatRentalPriceList($prices, $specificGroup = null) {
             } else {
                 $range = "{$min}–{$max} hari";
             }
-            $msg .= "• {$range}: Rp{$price}/hari\n";
+            $msg .= "{$range}: Rp{$price}/hari\n";
         }
         $msg .= "\n";
     }
     
-    $msg .= "💡 *Catatan:* Harga di atas belum termasuk deposit Rp 700.000 (dikembalikan saat laptop kembali dalam kondisi baik) dan ongkos kirim (jika diantar).\n";
+    $msg .= "\nCatatan: harga di atas belum termasuk deposit Rp 700.000 (dikembalikan saat laptop kembali dalam kondisi baik) dan ongkos kirim kalau diantar.\n";
     return $msg;
 }
 
