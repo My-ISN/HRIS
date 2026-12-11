@@ -2550,9 +2550,11 @@ class RentPlanController extends BaseMobileController
             // Start database transaction AFTER DDL and file operations
             $db->transStart();
 
-            // 5. Update rental status to confirmed (Aktif), set tanggal_kirim, and save photos
+            // 5. Update rental status: jika masih pending/new -> 'new', selainnya -> 'confirmed' (#6030)
+            $curStatus = strtolower(trim((string)($rental['status'] ?? '')));
+            $targetStatus = ($curStatus === 'pending' || $curStatus === 'new' || $curStatus === '') ? 'new' : 'confirmed';
             $rentalUpdate = [
-                'status'        => 'confirmed',
+                'status'        => $targetStatus,
                 'tanggal_kirim' => date('Y-m-d'),
                 'updated_at'    => date('Y-m-d H:i:s'),
             ];

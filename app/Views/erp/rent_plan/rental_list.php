@@ -501,11 +501,12 @@ if ($_uinf['user_type'] == 'customer') {
   $client_pribadi = $mkCountCompany('new', 'pribadi');
   $client_perusahaan = $mkCountCompany('new', 'perusahaan');
   
-  $laptop_query = $RentalModel->selectSum('total_laptop');
-  if (!empty($start_date)) $laptop_query->where('invoice_date >=', $start_date);
-  if (!empty($end_date)) $laptop_query->where('invoice_date <=', $end_date);
-  $laptop_row = $laptop_query->get()->getRow();
-  $jumlah_laptop = $laptop_row ? (int)$laptop_row->total_laptop : 0;
+  // Hitung total unit laptop fisik dari ci_laptop_units agar tidak terduplikasi oleh riwayat/extend sewa (#6031)
+  $jumlah_laptop = (int)$db->table('ci_laptop_units')->countAllResults();
+  if ($jumlah_laptop <= 0) {
+      $stok_sum_row = $db->table('mas_laptop')->selectSum('stok')->get()->getRow();
+      $jumlah_laptop = $stok_sum_row ? (int)$stok_sum_row->stok : 0;
+  }
   
   // Belum Bayar = tagihan yang masih berjalan (new/confirmed) & belum dibayar
   $no_paid_query = $RentalModel->whereIn('status', ['new', 'confirmed'])
@@ -1871,9 +1872,9 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6 mb-2' : 'col-xl
           <input type="hidden" name="active_tab" id="form_active_tab" value="<?= esc($request->getGet('active_tab') ?? '') ?>">
           <div class="d-flex align-items-center flex-wrap gap-2">
             <span class="font-weight-bold text-dark mr-2" style="font-size: 13px;"><i class="feather icon-filter mr-1 text-primary"></i> Filter Tanggal:</span>
-            <input type="date" name="start_date" class="form-control form-control-sm mr-1" value="<?= esc($start_date ?? '') ?>" style="border-radius: 8px; border: 1.5px solid #cbd5e1; padding: 6px 10px; font-size: 12px; outline: none; height: auto;">
+            <input type="date" name="start_date" onchange="this.form.submit()" class="form-control form-control-sm mr-1" value="<?= esc($start_date ?? '') ?>" style="border-radius: 8px; border: 1.5px solid #cbd5e1; padding: 6px 10px; font-size: 12px; outline: none; height: auto;">
             <span class="text-muted mr-1">s/d</span>
-            <input type="date" name="end_date" class="form-control form-control-sm mr-3" value="<?= esc($end_date ?? '') ?>" style="border-radius: 8px; border: 1.5px solid #cbd5e1; padding: 6px 10px; font-size: 12px; outline: none; height: auto;">
+            <input type="date" name="end_date" onchange="this.form.submit()" class="form-control form-control-sm mr-3" value="<?= esc($end_date ?? '') ?>" style="border-radius: 8px; border: 1.5px solid #cbd5e1; padding: 6px 10px; font-size: 12px; outline: none; height: auto;">
 
             <span class="font-weight-bold text-dark mr-2" style="font-size: 13px;"><i class="feather icon-user mr-1 text-primary"></i> Cari Client:
               <small class="text-muted font-weight-normal" style="font-size:10px;">(semua tab)</small>
@@ -1881,9 +1882,6 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6 mb-2' : 'col-xl
             <input type="text" name="search_client" id="top_client_search" autocomplete="off" class="form-control form-control-sm" placeholder="Nama Client / No. Transaksi..." value="<?= esc($search_client ?? '') ?>" style="border-radius: 8px; border: 1.5px solid #cbd5e1; padding: 6px 12px; font-size: 12px; outline: none; height: auto; min-width: 220px;">
           </div>
           <div class="d-flex align-items-center gap-2 mt-2 mt-md-0">
-            <button type="submit" class="btn btn-primary btn-sm" style="border-radius: 8px; font-weight: 600; padding: 7px 18px; font-size: 12px;">
-              <i class="feather icon-search mr-1"></i> Cari
-            </button>
             <?php if (!empty($start_date) || !empty($end_date) || !empty($search_client)): ?>
             <a href="<?= site_url('erp/rentals-list') ?>" class="btn btn-light btn-sm" style="border-radius: 8px; font-weight: 600; padding: 7px 18px; color: #475569; font-size: 12px; border: 1px solid #cbd5e1;">
               <i class="feather icon-refresh-cw mr-1"></i> Reset

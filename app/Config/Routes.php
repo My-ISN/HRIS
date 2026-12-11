@@ -1065,6 +1065,7 @@ $routes->post('erp/rentals/unblock-renter/(:num)', 'RentalController::unblockRen
 $routes->post('erp/rentals/return-deposit/(:num)', 'RentalController::returnDeposit/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/upload-foto-pengembalian/(:num)', 'RentalController::upload_foto_pengembalian/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/upload-foto-gudang/(:num)',       'RentalController::upload_foto_gudang/$1',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rentals/upload-foto-serah-terima/(:num)', 'RentalController::upload_foto_serah_terima/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/handover/(:num)', 'RentalController::handover/$1', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/rentals/agreement/(:num)', 'RentalController::agreement/$1', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/rentals/bast/(:num)', 'RentalController::bast/$1', ['namespace' => 'App\Controllers\Erp']);

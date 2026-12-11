@@ -5401,6 +5401,83 @@
     }
 
     // ─────────────────────────────────────────────────────────────────────────
+    // Upload Foto Serah Terima (Kamera HP / Galeri) dari halaman Detail (#6037)
+    // ─────────────────────────────────────────────────────────────────────────
+    public function upload_foto_serah_terima($id)
+    {
+        $session     = \Config\Services::session();
+        $usession    = $session->get('sup_username');
+        $UsersModel  = new \App\Models\UsersModel();
+        $RentalModel = new \App\Models\RentalModel();
+
+        if (!$session->has('sup_username')) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Belum login.']);
+        }
+
+        $user_info = $UsersModel->find($usession['sup_user_id']);
+        $userType  = $user_info['user_type'] ?? '';
+        if (!in_array($userType, ['company', 'staff', 'superadmin'], true)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Tidak punya izin untuk fitur ini.']);
+        }
+
+        $rental = $RentalModel->find($id);
+        if (!$rental) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Data rental tidak ditemukan.']);
+        }
+
+        $file = $this->request->getFile('foto_serah_terima');
+        if (!$file || !$file->isValid()) {
+            return $this->response->setJSON(['success' => false, 'message' => 'File foto tidak ditemukan atau tidak valid.']);
+        }
+        if ($file->getSize() > 10 * 1024 * 1024) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Ukuran file maksimal 10MB.']);
+        }
+        $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+        if (!in_array($file->getMimeType(), $allowedTypes, true)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Tipe file harus berupa gambar (jpg, png, gif, webp).']);
+        }
+
+        $uploadDir = FCPATH . 'uploads/penyewa/';
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0755, true);
+        }
+
+        $ext     = $file->getClientExtension() ?: 'jpg';
+        $newName = 'serah_terima_' . (int)$id . '_' . time() . '.' . $ext;
+        $file->move($uploadDir, $newName);
+        $relPath = 'uploads/penyewa/' . $newName;
+
+        $existingPhotos = [];
+        if (!empty($rental['foto_kirim'])) {
+            $decoded = json_decode($rental['foto_kirim'], true);
+            if (is_array($decoded)) {
+                $existingPhotos = $decoded;
+            } else {
+                $existingPhotos[] = $rental['foto_kirim'];
+            }
+        }
+        $existingPhotos[] = $relPath;
+
+        $RentalModel->update($id, [
+            'foto_kirim' => json_encode(array_values($existingPhotos)),
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        helper(['activity_log']);
+        if (function_exists('log_user_action')) {
+            $clientName = ($rental['jenis_sewa'] === 'pribadi') ? ($rental['nama_pribadi'] ?? 'Client') : ($rental['nama_perusahaan'] ?? 'Client');
+            log_user_action('Upload Foto Serah Terima', 'ci_rentals', $id, 'Upload foto serah terima (' . $newName . ') untuk ' . $clientName);
+        }
+
+        return $this->response->setJSON([
+            'success'   => true,
+            'message'   => 'Foto serah terima berhasil disimpan.',
+            'photo_url' => base_url($relPath),
+            'csrf_hash' => csrf_hash(),
+        ]);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
     // FOTO TIBA GUDANG — Step 2: laptop sudah tiba di gudang
     // Status: pengembalian → selesai (completed)
     // ─────────────────────────────────────────────────────────────────────────

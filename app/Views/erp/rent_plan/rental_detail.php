@@ -547,6 +547,117 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 </div>
                             <?php endif; ?>
 
+                            <!-- Serah Terima Unit (Foto Kamera HP / Galeri) (#6037) -->
+                            <?php if (!$_isCli): ?>
+                                <?php
+                                    $_stPhotos = [];
+                                    if (!empty($rental['foto_kirim'])) {
+                                        $_stDec = json_decode($rental['foto_kirim'], true);
+                                        if (is_array($_stDec)) {
+                                            $_stPhotos = $_stDec;
+                                        } else {
+                                            $_stPhotos[] = $rental['foto_kirim'];
+                                        }
+                                    }
+                                ?>
+                                <div class="sc-card" id="serah-terima-card">
+                                    <div class="sc-label"><i class="feather icon-camera"></i> Serah Terima Unit</div>
+                                    <?php if (!empty($_stPhotos)): ?>
+                                        <div class="d-flex flex-wrap mb-2" style="gap: 6px;">
+                                            <?php foreach ($_stPhotos as $_stIdx => $_stPath): ?>
+                                                <?php $_stUrl = (strpos($_stPath, 'http') === 0) ? $_stPath : base_url(ltrim($_stPath, '/')); ?>
+                                                <a href="<?= esc($_stUrl) ?>" target="_blank" title="Foto Serah Terima #<?= $_stIdx + 1 ?>"
+                                                   style="display:inline-block;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;width:54px;height:54px;background:#f8fafc;">
+                                                    <img src="<?= esc($_stUrl) ?>" alt="Serah Terima" style="width:100%;height:100%;object-fit:cover;">
+                                                </a>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    <?php endif; ?>
+                                    <div class="d-flex flex-wrap" style="gap: 6px;">
+                                        <label class="sc-btn mb-0" style="flex:1;justify-content:center;cursor:pointer;background:#eff6ff;color:#2563eb;border-color:#bfdbfe;">
+                                            <i class="feather icon-camera"></i> Kamera HP
+                                            <input type="file" id="serahTerimaCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="previewSerahTerimaPhoto(this)">
+                                        </label>
+                                        <label class="sc-btn mb-0" style="flex:1;justify-content:center;cursor:pointer;">
+                                            <i class="feather icon-image"></i> Galeri
+                                            <input type="file" id="serahTerimaGalleryInput" accept="image/*" style="display:none;" onchange="previewSerahTerimaPhoto(this)">
+                                        </label>
+                                    </div>
+                                    <div id="serahTerimaPreviewWrap" class="mt-2" style="display:none;">
+                                        <div style="border:1.5px dashed #3b82f6;border-radius:8px;padding:6px;background:#f8fafc;text-align:center;">
+                                            <img id="serahTerimaPreviewImg" src="#" alt="Preview" style="max-width:100%;max-height:140px;border-radius:6px;object-fit:contain;">
+                                            <div id="serahTerimaFileName" class="text-muted mt-1" style="font-size:10px;"></div>
+                                        </div>
+                                        <div class="d-flex mt-2" style="gap:6px;">
+                                            <button type="button" class="btn btn-sm btn-primary flex-fill" id="btnSaveSerahTerima" onclick="uploadSerahTerimaPhoto()">
+                                                <i class="feather icon-save mr-1"></i> Simpan Foto
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-light" onclick="clearSerahTerimaPhoto()">Batal</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <script>
+                                var _serahTerimaFile = null;
+                                function previewSerahTerimaPhoto(input) {
+                                    if (input.files && input.files[0]) {
+                                        _serahTerimaFile = input.files[0];
+                                        var reader = new FileReader();
+                                        reader.onload = function(e) {
+                                            document.getElementById('serahTerimaPreviewImg').src = e.target.result;
+                                            document.getElementById('serahTerimaFileName').textContent = _serahTerimaFile.name;
+                                            document.getElementById('serahTerimaPreviewWrap').style.display = 'block';
+                                        };
+                                        reader.readAsDataURL(_serahTerimaFile);
+                                    }
+                                }
+                                function clearSerahTerimaPhoto() {
+                                    _serahTerimaFile = null;
+                                    var c = document.getElementById('serahTerimaCameraInput');
+                                    var g = document.getElementById('serahTerimaGalleryInput');
+                                    if (c) c.value = '';
+                                    if (g) g.value = '';
+                                    document.getElementById('serahTerimaPreviewWrap').style.display = 'none';
+                                }
+                                function uploadSerahTerimaPhoto() {
+                                    if (!_serahTerimaFile) {
+                                        toastr.error('Ambil atau pilih foto terlebih dahulu.');
+                                        return;
+                                    }
+                                    var btn = document.getElementById('btnSaveSerahTerima');
+                                    btn.disabled = true;
+                                    btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Menyimpan...';
+
+                                    var fd = new FormData();
+                                    fd.append('foto_serah_terima', _serahTerimaFile);
+                                    var csrfName = '<?= csrf_token() ?>';
+                                    var csrfInput = document.querySelector('input[name="' + csrfName + '"]');
+                                    fd.append(csrfName, csrfInput ? csrfInput.value : '<?= csrf_hash() ?>');
+
+                                    fetch('<?= site_url("erp/rentals/upload-foto-serah-terima/" . $rental["rental_id"]) ?>', {
+                                        method: 'POST',
+                                        body: fd
+                                    })
+                                    .then(function(r) { return r.json(); })
+                                    .then(function(res) {
+                                        if (res && res.csrf_hash && csrfInput) csrfInput.value = res.csrf_hash;
+                                        if (res && res.success) {
+                                            toastr.success(res.message || 'Foto serah terima tersimpan.');
+                                            setTimeout(function() { window.location.reload(); }, 800);
+                                        } else {
+                                            toastr.error((res && res.message) || 'Gagal menyimpan foto.');
+                                            btn.disabled = false;
+                                            btn.innerHTML = '<i class="feather icon-save mr-1"></i> Simpan Foto';
+                                        }
+                                    })
+                                    .catch(function() {
+                                        toastr.error('Gagal terhubung ke server.');
+                                        btn.disabled = false;
+                                        btn.innerHTML = '<i class="feather icon-save mr-1"></i> Simpan Foto';
+                                    });
+                                }
+                                </script>
+                            <?php endif; ?>
+
                         </div><!-- end sc-wrap -->
 
                         <script>
