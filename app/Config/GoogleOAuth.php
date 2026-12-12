@@ -23,15 +23,6 @@ class GoogleOAuth extends BaseConfig
     public function __construct()
     {
         parent::__construct();
-        $envId = getenv('GOOGLE_OAUTH_CLIENT_ID') ?: ($_ENV['GOOGLE_OAUTH_CLIENT_ID'] ?? '');
-        $envSecret = getenv('GOOGLE_OAUTH_CLIENT_SECRET') ?: ($_ENV['GOOGLE_OAUTH_CLIENT_SECRET'] ?? '');
-
-        if ($envId !== '' && $envSecret !== '') {
-            $this->clientId = (string) $envId;
-            $this->clientSecret = (string) $envSecret;
-            return;
-        }
-
         try {
             $db = \Config\Database::connect();
             $row = $db->table('ci_erp_company_settings')
@@ -39,12 +30,20 @@ class GoogleOAuth extends BaseConfig
                 ->where('setting_id', 1)
                 ->get()
                 ->getRowArray();
-            if ($row) {
-                $this->clientId = trim((string) ($row['google_oauth_client_id'] ?? ''));
-                $this->clientSecret = trim((string) ($row['google_oauth_client_secret'] ?? ''));
+            if ($row && !empty($row['google_oauth_client_id']) && !empty($row['google_oauth_client_secret'])) {
+                $this->clientId = trim((string) $row['google_oauth_client_id']);
+                $this->clientSecret = trim((string) $row['google_oauth_client_secret']);
+                return;
             }
         } catch (\Throwable $e) {
             log_message('error', 'GoogleOAuth config load failed: ' . $e->getMessage());
+        }
+
+        $envId = getenv('GOOGLE_OAUTH_CLIENT_ID') ?: ($_ENV['GOOGLE_OAUTH_CLIENT_ID'] ?? '');
+        $envSecret = getenv('GOOGLE_OAUTH_CLIENT_SECRET') ?: ($_ENV['GOOGLE_OAUTH_CLIENT_SECRET'] ?? '');
+        if ($envId !== '' && $envSecret !== '') {
+            $this->clientId = (string) $envId;
+            $this->clientSecret = (string) $envSecret;
         }
     }
 
