@@ -374,7 +374,9 @@ class BotWA extends \App\Controllers\BaseController
             } catch (\Throwable $x) {
                 // jangan sampai handler ini sendiri melempar
             }
-            http_response_code(200);
+            if (!headers_sent()) {
+                http_response_code(200);
+            }
             echo 'OK';
         });
 
@@ -3598,7 +3600,9 @@ if ($reply) {
 }
 
 logIt("DONE");
-http_response_code(200);
+if (!headers_sent()) {
+    http_response_code(200);
+}
 echo 'OK';
     }
 
