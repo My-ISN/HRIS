@@ -4020,7 +4020,42 @@ function normalizePhone(p) {
   return '+' + p;
 }
 
-function submitForm() {
+async function compressImageForUpload(file, maxDim = 1600, quality = 0.78) {
+  if (!file || !file.type || !file.type.startsWith('image/') || file.size <= 350 * 1024) {
+    return file;
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objUrl = URL.createObjectURL(file);
+    img.onload = function() {
+      URL.revokeObjectURL(objUrl);
+      let w = img.naturalWidth || img.width;
+      let h = img.naturalHeight || img.height;
+      if (!w || !h) { resolve(file); return; }
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+        else { w = Math.round(w * maxDim / h); h = maxDim; }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      canvas.toBlob((blob) => {
+        if (!blob || blob.size >= file.size) { resolve(file); return; }
+        const baseName = (file.name || 'foto').replace(/\.[^.]+$/, '');
+        resolve(new File([blob], baseName + '.jpg', { type: 'image/jpeg', lastModified: Date.now() }));
+      }, 'image/jpeg', quality);
+    };
+    img.onerror = function() {
+      URL.revokeObjectURL(objUrl);
+      resolve(file);
+    };
+    img.src = objUrl;
+  });
+}
+
+async function submitForm() {
   const agree = document.getElementById('agree_terms');
   if (agree && !agree.checked) {
     alert('Mohon centang persetujuan syarat & ketentuan sebelum mengirim pesanan.');
@@ -4174,23 +4209,32 @@ function submitForm() {
   formData.append('kesesuaian_admin',     document.getElementById('kesesuaian_admin')?.value || 'sudah_sesuai');
   formData.append('masukan_admin',        document.getElementById('masukan_admin')?.value || '');
 
-  // Attach dokumen jaminan dinamis
-  selectedJaminan.forEach(val => {
-    if (val.toUpperCase().includes('DEPOSIT')) return;
+  // Attach dokumen jaminan dinamis (kompres foto kamera HP agar tidak gagal/timeout saat upload)
+  for (const val of selectedJaminan) {
+    if (val.toUpperCase().includes('DEPOSIT')) continue;
     const slug = val.toLowerCase().replace(/[^a-z0-9]/g, '_');
     const inp = document.getElementById('jaminan_upload_' + slug);
     if (inp && inp.files && inp.files[0]) {
-      formData.append('jaminan_doc_' + slug, inp.files[0]);
+      const compressed = await compressImageForUpload(inp.files[0]);
+      formData.append('jaminan_doc_' + slug, compressed);
     }
-  });
+  }
 
   // Attach KTP jika diupload via opsi 2 (KTP + Deposit)
   const ktpOpsi2 = document.getElementById('opsi2_file_ktp');
   if (ktpOpsi2 && ktpOpsi2.files && ktpOpsi2.files[0]) {
-    formData.append('file_ktp', ktpOpsi2.files[0]);
+    const compressedKtp = await compressImageForUpload(ktpOpsi2.files[0]);
+    formData.append('file_ktp', compressedKtp);
   }
 
-  fetch('<?= site_url("rental-public/submit") ?>', {
+  // Gunakan path same-origin agar bebas CORS/mixed-content (www vs non-www / http vs https)
+  let submitUrl = '<?= site_url("rental-public/submit") ?>';
+  try {
+    const parsedUrl = new URL(submitUrl, window.location.href);
+    submitUrl = parsedUrl.pathname + parsedUrl.search;
+  } catch (e) {}
+
+  fetch(submitUrl, {
     method: 'POST',
     body: formData
   })
