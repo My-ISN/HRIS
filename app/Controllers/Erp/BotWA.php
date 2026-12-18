@@ -965,14 +965,16 @@ try {
     // menangkapnya, sehingga bot menjawab dua kali dan pelanggan bertanya
     // "kenapa duplicate" (bukti 2 Nov 2026 12:36-12:37 WIB, 6285155414840).
     // Di sini pesan teks yang persis sama dari nomor sama dalam 120 detik diabaikan.
-    if (!$isGroup && $type === 'text' && mb_strlen(trim((string) $text)) >= 12) {
+    $trimmedText = trim((string) $text);
+    if (!$isGroup && $type === 'text' && mb_strlen($trimmedText) >= 2) {
+        $dupWindow = mb_strlen($trimmedText) >= 12 ? 120 : 30;
         try {
             $stmtDup = $pdo->prepare("SELECT COUNT(*) FROM bot_wa_history
                 WHERE phone = ? AND role = 'user' AND content = ?
-                  AND created_at >= NOW() - INTERVAL 120 SECOND");
-            $stmtDup->execute([$phone, trim((string) $text)]);
+                  AND created_at >= NOW() - INTERVAL {$dupWindow} SECOND");
+            $stmtDup->execute([$phone, $trimmedText]);
             if ((int) $stmtDup->fetchColumn() >= 1) {
-                logIt("DUPLIKAT MASUK (id berbeda): pesan sama dari $phone dalam 120 detik — diabaikan");
+                logIt("DUPLIKAT MASUK (id berbeda): pesan sama dari $phone dalam {$dupWindow} detik — diabaikan");
                 http_response_code(200); exit('OK');
             }
         } catch (\Throwable $e) {
@@ -4190,6 +4192,30 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
     // menyebutnya langsung = "Undefined variable" -> ErrorException -> HTTP 500
     // untuk setiap balasan. Nilainya dibaca dari $GLOBALS yang diisi webhook().
     $grupDilayani = (bool) ($GLOBALS['_bot_wa_is_group'] ?? false);
+    // ── PENJAGA ANTI-SPAM KELUAR ────────────────────────────────────────────
+    // Cegah bot mengirim balasan yang sama persis berulang kali dalam 90 detik
+    // (mis. akibat burst pesan pendek atau retry gateway).
+    if (!$allowBlockedConversation && $phone !== $groupId && !$grupDilayani && $phone === $customerPhone && $statePdo instanceof PDO) {
+        try {
+            $statePdo = pdoBotSegar($statePdo);
+            $stmtOutDup = $statePdo->prepare("SELECT content FROM bot_wa_history WHERE phone = ? AND role = 'assistant' AND created_at >= NOW() - INTERVAL 90 SECOND ORDER BY id DESC LIMIT 3");
+            $stmtOutDup->execute([$phone]);
+            $recentOut = $stmtOutDup->fetchAll(PDO::FETCH_COLUMN);
+            $curNorm = preg_replace('/\s+/', ' ', trim(mb_strtolower((string) $msg)));
+            foreach ($recentOut as $prevOut) {
+                $prevNorm = preg_replace('/\s+/', ' ', trim(mb_strtolower((string) $prevOut)));
+                if ($prevNorm === '') continue;
+                similar_text($prevNorm, $curNorm, $simPct);
+                if ($prevNorm === $curNorm || $simPct >= 90.0) {
+                    logIt("SEND DUPLICATE BLOCKED: balasan identik/mirip ({$simPct}%) sudah dikirim ke $phone dalam 90 detik");
+                    $GLOBALS['_bot_wa_suppressed_send'] = ['phone' => $phone, 'content' => $msg];
+                    return 0;
+                }
+            }
+        } catch (\Throwable $e) {
+            logIt("PENJAGA ANTI-SPAM KELUAR gagal cek: " . $e->getMessage());
+        }
+    }
     // Variasi pembuka hanya untuk balasan ke PELANGGAN (bukan notifikasi grup admin):
     // hindari semua chat dibuka dengan kata yang sama (Owner 11 Des 2026).
     if ($phone !== $groupId && !$grupDilayani) {
