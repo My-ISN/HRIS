@@ -2357,7 +2357,7 @@ function checkNikAvailability(val) {
     });
 }
 
-function goToStep(step) {
+function goToStep(step, opts) {
   // Validasi maju dari Step 1 (Paket Sewa: Laptop + Durasi)
   if (step > 1) {
     const laptopId = document.getElementById('selected_laptop_id')?.value;
@@ -2412,7 +2412,7 @@ function goToStep(step) {
       const ktpInp = document.getElementById('opsi2_file_ktp');
       if (!ktpInp || !ktpInp.files || !ktpInp.files[0]) {
         alert('Harap upload foto KTP Anda pada bagian Jaminan.');
-        ktpInp?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.getElementById('ktp-upload-container-opsi2')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
     } else if (currentScheme === 'tanpa_deposit4') {
@@ -2586,8 +2586,10 @@ function goToStep(step) {
     }
   }
 
-  // Smooth scroll ke atas
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  // Smooth scroll ke atas (lewati jika caller langsung scroll ke elemen tertentu)
+  if (!opts || !opts.skipScroll) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 }
 
 function updateConfirmationReview() {
@@ -4080,7 +4082,7 @@ async function submitForm() {
   if (!nik)         { alert('NIK wajib diisi'); goToStep(3); return; }
   if (nik.length !== 16) { alert('NIK harus terdiri dari 16 digit angka'); goToStep(3); return; }
   if (window.isNikChecking) { alert('Sedang memverifikasi NIK, mohon tunggu sebentar...'); goToStep(3); return; }
-  if (window.nikDuplicateError) { alert(window.nikDuplicateError); goToStep(3); document.getElementById('nik_pribadi')?.focus(); return; }
+  if (window.nikDuplicateError) { alert(window.nikDuplicateError); goToStep(3, { skipScroll: true }); document.getElementById('nik_pribadi')?.focus(); return; }
   if (!phone)       { alert('Nomor WhatsApp wajib diisi'); goToStep(3); return; }
   if (!familyPhone) { alert('Nomor WA keluarga wajib diisi'); goToStep(3); return; }
   if (!tauDari)     { alert('Kolom "Sumber Informasi" wajib dipilih'); goToStep(3); return; }
@@ -4088,7 +4090,7 @@ async function submitForm() {
     const customVal = (document.getElementById('tau_dari_custom')?.value || '').trim();
     if (!customVal) {
       alert('Mohon ketik sumber informasi Anda');
-      goToStep(3);
+      goToStep(3, { skipScroll: true });
       document.getElementById('tau_dari_custom')?.focus();
       return;
     }
@@ -4099,7 +4101,7 @@ async function submitForm() {
     const nonDepositJaminan = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
     if (nonDepositJaminan.length !== 2) {
       alert('Untuk opsi Deposit Rp 700.000, wajib pilih tepat 2 dokumen jaminan tambahan.');
-      goToStep(3);
+      goToStep(3, { skipScroll: true });
       document.getElementById('card-jaminan')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
@@ -4107,7 +4109,7 @@ async function submitForm() {
     const nonDepositJaminan = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
     if (nonDepositJaminan.length !== 4) {
       alert('Untuk opsi Tanpa Deposit, wajib pilih tepat 4 dokumen asli sebagai jaminan.');
-      goToStep(3);
+      goToStep(3, { skipScroll: true });
       document.getElementById('card-jaminan')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
@@ -4148,7 +4150,7 @@ async function submitForm() {
     const namaRek  = document.getElementById('nama_rekening')?.value?.trim() || '';
     if (!namaBank || !nomorRek || !namaRek) {
       alert('Mohon lengkapi data rekening pengembalian deposit (nama bank, nomor rekening, nama pemilik).');
-      goToStep(3);
+      goToStep(3, { skipScroll: true });
       document.getElementById('card-rekening-deposit')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
