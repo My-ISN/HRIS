@@ -3158,7 +3158,8 @@ $system .= "\n\nPENTING SPESIFIKASI UNIT: Jika pelanggan menanyakan UKURAN LAYAR
 // Aturan pengambilan & pengantaran unit sewa (data resmi toko)
 $system .= "\n\nATURAN PENGAMBILAN & PENGANTARAN UNIT:";
 $system .= "\n- OPSI PENGAMBILAN: Pelanggan BISA memilih unit diantar oleh kurir (ada ongkir) ATAU ambil langsung ke toko kami di Gang Kumpi, Makasar, Jakarta Timur (Gratis ongkir / Rp0).";
-$system .= "\n- Jika pelanggan menanyakan apakah bisa ambil di toko / ambil sendiri: Jawab bahwa BISA ambil langsung ke toko kami (Gratis ongkir/Rp0). Lokasi toko: Jl. Bukti, Gang Kumpi 29 B, Makasar, Jakarta Timur. Syaratnya cukup membawa dokumen identitas asli saat serah terima unit.";
+$system .= "\n- Jika pelanggan menanyakan apakah bisa ambil di toko / ambil sendiri: Jawab bahwa BISA ambil langsung ke toko kami (Gratis ongkir/Rp0). Lokasi toko: Jl. Bukti, Gang Kumpi 29 B, Makasar, Jakarta Timur. Syarat WAJIB: (1) pelanggan mengisi data dulu lewat link https://istanakomputer.com/HRIS/rental-public, (2) datang membawa dokumen asli (jaminan asli), (3) datang ke kantor hanya pada jam 07:00–20:00 WIB setelah admin mengonfirmasi jadwal.";
+$system .= "\n- JAM PENGANTARAN KURIR: pengantaran hanya dilakukan pada jam 09:00–17:30 WIB (cutoff order 16:30 WIB), Minggu tidak ada pengantaran. Di luar jam itu, jangan menjanjikan pengantaran — tawarkan jadwal di jam pengantaran atau pelanggan datang ke kantor (07:00–20:00 WIB) sesuai syarat di atas.";
 $system .= "\n- Alamat di bawah ini HANYA diberikan jika pelanggan lama/aktif menanyakan ALAMAT PENGEMBALIAN unit setelah masa sewa selesai:";
 $system .= "\n- Nama: Istana Komputer";
 $system .= "\n- Alamat: Jl. Bukti, Gang Kumpi 29 B, RT 11/01, RT.11/RW.1, Makasar, Kec. Makasar, Kota Jakarta Timur, DKI Jakarta 13570";
@@ -4683,7 +4684,7 @@ function buildDeliveryContext(): string {
     $out  = "[WAKTU_SAAT_INI] {$hari[(int)$now->format('w')]}, " . $now->format('d-m-Y H:i') . " WIB\n";
     $out .= "[JADWAL_ANTAR] Pengantaran paling cepat: "
           . ($sameDay ? "HARI INI (order masuk sebelum 16:30)" : "{$hari[(int)$eta->format('w')]}, " . $eta->format('d-m-Y'))
-          . ". Cutoff order 16:30 WIB. Hari Minggu tidak ada pengantaran.";
+          . ". Jam pengantaran kurir HANYA 09:00–17:30 WIB. Cutoff order 16:30 WIB. Hari Minggu tidak ada pengantaran.";
     if (!$sameDay) {
         $out .= " Pengantaran HARI INI sudah TIDAK BISA. Jangan menawarkannya.";
     }
