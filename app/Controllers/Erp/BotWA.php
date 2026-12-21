@@ -1768,7 +1768,7 @@ if ($expUserId === false && !$isAdmin && !$isStafInternal) {
                 // Pendatang baru yang hanya menyapa: tanya sekali.
                 // Sapaan divariasikan (bukan satu template yang selalu sama) dan tanpa
                 // simbol markdown — permintaan Owner 15 Okt 2026 (gaya manusia).
-                $replyMsg = BalasanManusia::pilih(['Halo kak!', 'Hai kak!', 'Halo kak,', 'Siang kak!', 'Malam kak!'])
+                $replyMsg = BalasanManusia::pilih(sapaanWaktuList())
                           . "\n\nMau sewa laptop buat kebutuhan pribadi atau perusahaan/kantor nih kak? (ketik pilihannya ya)";
                 sendWA($phone, $replyMsg, $token, $url);
                 saveHistory($pdo, $phone, 'assistant', $replyMsg);
@@ -2902,7 +2902,7 @@ if (isLaptopQuery($text) && !$isLocation && !$isPerpanjang && !$alreadySentCatal
     // Balasan dibuat singkat & natural seperti CS manusia.
     // Daftar harga lengkap tetap bisa dibuka lewat link katalog di bawah.
     // Sapaan divariasikan supaya tidak selalu satu kalimat template yang sama.
-    $msg = BalasanManusia::pilih(['Halo kak!', 'Hai kak!', 'Halo kak,', 'Siang kak!', 'Boleh kak,', 'Oke kak,'])
+    $msg = BalasanManusia::pilih(sapaanWaktuList())
          . "\n" . BalasanManusia::pilih([
              "Iya siap. Mau sewa berapa lama dan butuh berapa unit kak?",
              "Bisa. Rencananya dipakai berapa lama dan berapa unit kak?",
@@ -4660,6 +4660,16 @@ function buildGreeting($c, $name) {
         return "Pelanggan: {$nama}, no order: {$order}, status sewa: {$status}, status bayar: {$bayar}, sewa: {$start} s/d {$end} ({$dur} hari). Pelanggan ini SUDAH memiliki pesanan aktif, jangan tanyakan booking lagi.";
     }
     return "Pelanggan: {$c['nama_penanggung_jawab']}, laptop: {$c['kode_laptop']}, status: {$c['status_pembayaran']}.";
+}
+
+function sapaanWaktuList(): array {
+    // Sapaan harus cocok dengan jam WIB sekarang (jangan ucapkan "Malam kak" siang hari).
+    $jam = (int) (new \DateTime('now', new \DateTimeZone('Asia/Jakarta')))->format('G');
+    if ($jam >= 4 && $jam <= 10)  $waktu = 'Selamat pagi kak!';
+    elseif ($jam >= 11 && $jam <= 14) $waktu = 'Selamat siang kak!';
+    elseif ($jam >= 15 && $jam <= 17) $waktu = 'Selamat sore kak!';
+    else $waktu = 'Selamat malam kak!';
+    return ['Halo kak!', 'Hai kak!', $waktu, 'Halo kak,'];
 }
 
 function buildDeliveryContext(): string {
