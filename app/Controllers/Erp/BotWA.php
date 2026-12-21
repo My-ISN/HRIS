@@ -7155,9 +7155,9 @@ function botReadImageAndExtractText($imageUrl, $cfg = []) {
     // deepseek-chat = teks saja; yang bisa melihat gambar adalah model `deepseek-flash`
     // (multimodal, input gambar dihitung token biasa). Kunci memakai providers.deepseek.api_key.
     $dsCfg      = $cfg['providers']['deepseek'] ?? [];
-    $dsKey      = $dsCfg['api_key'] ?? '';
-    $dsEndpoint = $dsCfg['endpoint'] ?? 'https://api.deepseek.com/v1/chat/completions';
-    $dsModel    = $dsCfg['vision_model'] ?? 'deepseek-flash';
+    $dsKey      = trim((string) ($dsCfg['api_key'] ?? ''));
+    $dsEndpoint = !empty($dsCfg['endpoint']) ? $dsCfg['endpoint'] : 'https://api.deepseek.com/v1/chat/completions';
+    $dsModel    = !empty($dsCfg['vision_model']) ? $dsCfg['vision_model'] : 'deepseek-flash';
     if (!empty($dsKey)) {
         logIt("BOT IMAGE READ: Mencoba membaca gambar menggunakan DeepSeek Vision ($dsModel)...");
         $dsText = callDeepSeekVision($base64Image, $dsEndpoint, $dsKey, $dsModel);
@@ -7281,8 +7281,19 @@ function callDeepSeekVision($base64DataUrl, $endpoint, $apiKey, $model = 'deepse
             . "WAJIB: baris PERTAMA jawaban harus tepat salah satu dari: KATEGORI: TRANSFER / KATEGORI: IDENTITAS / KATEGORI: LAPTOP / KATEGORI: LAINNYA.\n"
             . "Pilih TRANSFER hanya jika gambar benar-benar screenshot/struk bukti pembayaran (m-banking, e-wallet, QRIS, ATM).\n"
             . "Jangan pernah menulis kata 'bukti transfer' untuk gambar yang bukan bukti pembayaran.\n"
-            . "Setelah baris kategori, jelaskan isi gambar secara faktual dan ringkas (Bahasa Indonesia):\n"
-            . "1. TRANSFER: bank/e-wallet pengirim & tujuan, nama pengirim/penerima, nomor rekening, nominal, tanggal & jam, status, no referensi.\n"
+            . "Baca angka, nominal, tanggal, nama, dan nomor rekening dengan SANGAT TELITI sesuai yang tertulis di gambar. Jika ada bagian buram/terpotong, tulis 'TIDAK TERBACA' (jangan mengarang). Gunakan teks biasa tanpa tanda bintang markdown.\n"
+            . "Setelah baris kategori, tampilkan rincian ringkas (Bahasa Indonesia):\n"
+            . "1. TRANSFER:\n"
+            . "- TIPE: BUKTI_TRANSFER\n"
+            . "- BANK/E-WALLET PENGIRIM:\n"
+            . "- BANK/E-WALLET TUJUAN:\n"
+            . "- NAMA PENGIRIM:\n"
+            . "- NAMA PENERIMA:\n"
+            . "- NOMOR REKENING TUJUAN:\n"
+            . "- NOMINAL:\n"
+            . "- TANGGAL & WAKTU:\n"
+            . "- STATUS:\n"
+            . "- NO REFERENSI / ID TRANSAKSI:\n"
             . "2. IDENTITAS/SYARAT SEWA (KTP/SIM/NPWP/NIB/surat instansi): nama, NIK, alamat, instansi, keperluan.\n"
             . "3. LAPTOP/SPESIFIKASI/SCREENSHOT ERROR/NOTA: transkripsikan teks, merk, prosesor, RAM, SSD/HDD, seri model, pesan error.\n"
             . "4. FOTO PRODUK/LAINNYA: sebutkan objek yang terlihat dan pertanyaan yang mungkin dimaksud.";
