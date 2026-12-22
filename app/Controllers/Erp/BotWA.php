@@ -1112,7 +1112,7 @@ if ($isFromMe) {
     // Shortcut: # = pause bot per nomor, * = play bot per nomor
     if (trim($text) === '#') {
         $nowStr = date('Y-m-d H:i:s');
-        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'paused', ?, ?) ON DUPLICATE KEY UPDATE paused_by='admin', status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
             ->execute([$phone, $nowStr, $nowStr]);
         logIt("ADMIN SHORTCUT #: bot di-pause untuk nomor $phone");
         saveHistory($pdo, $phone, 'assistant', '#');
@@ -1168,7 +1168,7 @@ if ($isFromMe) {
     }
     if ($cmdLower === 'pause bot') {
         $nowStr = date('Y-m-d H:i:s');
-        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'paused', ?, ?) ON DUPLICATE KEY UPDATE paused_by='admin', status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
             ->execute([$phone, $nowStr, $nowStr]);
         logIt("ADMIN MSG: bot di-pause 1 jam untuk nomor $phone");
         saveHistory($pdo, $phone, 'assistant', $text);
@@ -1228,7 +1228,7 @@ if ($isAdmin && $type === 'text') {
     // Shortcut: # = pause bot per nomor chat aktif saat ini, * = play bot
     if (trim($text) === '#') {
         $nowStr = date('Y-m-d H:i:s');
-        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'paused', ?, ?) ON DUPLICATE KEY UPDATE paused_by='admin', status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
             ->execute([$phone, $nowStr, $nowStr]);
         $token = $cfg['wablas_token'] ?? '';
         $url = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
@@ -1308,7 +1308,7 @@ if ($isAdmin && $type === 'text') {
         if (substr($targetPhone, 0, 1) === '0') $targetPhone = '62' . substr($targetPhone, 1);
         $nowStr = date('Y-m-d H:i:s');
         transitionBotConversation($pdo, $targetPhone, 'HUMAN_HANDOFF', 'MEMINTA MANUSIA', 1.0, 'Diambil alih secara manual oleh admin', null, false, true);
-        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'paused', ?, ?) ON DUPLICATE KEY UPDATE paused_by='admin', status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
             ->execute([$targetPhone, $nowStr, $nowStr]);
         $token = $cfg['wablas_token'] ?? '';
         $url   = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
@@ -4146,6 +4146,27 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
         logIt("SEND BLOCKED: phone=$phone terdaftar di CRM Leads / Broadcast (dilarang keras dibalas bot rental)");
         $GLOBALS['_bot_wa_suppressed_send'] = ['phone' => $phone, 'content' => $msg];
         return 0;
+    }
+
+    // ── PENJAGA PAUSE ADMIN (perbaikan 22 Des 2026) ─────────────────────────
+    // Admin sudah mengetik '#' untuk mengambil alih nomor ini, tetapi balasan
+    // bot yang sedang diproses (panggilan AI 30-60 detik) tetap terkirim
+    // sesudahnya karena pause hanya dicek di awal webhook. Cek ulang tepat
+    // sebelum kirim: kalau nomor sedang di-pause admin, batalkan balasan.
+    if (!$allowBlockedConversation && $phone !== $groupId && !$grupDilayani
+        && $phone === $customerPhone && $phone !== '' && $statePdo instanceof PDO) {
+        try {
+            $pdoPause = pdoBotSegar($statePdo);
+            $stPauseSend = $pdoPause->prepare("SELECT 1 FROM bot_paused_phones WHERE phone = ? AND status = 'paused' AND paused_by = 'admin' LIMIT 1");
+            $stPauseSend->execute([$phone]);
+            if ($stPauseSend->fetchColumn()) {
+                logIt("SEND BLOCKED: phone=$phone sedang di-PAUSE admin (#) — balasan bot dibatalkan");
+                $GLOBALS['_bot_wa_suppressed_send'] = ['phone' => $phone, 'content' => $msg];
+                return 0;
+            }
+        } catch (\Throwable $e) {
+            logIt("PENJAGA PAUSE ADMIN gagal cek: " . $e->getMessage());
+        }
     }
 
     if (!$allowBlockedConversation && $phone === $customerPhone && $phone !== '' && $statePdo instanceof PDO) {
