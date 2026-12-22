@@ -699,6 +699,14 @@ class Broadcast extends BaseController
               AND h1.content NOT LIKE '%di luar jangkauan%'
               AND h1.content NOT LIKE '%belum bisa kami layani%'
               AND h1.content NOT LIKE '%tidak bisa kami layani%'
+              AND h1.content NOT LIKE '%belum bisa antar%'
+              AND h1.content NOT LIKE '%tidak bisa antar%'
+              AND h1.content NOT LIKE '%cuma sampai%'
+              AND h1.content NOT LIKE '%hanya sampai%'
+              AND h1.content NOT LIKE '%di luar area%'
+              AND h1.content NOT LIKE '%di luar radius%'
+              AND h1.content NOT LIKE '%belum bisa kami jangkau%'
+              AND h1.content NOT LIKE '%lokasinya jauh%'
               AND h1.content NOT LIKE '%belum bisa kami proses%'
               AND NOT EXISTS (
                   -- Jika bot sudah menyatakan di luar jangkauan / tidak bisa melayani
@@ -709,7 +717,14 @@ class Broadcast extends BaseController
                     AND h4.id >= h1.id - 40
                     AND (h4.content LIKE '%di luar jangkauan%'
                       OR h4.content LIKE '%belum bisa kami layani%'
-                      OR h4.content LIKE '%tidak bisa kami layani%')
+                      OR h4.content LIKE '%tidak bisa kami layani%'
+                      OR h4.content LIKE '%belum bisa antar%'
+                      OR h4.content LIKE '%tidak bisa antar%'
+                      OR h4.content LIKE '%cuma sampai%'
+                      OR h4.content LIKE '%hanya sampai%'
+                      OR h4.content LIKE '%di luar area%'
+                      OR h4.content LIKE '%di luar radius%'
+                      OR h4.content LIKE '%lokasinya jauh%')
               )
               AND NOT EXISTS (
                   -- Pelanggan yang sudah menyatakan TIDAK JADI sewa tidak boleh
@@ -752,7 +767,13 @@ class Broadcast extends BaseController
                       OR h5.content LIKE '%lain kali%'
                       OR h5.content LIKE '%nanti saja%'
                       OR h5.content LIKE '%jangan dihubungi%'
-                      OR h5.content LIKE '%jangan chat%')
+                      OR h5.content LIKE '%jangan chat%'
+                      OR h5.content LIKE '%yaudah makasih%'
+                      OR h5.content LIKE '%ya sudah makasih%'
+                      OR h5.content LIKE '%tempatnya yang jauh%'
+                      OR h5.content LIKE '%karena jauh%'
+                      OR h5.content LIKE '%lokasinya jauh%'
+                      OR h5.content LIKE '%terlalu jauh%')
               )
               AND h1.phone NOT IN (
                   SELECT phone FROM bot_paused_phones WHERE status = 'paused'
