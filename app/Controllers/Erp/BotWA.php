@@ -4153,7 +4153,7 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
     // bot yang sedang diproses (panggilan AI 30-60 detik) tetap terkirim
     // sesudahnya karena pause hanya dicek di awal webhook. Cek ulang tepat
     // sebelum kirim: kalau nomor sedang di-pause admin, batalkan balasan.
-    if (!$allowBlockedConversation && $phone !== $groupId && !$grupDilayani
+    if (!$allowBlockedConversation && $phone !== $groupId && !($GLOBALS['_bot_wa_is_group'] ?? false)
         && $phone === $customerPhone && $phone !== '' && $statePdo instanceof PDO) {
         try {
             $pdoPause = pdoBotSegar($statePdo);
