@@ -86,32 +86,55 @@ $xin_system = erp_company_settings();
 $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 $company_id = user_company_info();
 
+$db_cat = \Config\Database::connect();
+
 $total_staff    = $UsersModel->where('company_id', $company_id)->where('user_type', 'staff')->countAllResults();
 $total_projects = $ProjectsModel->where('company_id', $company_id)->countAllResults();
-$total_tickets  = $TicketsModel->where('company_id', $company_id)->countAllResults();
-$open           = $TicketsModel->where('company_id', $company_id)->where('ticket_status', 1)->countAllResults();
-$closed         = $TicketsModel->where('company_id', $company_id)->where('ticket_status', 2)->countAllResults();
 
-// Offers status summary queries
-$OffersModel = new \App\Models\OffersModel();
-$offer_draft = $OffersModel->where('company_id', $company_id)->where('status', 0)->countAllResults();
-$offer_sent = $OffersModel->where('company_id', $company_id)->where('status', 1)->countAllResults();
-$offer_waiting = $OffersModel->where('company_id', $company_id)->where('status', 2)->countAllResults();
-$offer_followup = $OffersModel->where('company_id', $company_id)->where('status', 3)->countAllResults();
-$offer_negotiation = $OffersModel->where('company_id', $company_id)->where('status', 4)->countAllResults();
-$offer_revision = $OffersModel->where('company_id', $company_id)->where('status', 5)->countAllResults();
-$offer_deal = $OffersModel->where('company_id', $company_id)->where('status', 6)->countAllResults();
-$offer_nodeal = $OffersModel->where('company_id', $company_id)->where('status', 7)->countAllResults();
-$offer_expired = $OffersModel->where('company_id', $company_id)->where('status', 8)->countAllResults();
-$offer_total = $OffersModel->where('company_id', $company_id)->countAllResults();
+// Tickets summary (1 query instead of 3)
+$ticket_counts = [1 => 0, 2 => 0];
+$total_tickets = 0;
+$ticket_rows = $db_cat->query(
+    "SELECT ticket_status, COUNT(*) as cnt FROM ci_support_tickets WHERE company_id = ? GROUP BY ticket_status",
+    [$company_id]
+)->getResultArray();
+foreach ($ticket_rows as $tr) {
+    $cnt = (int)$tr['cnt'];
+    $total_tickets += $cnt;
+    $ticket_counts[(int)$tr['ticket_status']] = $cnt;
+}
+$open   = $ticket_counts[1] ?? 0;
+$closed = $ticket_counts[2] ?? 0;
+
+// Offers status summary (1 query instead of 10)
+$offer_counts = [];
+$offer_total = 0;
+$offer_rows = $db_cat->query(
+    "SELECT status, COUNT(*) as cnt FROM ci_offers WHERE company_id = ? GROUP BY status",
+    [$company_id]
+)->getResultArray();
+foreach ($offer_rows as $or) {
+    $cnt = (int)$or['cnt'];
+    $offer_total += $cnt;
+    $offer_counts[(int)$or['status']] = $cnt;
+}
+$offer_draft       = $offer_counts[0] ?? 0;
+$offer_sent        = $offer_counts[1] ?? 0;
+$offer_waiting     = $offer_counts[2] ?? 0;
+$offer_followup    = $offer_counts[3] ?? 0;
+$offer_negotiation = $offer_counts[4] ?? 0;
+$offer_revision    = $offer_counts[5] ?? 0;
+$offer_deal        = $offer_counts[6] ?? 0;
+$offer_nodeal      = $offer_counts[7] ?? 0;
+$offer_expired     = $offer_counts[8] ?? 0;
 
 // Zakat Penghasilan (menggunakan method di TransactionsModel)
 $zakat_penghasilan = $TransactionsModel->getTotalZakat($company_id);
 
-// Mengambil nilai bulanan dari transaksi
+// Mengambil nilai bulanan dari transaksi (tanpa query ulang untuk net income)
 $monthlyDeposit    = monthly_deposit($company_id);
 $monthlyExpense    = monthly_expense($company_id);
-$monthlyNetIncome  = monthly_net_income($company_id);
+$monthlyNetIncome  = $monthlyDeposit - $monthlyExpense;
 
 // membership
 $company_membership         = $CompanymembershipModel->where('company_id', $usession['sup_user_id'])->first();
@@ -130,87 +153,80 @@ if (($company_membership_details['diff_days'] ?? 99999) < 8) {
 
 $currency = $xin_system['default_currency'] ?? 'IDR';
 
-/// --- [START] GRAPH CALCULATIONS (MONTHLY THIS YEAR) ---
+/// --- [START] GRAPH CALCULATIONS (MONTHLY THIS YEAR & LAST 5 YEARS, SINGLE QUERY) ---
 $chart_months = [];
 $chart_profit = [];
-$chart_expense = []; 
+$chart_expense = [];
 $year_total_profit = 0;
-$year_total_expense = 0; 
-$current_year = date('Y');
+$year_total_expense = 0;
+$current_year = (int) date('Y');
+$start_year_loop = $current_year - 4; // 5 years back
+$range_start = $start_year_loop . '-01-01';
+$range_end   = $current_year . '-12-31';
 
-$db_cat = \Config\Database::connect();
+// 1 query for all income across 5 years grouped by month
+$inc_by_ym = [];
+$inc_rows = $db_cat->query(
+    "SELECT DATE_FORMAT(t.transaction_date, '%Y-%m') as ym,
+            COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total
+     FROM ci_finance_transactions t
+     LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
+     WHERE t.company_id = ?
+       AND t.transaction_type = 'income'
+       AND t.transaction_date >= ?
+       AND t.transaction_date <= ?
+     GROUP BY ym",
+    [$company_id, $range_start, $range_end]
+)->getResultArray();
+foreach ($inc_rows as $ir) {
+    $inc_by_ym[$ir['ym']] = (float) $ir['total'];
+}
 
-// Loop through Jan to Dec
+// 1 query for all expense across 5 years grouped by month
+$exp_by_ym = [];
+$exp_rows = $db_cat->query(
+    "SELECT DATE_FORMAT(transaction_date, '%Y-%m') as ym,
+            COALESCE(SUM(amount), 0) as total
+     FROM ci_finance_transactions
+     WHERE company_id = ?
+       AND transaction_type = 'expense'
+       AND transaction_date >= ?
+       AND transaction_date <= ?
+     GROUP BY ym",
+    [$company_id, $range_start, $range_end]
+)->getResultArray();
+foreach ($exp_rows as $er) {
+    $exp_by_ym[$er['ym']] = (float) $er['total'];
+}
+
+// Build monthly arrays for current year
 for ($i = 1; $i <= 12; $i++) {
-    $timestamp = mktime(0, 0, 0, $i, 1, $current_year);
-    $month_start = date("Y-m-01", $timestamp);
-    $month_end   = date("Y-m-t", $timestamp);
-    
-    // 1. Get Monthly Income (excluding shipping cost)
-    $inc_query = $db_cat->query(
-        "SELECT COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total
-         FROM ci_finance_transactions t
-         LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
-         WHERE t.company_id = ?
-           AND t.transaction_type = 'income'
-           AND t.transaction_date >= ?
-           AND t.transaction_date <= ?",
-        [$company_id, $month_start, $month_end]
-    )->getRowArray();
-    $income = $inc_query['total'] ?? 0;
-
-    // 2. Get Monthly Expense
-    $exp_query = $TransactionsModel->where('company_id', $company_id)
-        ->where('transaction_type', 'expense')
-        ->where('transaction_date >=', $month_start)
-        ->where('transaction_date <=', $month_end)
-        ->selectSum('amount', 'total')->first();
-    $expense = $exp_query['total'] ?? 0;
-
-    // 3. Calculate Net
+    $ym = sprintf('%04d-%02d', $current_year, $i);
+    $income = $inc_by_ym[$ym] ?? 0.0;
+    $expense = $exp_by_ym[$ym] ?? 0.0;
     $net = $income - $expense;
-    
-    // Store Data
-    $chart_months[] = date("M", $timestamp);
+
+    $chart_months[] = date("M", mktime(0, 0, 0, $i, 1, $current_year));
     $chart_profit[] = $net;
-    $chart_expense[] = $expense; 
-    
+    $chart_expense[] = $expense;
+
     $year_total_profit += $net;
-    $year_total_expense += $expense; 
+    $year_total_expense += $expense;
 }
 
 /// --- [START] YEARLY CHART CALCULATIONS (LAST 5 YEARS) ---
 $chart_years_label = [];
 $chart_yearly_net = [];
-$start_year_loop = $current_year - 4; // 5 years back
-
 for ($y = $start_year_loop; $y <= $current_year; $y++) {
-    $y_start = $y . '-01-01';
-    $y_end = $y . '-12-31';
-    
-    // Yearly Income (excluding shipping cost)
-    $y_inc = $db_cat->query(
-        "SELECT COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total
-         FROM ci_finance_transactions t
-         LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
-         WHERE t.company_id = ?
-           AND t.transaction_type = 'income'
-           AND t.transaction_date >= ?
-           AND t.transaction_date <= ?",
-        [$company_id, $y_start, $y_end]
-    )->getRowArray();
-    
-    // Yearly Expense
-    $y_exp = $TransactionsModel->where('company_id', $company_id)
-        ->where('transaction_type', 'expense')
-        ->where('transaction_date >=', $y_start)
-        ->where('transaction_date <=', $y_end)
-        ->selectSum('amount', 'total')->first();
-        
-    $y_net = ($y_inc['total'] ?? 0) - ($y_exp['total'] ?? 0);
-    
+    $y_inc_sum = 0.0;
+    $y_exp_sum = 0.0;
+    for ($m = 1; $m <= 12; $m++) {
+        $ym = sprintf('%04d-%02d', $y, $m);
+        $y_inc_sum += $inc_by_ym[$ym] ?? 0.0;
+        $y_exp_sum += $exp_by_ym[$ym] ?? 0.0;
+    }
     $chart_years_label[] = (string)$y;
-    $chart_yearly_net[] = $y_net;
+    $chart_yearly_net[] = $y_inc_sum - $y_exp_sum;
 }
 // --- [END] GRAPH CALCULATIONS ---
 
@@ -231,26 +247,34 @@ $income_categories = $db_cat->query(
      WHERE c.company_id = ? AND c.type = 'income_type'
      GROUP BY c.constants_id, c.category_name
      ORDER BY monthly_total DESC",
-    [date('Y-m-01'), date('Y-m-t'), date('Y'), $company_id, $company_id]
+    [date('Y-m-01'), date('Y-m-t'), $current_year, $company_id, $company_id]
 )->getResultArray();
 
-// Data chart per kategori per bulan (12 bulan tahun ini) (excluding shipping cost)
+// 1 query for all categories x 12 months this year (replaces N*12 queries)
+$cat_month_map = [];
+$cat_month_rows = $db_cat->query(
+    "SELECT t.entity_category_id, MONTH(t.transaction_date) as m,
+            COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total
+     FROM ci_finance_transactions t
+     LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
+     WHERE t.company_id = ?
+       AND t.transaction_type = 'income'
+       AND t.transaction_date >= ?
+       AND t.transaction_date <= ?
+     GROUP BY t.entity_category_id, MONTH(t.transaction_date)",
+    [$company_id, $current_year . '-01-01', $current_year . '-12-31']
+)->getResultArray();
+foreach ($cat_month_rows as $cmr) {
+    $cat_month_map[(int)$cmr['entity_category_id']][(int)$cmr['m']] = (float)$cmr['total'];
+}
+
 $cat_chart_series = [];
 $cat_colors       = ['#4680ff','#f4c542','#2dce89','#fb6340','#a855f7','#06b6d4','#f97316'];
 foreach ($income_categories as $idx => $cat) {
+    $cid = (int)$cat['constants_id'];
     $monthly_data = [];
     for ($i = 1; $i <= 12; $i++) {
-        $ts  = mktime(0, 0, 0, $i, 1, $current_year);
-        $ms  = date('Y-m-01', $ts);
-        $me  = date('Y-m-t', $ts);
-        $row = $db_cat->query(
-            "SELECT COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total FROM ci_finance_transactions t
-             LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
-             WHERE t.company_id = ? AND t.transaction_type = 'income'
-             AND t.entity_category_id = ? AND t.transaction_date >= ? AND t.transaction_date <= ?",
-            [$company_id, $cat['constants_id'], $ms, $me]
-        )->getRow();
-        $monthly_data[] = (float)($row->total ?? 0);
+        $monthly_data[] = $cat_month_map[$cid][$i] ?? 0.0;
     }
     $cat_chart_series[] = [
         'name'  => $cat['category_name'],

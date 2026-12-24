@@ -286,7 +286,8 @@ class Designation extends BaseController {
 		$usession = $session->get('sup_username');
 		if(!$session->has('sup_username')){ 
 			return redirect()->to(site_url('erp/login'));
-		}		
+		}
+		session_write_close();		
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();

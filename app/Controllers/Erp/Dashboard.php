@@ -39,13 +39,7 @@ class Dashboard extends BaseController
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$ProductModel = new ProductsssModel();
-		try {
-			$data['products'] = $ProductModel->findAll();
-		} catch (\Exception $e) {
-			log_message('error', 'Error fetching products: ' . $e->getMessage());
-			$data['products'] = [];
-		}
+		$data['products'] = [];
 
 		$data['title'] = lang('Dashboard.dashboard_title') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'dashboard';
