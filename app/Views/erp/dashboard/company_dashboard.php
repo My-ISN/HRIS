@@ -110,7 +110,7 @@ $closed = $ticket_counts[2] ?? 0;
 $offer_counts = [];
 $offer_total = 0;
 $offer_rows = $db_cat->query(
-    "SELECT status, COUNT(*) as cnt FROM ci_offers WHERE company_id = ? GROUP BY status",
+    "SELECT status, COUNT(*) as cnt FROM ci_stock_offers WHERE company_id = ? GROUP BY status",
     [$company_id]
 )->getResultArray();
 foreach ($offer_rows as $or) {
