@@ -81,7 +81,7 @@ if (!empty($usession['sup_user_id'])) {
                 <tr id="idea_row_<?= $idea['complaint_id'] ?>">
                   <td class="pl-4 py-3" style="vertical-align:middle;">
                     <div class="d-flex align-items-center">
-                      <img src="<?= $avatar ?>" class="img-radius mr-2" style="width:34px;height:34px;object-fit:cover;border-radius:50%;border:1px solid #cbd5e1;flex-shrink:0;" onerror="this.src='<?= base_url('uploads/users/thumb/default.jpg') ?>'">
+                      <img src="<?= $avatar ?>" class="img-radius mr-2" style="width:34px;height:34px;object-fit:cover;border-radius:50%;border:1px solid #cbd5e1;flex-shrink:0;" onerror="this.onerror=null;this.src='<?= base_url('uploads/users/thumb/default.jpg') ?>'">
                       <div style="min-width:0;">
                         <strong class="d-block text-dark text-truncate" style="font-size:13px; font-weight:600; line-height:1.2;" title="<?= htmlspecialchars($staff_name) ?>"><?= htmlspecialchars($staff_name) ?></strong>
                         <small class="text-muted" style="font-size:10px;"><i class="feather icon-calendar mr-1"></i><?= $idea_date ?></small>
@@ -307,7 +307,7 @@ document.addEventListener('DOMContentLoaded', function() {
                   <tr>
                     <td class="pl-4 py-3" style="vertical-align:middle;">
                       <div class="d-flex align-items-center">
-                        <img src="<?= $avatar ?>" class="img-radius mr-2" style="width:34px;height:34px;object-fit:cover;border-radius:50%;border:1px solid #cbd5e1;flex-shrink:0;" onerror="this.src='<?= base_url('uploads/users/thumb/default.jpg') ?>'">
+                        <img src="<?= $avatar ?>" class="img-radius mr-2" style="width:34px;height:34px;object-fit:cover;border-radius:50%;border:1px solid #cbd5e1;flex-shrink:0;" onerror="this.onerror=null;this.src='<?= base_url('uploads/users/thumb/default.jpg') ?>'">
                         <div style="min-width:0;">
                           <strong class="d-block text-dark text-truncate <?= $is_mine ? 'text-primary' : '' ?>" style="font-size:13px; font-weight:600; line-height:1.2;" title="<?= htmlspecialchars($staff_name) ?>"><?= htmlspecialchars($staff_name) ?></strong>
                           <small class="text-muted" style="font-size:10px;"><i class="feather icon-calendar mr-1"></i><?= $idea_date ?></small>

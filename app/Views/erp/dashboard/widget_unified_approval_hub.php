@@ -267,13 +267,13 @@ if (!empty($usession['sup_user_id'])) {
                 </thead>
                 <tbody id="tbody_idea">
                   <?php foreach ($pending_ideas as $item): 
-                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : base_url('assets/images/user/avatar-1.jpg');
+                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='20' fill='%23e2e8f0'/%3E%3Ccircle cx='20' cy='15' r='7' fill='%2394a3b8'/%3E%3Cpath d='M7 35c2-7 8-10 13-10s11 3 13 10' fill='%2394a3b8'/%3E%3C/svg%3E";
                     $name = esc($item['first_name'] . ' ' . $item['last_name']);
                   ?>
                   <tr id="row_idea_<?= $item['complaint_id'] ?>">
                     <td style="padding:12px 18px;">
                       <div class="d-flex align-items-center">
-                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.src='<?= base_url('assets/images/user/avatar-1.jpg') ?>'">
+                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22%3E%3Ccircle cx=%2220%22 cy=%2220%22 r=%2220%22 fill=%22%23e2e8f0%22/%3E%3Ccircle cx=%2220%22 cy=%2215%22 r=%227%22 fill=%22%2394a3b8%22/%3E%3Cpath d=%22M7 35c2-7 8-10 13-10s11 3 13 10%22 fill=%22%2394a3b8%22/%3E%3C/svg%3E'">
                         <div>
                           <div style="font-weight:700; color:#1e293b;"><?= $name ?></div>
                           <small class="text-muted"><?= esc($item['department_name'] ?? 'Staff') ?></small>
@@ -332,14 +332,14 @@ if (!empty($usession['sup_user_id'])) {
                 </thead>
                 <tbody id="tbody_att">
                   <?php foreach ($pending_attendance as $item): 
-                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : base_url('assets/images/user/avatar-1.jpg');
+                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='20' fill='%23e2e8f0'/%3E%3Ccircle cx='20' cy='15' r='7' fill='%2394a3b8'/%3E%3Cpath d='M7 35c2-7 8-10 13-10s11 3 13 10' fill='%2394a3b8'/%3E%3C/svg%3E";
                     $name = esc($item['first_name'] . ' ' . $item['last_name']);
                     $token_att = uencode($item['time_attendance_id']);
                   ?>
                   <tr id="row_att_<?= $item['time_attendance_id'] ?>">
                     <td style="padding:12px 18px;">
                       <div class="d-flex align-items-center">
-                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.src='<?= base_url('assets/images/user/avatar-1.jpg') ?>'">
+                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22%3E%3Ccircle cx=%2220%22 cy=%2220%22 r=%2220%22 fill=%22%23e2e8f0%22/%3E%3Ccircle cx=%2220%22 cy=%2215%22 r=%227%22 fill=%22%2394a3b8%22/%3E%3Cpath d=%22M7 35c2-7 8-10 13-10s11 3 13 10%22 fill=%22%2394a3b8%22/%3E%3C/svg%3E'">
                         <div>
                           <div style="font-weight:700; color:#1e293b;"><?= $name ?></div>
                           <small class="text-muted"><?= esc($item['department_name'] ?? 'Staff') ?></small>
@@ -401,13 +401,13 @@ if (!empty($usession['sup_user_id'])) {
                 </thead>
                 <tbody id="tbody_bor">
                   <?php foreach ($pending_borrowings as $item): 
-                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : base_url('assets/images/user/avatar-1.jpg');
+                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='20' fill='%23e2e8f0'/%3E%3Ccircle cx='20' cy='15' r='7' fill='%2394a3b8'/%3E%3Cpath d='M7 35c2-7 8-10 13-10s11 3 13 10' fill='%2394a3b8'/%3E%3C/svg%3E";
                     $name = esc($item['first_name'] . ' ' . $item['last_name']);
                   ?>
                   <tr id="row_bor_<?= $item['borrowing_id'] ?>">
                     <td style="padding:12px 18px;">
                       <div class="d-flex align-items-center">
-                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.src='<?= base_url('assets/images/user/avatar-1.jpg') ?>'">
+                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22%3E%3Ccircle cx=%2220%22 cy=%2220%22 r=%2220%22 fill=%22%23e2e8f0%22/%3E%3Ccircle cx=%2220%22 cy=%2215%22 r=%227%22 fill=%22%2394a3b8%22/%3E%3Cpath d=%22M7 35c2-7 8-10 13-10s11 3 13 10%22 fill=%22%2394a3b8%22/%3E%3C/svg%3E'">
                         <div>
                           <div style="font-weight:700; color:#1e293b;"><?= $name ?></div>
                           <small class="text-muted"><?= esc($item['department_name'] ?? 'Staff') ?></small>
@@ -468,13 +468,13 @@ if (!empty($usession['sup_user_id'])) {
                 </thead>
                 <tbody id="tbody_lev">
                   <?php foreach ($pending_leaves as $item): 
-                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : base_url('assets/images/user/avatar-1.jpg');
+                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='20' fill='%23e2e8f0'/%3E%3Ccircle cx='20' cy='15' r='7' fill='%2394a3b8'/%3E%3Cpath d='M7 35c2-7 8-10 13-10s11 3 13 10' fill='%2394a3b8'/%3E%3C/svg%3E";
                     $name = esc($item['first_name'] . ' ' . $item['last_name']);
                   ?>
                   <tr id="row_lev_<?= $item['leave_id'] ?>">
                     <td style="padding:12px 18px;">
                       <div class="d-flex align-items-center">
-                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.src='<?= base_url('assets/images/user/avatar-1.jpg') ?>'">
+                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22%3E%3Ccircle cx=%2220%22 cy=%2220%22 r=%2220%22 fill=%22%23e2e8f0%22/%3E%3Ccircle cx=%2220%22 cy=%2215%22 r=%227%22 fill=%22%2394a3b8%22/%3E%3Cpath d=%22M7 35c2-7 8-10 13-10s11 3 13 10%22 fill=%22%2394a3b8%22/%3E%3C/svg%3E'">
                         <div>
                           <div style="font-weight:700; color:#1e293b;"><?= $name ?></div>
                           <small class="text-muted"><?= esc($item['department_name'] ?? 'Staff') ?></small>
@@ -537,7 +537,7 @@ if (!empty($usession['sup_user_id'])) {
                 </thead>
                 <tbody id="tbody_reim">
                   <?php foreach ($pending_reimbursements as $item): 
-                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : base_url('assets/images/user/avatar-1.jpg');
+                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='20' fill='%23e2e8f0'/%3E%3Ccircle cx='20' cy='15' r='7' fill='%2394a3b8'/%3E%3Cpath d='M7 35c2-7 8-10 13-10s11 3 13 10' fill='%2394a3b8'/%3E%3C/svg%3E";
                     $name = esc($item['first_name'] . ' ' . $item['last_name']);
                     $dept = esc($item['department_name'] ?? 'Umum');
                     
@@ -554,7 +554,7 @@ if (!empty($usession['sup_user_id'])) {
                   <tr id="row_reim_<?= $item['reimbursement_id'] ?>">
                     <td style="padding:12px 18px;">
                       <div class="d-flex align-items-center">
-                        <img src="<?= $photo ?>" alt="<?= $name ?>" class="rounded-circle mr-2" style="width:36px; height:36px; object-fit:cover; border:1.5px solid #e2e8f0;" onerror="this.src='<?= base_url('assets/images/user/avatar-1.jpg') ?>'">
+                        <img src="<?= $photo ?>" alt="<?= $name ?>" class="rounded-circle mr-2" style="width:36px; height:36px; object-fit:cover; border:1.5px solid #e2e8f0;" onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22%3E%3Ccircle cx=%2220%22 cy=%2220%22 r=%2220%22 fill=%22%23e2e8f0%22/%3E%3Ccircle cx=%2220%22 cy=%2215%22 r=%227%22 fill=%22%2394a3b8%22/%3E%3Cpath d=%22M7 35c2-7 8-10 13-10s11 3 13 10%22 fill=%22%2394a3b8%22/%3E%3C/svg%3E'">
                         <div>
                           <div style="font-weight:700; color:#1e293b;"><?= $name ?></div>
                           <div style="font-size:11px; color:#64748b;"><?= $dept ?></div>
@@ -618,13 +618,13 @@ if (!empty($usession['sup_user_id'])) {
                 </thead>
                 <tbody id="tbody_payout">
                   <?php foreach ($pending_payouts as $item): 
-                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : base_url('assets/images/user/avatar-1.jpg');
+                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='20' fill='%23e2e8f0'/%3E%3Ccircle cx='20' cy='15' r='7' fill='%2394a3b8'/%3E%3Cpath d='M7 35c2-7 8-10 13-10s11 3 13 10' fill='%2394a3b8'/%3E%3C/svg%3E";
                     $mName = esc($item['referrer_name'] ?: ($item['first_name'] . ' ' . $item['last_name']));
                   ?>
                   <tr id="row_payout_<?= $item['id'] ?>">
                     <td style="padding:12px 18px;">
                       <div class="d-flex align-items-center">
-                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.src='<?= base_url('assets/images/user/avatar-1.jpg') ?>'">
+                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22%3E%3Ccircle cx=%2220%22 cy=%2220%22 r=%2220%22 fill=%22%23e2e8f0%22/%3E%3Ccircle cx=%2220%22 cy=%2215%22 r=%227%22 fill=%22%2394a3b8%22/%3E%3Cpath d=%22M7 35c2-7 8-10 13-10s11 3 13 10%22 fill=%22%2394a3b8%22/%3E%3C/svg%3E'">
                         <div>
                           <div style="font-weight:700; color:#1e293b;"><?= $mName ?></div>
                           <small class="text-muted">Kode: <?= esc($item['referral_code'] ?? '-') ?></small>
