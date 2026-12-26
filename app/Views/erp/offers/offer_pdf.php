@@ -77,7 +77,7 @@ $ada_ppn = (float) $offer['total_tax'] > 0;
     .doc-meta .val { font-weight: bold; color: #111827; text-align: right; }
     .section-title {
         font-size: 10px; font-weight: bold; color: #1e3a8a; text-transform: uppercase;
-        letter-spacing: 0.8px; margin-bottom: 4px;
+        letter-spacing: 0.8px; line-height: 1.6; padding-bottom: 4px;
     }
     .party-table { width: 100%; border-collapse: collapse; margin-top: 18px; }
     .party-box { border: 1px solid #e5e7eb; border-left: 4px solid #3b82f6; background-color: #f9fafb; padding: 10px 12px; }
@@ -148,8 +148,10 @@ $ada_ppn = (float) $offer['total_tax'] > 0;
 <table class="party-table">
     <tr>
         <td style="width: 60%; padding-right: 12px; vertical-align: top;">
-            <div class="section-title">Ditunjukkan Kepada</div>
             <div class="party-box">
+                <div style="font-size:3px; line-height:6px;">&nbsp;</div>
+                <div class="section-title">Ditunjukkan Kepada</div>
+                <div style="font-size:3px; line-height:7px;">&nbsp;</div>
                 <div class="party-name"><?= esc($nama_customer); ?></div>
                 <?php if ($nama_perusahaan !== ''): ?>
                     <div class="party-line"><?= esc($nama_perusahaan); ?></div>
@@ -160,8 +162,10 @@ $ada_ppn = (float) $offer['total_tax'] > 0;
             </div>
         </td>
         <td style="width: 40%; vertical-align: top;">
-            <div class="section-title">Ringkasan Penawaran</div>
             <div class="party-box" style="border-left-color: #1e3a8a;">
+                <div style="font-size:3px; line-height:6px;">&nbsp;</div>
+                <div class="section-title">Ringkasan Penawaran</div>
+                <div style="font-size:3px; line-height:7px;">&nbsp;</div>
                 <div class="party-line">Nilai penawaran: <span class="bold">Rp <?= number_format($offer['grand_total'], 0, ',', '.'); ?></span></div>
                 <div class="party-line">Pajak: <span class="bold"><?= $ada_ppn ? 'PPN ' . floatval($offer['tax_type']) . '%' : 'Tidak termasuk PPN'; ?></span></div>
                 <div class="party-line">Jumlah item: <span class="bold"><?= count($items); ?> baris</span></div>
