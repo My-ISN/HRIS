@@ -311,6 +311,12 @@ class Clients extends BaseController {
             $country_info = $CountryModel->where('country_id', $r['country'])->first();
             $country_name = $country_info['country_name'] ?? '--';
             $name = $r['first_name'] . ' ' . $r['last_name'];
+            // Tanggal pembuatan akun (created_at) — untuk sortir di daftar client
+            $created_raw = trim((string) ($r['created_at'] ?? ''));
+            $created_ts  = $created_raw !== '' ? strtotime($created_raw) : false;
+            $tgl_daftar  = $created_ts
+                ? '<span data-order="' . $created_ts . '">' . date('d-m-Y H:i', $created_ts) . '</span>'
+                : '<span data-order="0">--</span>';
             
             // --- THE GOOGLE-STYLE AVATAR FIX ---
             $pfp_variable = trim($r['profile_photo']); 
@@ -387,6 +393,7 @@ class Clients extends BaseController {
                 $r['contact_number'],
                 $genderText,
                 $country_name,
+                $tgl_daftar,
                 $status
             ];
         }

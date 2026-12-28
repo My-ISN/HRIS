@@ -217,6 +217,7 @@ $employee_id = generate_random_employeeid();
             <th><?= lang('Main.xin_contact_number');?></th>
             <th><?= lang('Main.xin_employee_gender');?></th>
             <th><?= lang('Main.xin_country');?></th>
+            <th>Tanggal Daftar</th>
             <th><?= lang('Main.dashboard_xin_status');?></th>
           </tr>
         </thead>
