@@ -115,8 +115,15 @@
       <h4 class="mb-0" style="font-weight:700;color:#1a202c;">
         <i class="feather icon-truck mr-2 text-primary"></i>Laporan Pengantaran Kurir
       </h4>
-      <div class="text-muted" style="font-size: 13px;">
-        Pantau performa kurir dan akumulasi ongkos kirim secara real-time
+      <div class="d-flex align-items-center flex-wrap" style="gap:8px;">
+        <a href="<?= site_url('erp/kurir/driver') ?>" class="btn btn-sm btn-outline-success" style="border-radius:8px;font-weight:600;">
+          <i class="feather icon-navigation mr-1"></i>Mode GPS Kurir
+        </a>
+        <?php if (!empty($is_company)): ?>
+        <a href="<?= site_url('erp/kurir/tracking') ?>" class="btn btn-sm btn-primary" style="border-radius:8px;font-weight:600;">
+          <i class="feather icon-map-pin mr-1"></i>Live Tracking &amp; Rute
+        </a>
+        <?php endif; ?>
       </div>
     </div>
   </div>

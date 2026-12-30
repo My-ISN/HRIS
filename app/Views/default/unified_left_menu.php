@@ -329,6 +329,14 @@ if ($is_company) {
       <span class="pc-mtext">Laporan Kurir</span>
     </a>
   </li>
+  <?php if ($is_company): ?>
+  <li class="pc-item <?php if (isset($path_url) && $path_url === 'kurir_tracking') echo 'active'; ?>">
+    <a class="pc-link" href="<?= site_url('erp/kurir/tracking'); ?>">
+      <span class="pc-micon"><i data-feather="map-pin" style="color:#2563eb"></i></span>
+      <span class="pc-mtext">Tracking Kurir</span>
+    </a>
+  </li>
+  <?php endif; ?>
   <?php endif; ?>
 
   <!-- 5. Laptop Rental (bisnis utama - naik ke atas) -->

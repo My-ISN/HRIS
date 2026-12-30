@@ -216,4 +216,127 @@ class KurirController extends BaseMobileController
             ]
         ]);
     }
+
+    /**
+     * POST /mobileapi/kurir/start_trip
+     */
+    public function start_trip()
+    {
+        $userId = (int)($this->request->getPost('user_id') ?? $this->request->getJSON(true)['user_id'] ?? 0);
+        if ($userId <= 0) {
+            return $this->respond(['status' => false, 'message' => 'User ID is required'], 400);
+        }
+
+        $input = $this->request->getPost() ?: ($this->request->getJSON(true) ?? []);
+        $rentalId = (int)($input['rental_id'] ?? 0);
+        $tipe = strtolower(trim($input['tipe_aktivitas'] ?? 'pengantaran'));
+        $lat = isset($input['lat']) && $input['lat'] !== '' ? (float)$input['lat'] : null;
+        $lng = isset($input['lng']) && $input['lng'] !== '' ? (float)$input['lng'] : null;
+        $acc = isset($input['accuracy']) && $input['accuracy'] !== '' ? (float)$input['accuracy'] : null;
+        $notes = trim($input['notes'] ?? '') ?: null;
+
+        $svc = new \App\Libraries\KurirTrackingService();
+        $trip = $svc->startTrip($userId, $rentalId, $tipe, $lat, $lng, $acc, $notes);
+
+        return $this->respond([
+            'status' => true,
+            'data'   => [
+                'trip_id'      => (int)$trip['id'],
+                'public_token' => $trip['public_token'],
+                'tracking_url' => base_url('track/' . $trip['public_token']),
+                'trip'         => $trip,
+            ],
+        ]);
+    }
+
+    /**
+     * POST /mobileapi/kurir/ping_location
+     */
+    public function ping_location()
+    {
+        $input = $this->request->getPost() ?: ($this->request->getJSON(true) ?? []);
+        $userId = (int)($input['user_id'] ?? 0);
+        $tripId = (int)($input['trip_id'] ?? 0);
+        if ($userId <= 0 || !isset($input['lat']) || !isset($input['lng'])) {
+            return $this->respond(['status' => false, 'message' => 'user_id, lat, dan lng wajib diisi'], 400);
+        }
+
+        $lat = (float)$input['lat'];
+        $lng = (float)$input['lng'];
+        $acc = isset($input['accuracy']) && $input['accuracy'] !== '' ? (float)$input['accuracy'] : null;
+        $speed = isset($input['speed']) && $input['speed'] !== '' ? (float)$input['speed'] : null;
+        $battery = isset($input['battery_level']) && $input['battery_level'] !== '' ? (int)$input['battery_level'] : null;
+
+        $svc = new \App\Libraries\KurirTrackingService();
+        $trip = $svc->recordPing($tripId, $userId, $lat, $lng, $acc, $speed, $battery);
+
+        return $this->respond([
+            'status' => true,
+            'data'   => [
+                'trip_id'      => (int)$trip['id'],
+                'public_token' => $trip['public_token'],
+                'tracking_url' => base_url('track/' . $trip['public_token']),
+            ],
+        ]);
+    }
+
+    /**
+     * POST /mobileapi/kurir/end_trip
+     */
+    public function end_trip()
+    {
+        $input = $this->request->getPost() ?: ($this->request->getJSON(true) ?? []);
+        $userId = (int)($input['user_id'] ?? 0);
+        $tripId = (int)($input['trip_id'] ?? 0);
+        if ($userId <= 0) {
+            return $this->respond(['status' => false, 'message' => 'User ID is required'], 400);
+        }
+
+        $lat = isset($input['lat']) && $input['lat'] !== '' ? (float)$input['lat'] : null;
+        $lng = isset($input['lng']) && $input['lng'] !== '' ? (float)$input['lng'] : null;
+
+        $svc = new \App\Libraries\KurirTrackingService();
+        $closed = $svc->endTrip($userId, $tripId, $lat, $lng);
+
+        return $this->respond([
+            'status'  => true,
+            'closed'  => $closed,
+            'message' => $closed ? 'Perjalanan selesai' : 'Tidak ada perjalanan aktif',
+        ]);
+    }
+
+    /**
+     * GET /mobileapi/kurir/active_trip
+     */
+    public function active_trip()
+    {
+        $userId = (int)($this->request->getGet('user_id') ?? 0);
+        if ($userId <= 0) {
+            return $this->respond(['status' => false, 'message' => 'User ID is required'], 400);
+        }
+
+        $db = \Config\Database::connect();
+        $active = $db->table('ci_kurir_trip_sessions ts')
+            ->select('ts.*, r.invoice_number, r.nama_pribadi, r.nama_perusahaan')
+            ->join('ci_rentals r', 'r.rental_id = ts.rental_id', 'left')
+            ->where('ts.kurir_id', $userId)
+            ->where('ts.status', 'active')
+            ->orderBy('ts.id', 'DESC')
+            ->get()->getRowArray();
+
+        if ($active) {
+            $active['tracking_url'] = base_url('track/' . $active['public_token']);
+        }
+
+        $svc = new \App\Libraries\KurirTrackingService();
+        $rentals = $svc->getDispatchableRentals($userId);
+
+        return $this->respond([
+            'status' => true,
+            'data'   => [
+                'active_trip'     => $active ?: null,
+                'pending_rentals' => $rentals,
+            ],
+        ]);
+    }
 }

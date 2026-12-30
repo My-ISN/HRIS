@@ -232,10 +232,22 @@ $routes->post('erp/piutang/add_tambah',    'Piutang::add_tambah',   ['namespace'
 $routes->post('erp/piutang/delete_terima', 'Piutang::delete_terima',['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 // Kurir — Laporan Pengantaran
-$routes->get( 'erp/kurir',            'Kurir::index',      ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get( 'erp/kurir/list',       'Kurir::list',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get( 'erp/kurir/stats',      'Kurir::stats',      ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get( 'erp/kurir/kurir_list', 'Kurir::kurir_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/kurir',                  'Kurir::index',            ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/kurir/list',             'Kurir::list',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/kurir/stats',            'Kurir::stats',            ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/kurir/kurir_list',       'Kurir::kurir_list',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/kurir/tracking',         'Kurir::tracking',         ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/kurir/tracking_live',    'Kurir::tracking_live',    ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/kurir/tracking_route',   'Kurir::tracking_route',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/kurir/create_trip_link', 'Kurir::create_trip_link', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/kurir/driver',           'Kurir::driver',           ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/kurir/driver_start',     'Kurir::driver_start',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/kurir/driver_ping',      'Kurir::driver_ping',      ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/kurir/driver_end',       'Kurir::driver_end',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// Public Courier Tracking (Link untuk Penyewa)
+$routes->get('track/(:segment)/status', 'PublicTracking::status/$1');
+$routes->get('track/(:segment)',        'PublicTracking::index/$1');
 
 
 // Masa Aktif Langganan
@@ -1638,6 +1650,12 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 
 	// Intercom Suara Kantor (Super Admin, rate-limited)
 	$routes->match(['get', 'post'], 'intercom_say', 'Mobile\IntercomController::say');
+
+	// Courier Live GPS Tracking
+	$routes->post('kurir/start_trip',    'Mobile\KurirController::start_trip');
+	$routes->post('kurir/ping_location', 'Mobile\KurirController::ping_location');
+	$routes->post('kurir/end_trip',      'Mobile\KurirController::end_trip');
+	$routes->get( 'kurir/active_trip',   'Mobile\KurirController::active_trip');
 }); // ── END OF MOBILE API ROUTES ──────────────────────────────────────────────────
 
 // CRM Customers Routes

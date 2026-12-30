@@ -355,4 +355,236 @@ class Kurir extends BaseController
 
         return $this->response->setJSON($rows);
     }
+
+    private function isSuperAdmin($user_info): bool
+    {
+        $ut = strtolower($user_info['user_type'] ?? '');
+        return in_array($ut, ['company', 'super_user', 'superadmin', 'super_admin'], true);
+    }
+
+    // ─── Halaman Live Tracking & Rute Kurir (KHUSUS SUPER ADMIN) ──────────────
+    public function tracking()
+    {
+        $s = $this->getSession();
+        if (!$s) return redirect()->to(site_url('erp/login'));
+
+        if (!$this->isSuperAdmin($s['user_info'])) {
+            $s['session']->setFlashdata('unauthorized_module', 'Fitur Tracking Kurir hanya untuk Super Admin.');
+            return redirect()->to(site_url('erp/desk'));
+        }
+
+        $SystemModel = new \App\Models\SystemModel();
+        $xin_system  = $SystemModel->where('setting_id', 1)->first() ?? [];
+
+        $svc = new \App\Libraries\KurirTrackingService();
+        $data = [
+            'title'       => 'Tracking Kurir | ' . ($xin_system['application_name'] ?? 'HRIS'),
+            'path_url'    => 'kurir_tracking',
+            'breadcrumbs' => 'Live Tracking & Rute Kurir',
+            'user_id'     => $s['user_id'],
+            'user_info'   => $s['user_info'],
+            'xin_system'  => $xin_system,
+            'rentals'     => $svc->getDispatchableRentals(0),
+        ];
+
+        $data['subview'] = view('erp/kurir/kurir_tracking', $data);
+        return view('erp/layout/layout_main', $data);
+    }
+
+    // ─── API JSON: Posisi Live & Daftar Trip Hari Ini (KHUSUS SUPER ADMIN) ───
+    public function tracking_live()
+    {
+        $s = $this->getSession();
+        if (!$s || !$this->isSuperAdmin($s['user_info'])) {
+            return $this->response->setStatusCode(403)->setJSON(['status' => false, 'message' => 'Forbidden']);
+        }
+
+        $db = \Config\Database::connect();
+        $date = $this->request->getGet('date') ?: date('Y-m-d');
+
+        $trips = $db->table('ci_kurir_trip_sessions ts')
+            ->select("ts.*, CONCAT(COALESCE(u.first_name,''), ' ', COALESCE(u.last_name,'')) AS nama_kurir, r.invoice_number, r.nama_pribadi, r.nama_perusahaan")
+            ->join('ci_erp_users u', 'u.user_id = ts.kurir_id', 'left')
+            ->join('ci_rentals r', 'r.rental_id = ts.rental_id', 'left')
+            ->groupStart()
+                ->where('ts.status', 'active')
+                ->orWhere('DATE(ts.started_at)', $date)
+            ->groupEnd()
+            ->orderBy("FIELD(ts.status, 'active', 'completed', 'cancelled')", '', false)
+            ->orderBy('ts.id', 'DESC')
+            ->limit(100)
+            ->get()->getResultArray();
+
+        foreach ($trips as &$t) {
+            $t['nama_kurir'] = trim($t['nama_kurir'] ?? '') ?: ('Kurir #' . $t['kurir_id']);
+            $t['client_name'] = trim(($t['nama_pribadi'] ?? '') ?: ($t['nama_perusahaan'] ?? ''));
+            $t['tracking_url'] = site_url('track/' . $t['public_token']);
+            $t['last_lat'] = $t['last_lat'] !== null ? (float)$t['last_lat'] : null;
+            $t['last_lng'] = $t['last_lng'] !== null ? (float)$t['last_lng'] : null;
+        }
+
+        return $this->response->setJSON([
+            'status' => true,
+            'date'   => $date,
+            'trips'  => $trips,
+        ]);
+    }
+
+    // ─── API JSON: Riwayat Rute Koordinat Kurir (KHUSUS SUPER ADMIN) ──────────
+    public function tracking_route()
+    {
+        $s = $this->getSession();
+        if (!$s || !$this->isSuperAdmin($s['user_info'])) {
+            return $this->response->setStatusCode(403)->setJSON(['status' => false, 'message' => 'Forbidden']);
+        }
+
+        $db = \Config\Database::connect();
+        $tripId  = (int)($this->request->getGet('trip_id') ?? 0);
+        $kurirId = (int)($this->request->getGet('kurir_id') ?? 0);
+        $date    = $this->request->getGet('date') ?: date('Y-m-d');
+
+        $qb = $db->table('ci_kurir_location_logs l')
+            ->select('l.id, l.trip_id, l.kurir_id, l.lat, l.lng, l.accuracy, l.speed, l.battery_level, l.recorded_at');
+
+        if ($tripId > 0) {
+            $qb->where('l.trip_id', $tripId);
+        } elseif ($kurirId > 0) {
+            $qb->where('l.kurir_id', $kurirId)
+               ->where('DATE(l.recorded_at)', $date);
+        } else {
+            return $this->response->setJSON(['status' => true, 'points' => [], 'distance_km' => 0]);
+        }
+
+        $points = $qb->orderBy('l.recorded_at', 'ASC')->orderBy('l.id', 'ASC')->limit(2000)->get()->getResultArray();
+
+        $distanceMeters = 0.0;
+        $prev = null;
+        foreach ($points as &$p) {
+            $p['lat'] = (float)$p['lat'];
+            $p['lng'] = (float)$p['lng'];
+            if ($prev !== null) {
+                $distanceMeters += \App\Libraries\KurirTrackingService::distanceMeters($prev['lat'], $prev['lng'], $p['lat'], $p['lng']);
+            }
+            $prev = $p;
+        }
+
+        return $this->response->setJSON([
+            'status'      => true,
+            'points'      => $points,
+            'distance_km' => round($distanceMeters / 1000, 2),
+        ]);
+    }
+
+    // ─── API POST: Super Admin buat/ambil link tracking untuk rental ──────────
+    public function create_trip_link()
+    {
+        $s = $this->getSession();
+        if (!$s || !$this->isSuperAdmin($s['user_info'])) {
+            return $this->response->setStatusCode(403)->setJSON(['status' => false, 'message' => 'Forbidden']);
+        }
+
+        $rentalId = (int)($this->request->getPost('rental_id') ?? 0);
+        $kurirId  = (int)($this->request->getPost('kurir_id') ?? 0);
+        $tipe     = strtolower(trim($this->request->getPost('tipe_aktivitas') ?? 'pengantaran'));
+
+        if ($kurirId <= 0) {
+            return $this->response->setStatusCode(400)->setJSON(['status' => false, 'message' => 'Pilih kurir terlebih dahulu']);
+        }
+
+        $svc = new \App\Libraries\KurirTrackingService();
+        $trip = $svc->startTrip($kurirId, $rentalId, $tipe, null, null, null, 'Dibuat oleh Super Admin');
+
+        return $this->response->setJSON([
+            'status'       => true,
+            'trip_id'      => (int)$trip['id'],
+            'public_token' => $trip['public_token'],
+            'tracking_url' => site_url('track/' . $trip['public_token']),
+        ]);
+    }
+
+    // ─── Mode Kurir Web HP (Bisa dipakai langsung dari browser HP kurir) ────
+    public function driver()
+    {
+        $s = $this->getSession();
+        if (!$s) return redirect()->to(site_url('erp/login'));
+
+        $db = \Config\Database::connect();
+        $kurirId = (int)$s['user_id'];
+        $activeTrip = $db->table('ci_kurir_trip_sessions ts')
+            ->select('ts.*, r.invoice_number, r.nama_pribadi, r.nama_perusahaan')
+            ->join('ci_rentals r', 'r.rental_id = ts.rental_id', 'left')
+            ->where('ts.kurir_id', $kurirId)
+            ->where('ts.status', 'active')
+            ->orderBy('ts.id', 'DESC')
+            ->get()->getRowArray();
+
+        $svc = new \App\Libraries\KurirTrackingService();
+        return view('erp/kurir/kurir_driver', [
+            'user_info'   => $s['user_info'],
+            'active_trip' => $activeTrip,
+            'rentals'     => $svc->getDispatchableRentals($kurirId),
+        ]);
+    }
+
+    public function driver_start()
+    {
+        $s = $this->getSession();
+        if (!$s) return $this->response->setStatusCode(401)->setJSON(['status' => false]);
+
+        $rentalId = (int)($this->request->getPost('rental_id') ?? 0);
+        $tipe     = strtolower(trim($this->request->getPost('tipe_aktivitas') ?? 'pengantaran'));
+        $lat      = $this->request->getPost('lat') !== null && $this->request->getPost('lat') !== '' ? (float)$this->request->getPost('lat') : null;
+        $lng      = $this->request->getPost('lng') !== null && $this->request->getPost('lng') !== '' ? (float)$this->request->getPost('lng') : null;
+        $acc      = $this->request->getPost('accuracy') !== null && $this->request->getPost('accuracy') !== '' ? (float)$this->request->getPost('accuracy') : null;
+
+        $svc = new \App\Libraries\KurirTrackingService();
+        $trip = $svc->startTrip((int)$s['user_id'], $rentalId, $tipe, $lat, $lng, $acc);
+
+        return $this->response->setJSON([
+            'status'       => true,
+            'trip_id'      => (int)$trip['id'],
+            'public_token' => $trip['public_token'],
+            'tracking_url' => site_url('track/' . $trip['public_token']),
+        ]);
+    }
+
+    public function driver_ping()
+    {
+        $s = $this->getSession();
+        if (!$s) return $this->response->setStatusCode(401)->setJSON(['status' => false]);
+
+        $tripId = (int)($this->request->getPost('trip_id') ?? 0);
+        $lat    = $this->request->getPost('lat');
+        $lng    = $this->request->getPost('lng');
+        if ($lat === null || $lng === null) {
+            return $this->response->setStatusCode(400)->setJSON(['status' => false, 'message' => 'Missing coordinates']);
+        }
+
+        $acc   = $this->request->getPost('accuracy') !== null ? (float)$this->request->getPost('accuracy') : null;
+        $speed = $this->request->getPost('speed') !== null ? (float)$this->request->getPost('speed') : null;
+
+        $svc = new \App\Libraries\KurirTrackingService();
+        $trip = $svc->recordPing($tripId, (int)$s['user_id'], (float)$lat, (float)$lng, $acc, $speed);
+
+        return $this->response->setJSON([
+            'status'       => true,
+            'trip_id'      => (int)$trip['id'],
+            'tracking_url' => site_url('track/' . $trip['public_token']),
+        ]);
+    }
+
+    public function driver_end()
+    {
+        $s = $this->getSession();
+        if (!$s) return $this->response->setStatusCode(401)->setJSON(['status' => false]);
+
+        $tripId = (int)($this->request->getPost('trip_id') ?? 0);
+        $lat    = $this->request->getPost('lat') !== null && $this->request->getPost('lat') !== '' ? (float)$this->request->getPost('lat') : null;
+        $lng    = $this->request->getPost('lng') !== null && $this->request->getPost('lng') !== '' ? (float)$this->request->getPost('lng') : null;
+
+        $svc = new \App\Libraries\KurirTrackingService();
+        $closed = $svc->endTrip((int)$s['user_id'], $tripId, $lat, $lng);
+
+        return $this->response->setJSON(['status' => true, 'closed' => $closed]);
+    }
 }
