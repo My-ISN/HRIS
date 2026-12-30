@@ -103,6 +103,12 @@ document.addEventListener('DOMContentLoaded', function() {
   var routeLayer = L.layerGroup().addTo(map);
   var selectedTripId = 0;
 
+  function escHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, function(m) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m];
+    });
+  }
+
   function loadKurirs() {
     fetch('<?= site_url("erp/kurir/kurir_list") ?>')
       .then(r => r.json())
@@ -162,12 +168,12 @@ document.addEventListener('DOMContentLoaded', function() {
           card.className = 'kt-trip-item' + (selectedTripId === parseInt(t.id, 10) ? ' active' : '');
           card.innerHTML =
             '<div class="d-flex justify-content-between align-items-center mb-1">' +
-              '<strong style="font-size:13px;color:#1e293b;">' + t.nama_kurir + '</strong>' +
+              '<strong style="font-size:13px;color:#1e293b;">' + escHtml(t.nama_kurir) + '</strong>' +
               '<span class="' + (isActive ? 'kt-badge-live' : 'kt-badge-done') + '">' + (isActive ? 'LIVE' : 'SELESAI') + '</span>' +
             '</div>' +
             '<div class="small text-muted mb-1">' +
-              (t.invoice_number ? ('<span class="font-weight-bold text-dark">' + t.invoice_number + '</span> — ' + (t.client_name || '') + '<br>') : 'Tracking Umum<br>') +
-              'Mulai: ' + (t.started_at || '-') + (t.last_ping_at ? (' • Ping: ' + t.last_ping_at.slice(11, 16)) : '') +
+              (t.invoice_number ? ('<span class="font-weight-bold text-dark">' + escHtml(t.invoice_number) + '</span> — ' + escHtml(t.client_name || '') + '<br>') : 'Tracking Umum<br>') +
+              'Mulai: ' + escHtml(t.started_at || '-') + (t.last_ping_at ? (' • Ping: ' + escHtml(t.last_ping_at.slice(11, 16))) : '') +
             '</div>' +
             '<div class="d-flex" style="gap:6px;">' +
               '<button type="button" class="btn btn-xs btn-outline-primary kt-btn-route" style="font-size:11px;padding:2px 8px;">Lihat Rute</button>' +

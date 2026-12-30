@@ -222,12 +222,12 @@ class KurirController extends BaseMobileController
      */
     public function start_trip()
     {
-        $userId = (int)($this->request->getPost('user_id') ?? $this->request->getJSON(true)['user_id'] ?? 0);
+        $input = $this->request->getPost() ?: ($this->request->getJSON(true) ?? []);
+        $userId = (int)($input['user_id'] ?? 0);
         if ($userId <= 0) {
             return $this->respond(['status' => false, 'message' => 'User ID is required'], 400);
         }
 
-        $input = $this->request->getPost() ?: ($this->request->getJSON(true) ?? []);
         $rentalId = (int)($input['rental_id'] ?? 0);
         $tipe = strtolower(trim($input['tipe_aktivitas'] ?? 'pengantaran'));
         $lat = isset($input['lat']) && $input['lat'] !== '' ? (float)$input['lat'] : null;
