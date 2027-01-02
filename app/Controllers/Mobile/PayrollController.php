@@ -423,8 +423,8 @@ class PayrollController extends BaseMobileController
                     ->where('is_approved', 1)
                     ->where('overtime_amount >', 0)
                     ->groupStart()
-                        ->like('request_date', $meal_month, 'after')
-                        ->orWhere('request_month', $meal_month)
+                        ->like('request_date', $salary_month, 'after')
+                        ->orWhere('request_month', $salary_month)
                     ->groupEnd()
                     ->get()->getResultArray();
                 $cnt_ot = count($ot_rows);
@@ -498,6 +498,7 @@ class PayrollController extends BaseMobileController
 
             return ['status' => true, 'breakdown' => $breakdown];
         } catch (\Throwable $e) {
+            log_message('error', '[MobilePayroll] get_payroll_preview_internal error: ' . $e->getMessage());
             return ['status' => false];
         }
     }
