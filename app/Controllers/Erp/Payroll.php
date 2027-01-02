@@ -1799,7 +1799,7 @@ class Payroll extends BaseController {
                 // Insert Details
                 $PayallowancesModel = new PayallowancesModel();
                 foreach($salary_allowances as $sl) {
-                    $PayallowancesModel->insert([ 'payslip_id' => $payroll_id, 'staff_id' => $id, 'salary_month' => date('Y-m'), 'pay_title' => $sl['option_title'], 'pay_amount' => $sl['contract_amount'], 'is_taxable' => $sl['contract_tax_option'], 'is_fixed' => $sl['is_fixed'], 'created_at' => date('d-m-Y h:i:s') ]);
+                    $PayallowancesModel->insert([ 'payslip_id' => $payroll_id, 'staff_id' => $id, 'salary_month' => date('Y-m', strtotime($salary_month)), 'pay_title' => $sl['option_title'], 'pay_amount' => $sl['contract_amount'], 'is_taxable' => $sl['contract_tax_option'], 'is_fixed' => $sl['is_fixed'], 'created_at' => date('d-m-Y h:i:s') ]);
                 }
                 // Insert Uang Makan otomatis dari data kehadiran & lembur
                 if ($uang_makan_total > 0) {
