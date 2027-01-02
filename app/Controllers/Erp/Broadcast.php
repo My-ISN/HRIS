@@ -697,6 +697,9 @@ class Broadcast extends BaseController
               AND h1.content NOT LIKE '%butuh dibantu lagi%'
               AND h1.content NOT LIKE '%makasih udah nanya%'
               AND h1.content NOT LIKE '%di luar jangkauan%'
+              AND h1.content NOT LIKE '%luar jangkauan%'
+              AND h1.content NOT LIKE '%belum sampai sana%'
+              AND h1.content NOT LIKE '%tinggal chat kami%'
               AND h1.content NOT LIKE '%belum bisa kami layani%'
               AND h1.content NOT LIKE '%tidak bisa kami layani%'
               AND h1.content NOT LIKE '%belum bisa antar%'
@@ -714,17 +717,23 @@ class Broadcast extends BaseController
                   SELECT 1 FROM bot_wa_history h4
                   WHERE h4.phone = h1.phone
                     AND h4.role = 'assistant'
-                    AND h4.id >= h1.id - 40
+                    -- Jendela waktu, bukan h4.id >= h1.id - 40: follow-up harian
+                    -- menambah baris assistant sehingga pesan di luar jangkauan
+                    -- tergeser keluar jendela 40 id lalu nomor tetap dikejar tiap hari.
+                    AND h4.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
                     AND (h4.content LIKE '%di luar jangkauan%'
+                      OR h4.content LIKE '%luar jangkauan%'
                       OR h4.content LIKE '%belum bisa kami layani%'
                       OR h4.content LIKE '%tidak bisa kami layani%'
                       OR h4.content LIKE '%belum bisa antar%'
                       OR h4.content LIKE '%tidak bisa antar%'
                       OR h4.content LIKE '%cuma sampai%'
                       OR h4.content LIKE '%hanya sampai%'
+                      OR h4.content LIKE '%belum sampai sana%'
                       OR h4.content LIKE '%di luar area%'
                       OR h4.content LIKE '%di luar radius%'
-                      OR h4.content LIKE '%lokasinya jauh%')
+                      OR h4.content LIKE '%lokasinya jauh%'
+                      OR h4.content LIKE '%tinggal chat kami%')
               )
               AND NOT EXISTS (
                   -- Pelanggan yang sudah menyatakan TIDAK JADI sewa tidak boleh
@@ -735,7 +744,7 @@ class Broadcast extends BaseController
                   SELECT 1 FROM bot_wa_history h5
                   WHERE h5.phone = h1.phone
                     AND h5.role = 'user'
-                    AND h5.id >= h1.id - 40
+                    AND h5.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
                     AND (h5.content LIKE '%tdk jadi%'
                       OR h5.content LIKE '%tidak jadi%'
                       OR h5.content LIKE '%gak jadi%'
@@ -778,6 +787,20 @@ class Broadcast extends BaseController
               AND h1.phone NOT IN (
                   SELECT phone FROM bot_paused_phones WHERE status = 'paused'
               )
+              AND (
+                  -- Batas keras 3 follow-up per nomor (aturan H+1/H+3/H+7, 11 Des 2026).
+                  -- Tanpa batas, follow-up sendiri menjadi pesan assistant terakhir
+                  -- sehingga jendela 24 jam terbuka lagi dan nomor dikejar tiap hari.
+                  SELECT COUNT(*) FROM ci_broadcast_log cl
+                  WHERE cl.broadcast_key = 'follow_up_sewa'
+                    AND cl.phone = h1.phone
+                    AND cl.status = 'success'
+                    AND cl.sent_at > (
+                        SELECT COALESCE(MAX(h6.created_at), '2000-01-01 00:00:00')
+                        FROM bot_wa_history h6
+                        WHERE h6.phone = h1.phone AND h6.role = 'user'
+                    )
+              ) < 3
               AND EXISTS (
                   -- Cukup ADA pesan dari pelanggan (bukan pesan kosong).
                   -- Syarat kata kunci ('sewa'/'laptop'/'harga'…) DIHAPUS 25 Nov 2026:
