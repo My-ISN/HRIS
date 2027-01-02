@@ -526,11 +526,17 @@ class PayrollController extends BaseMobileController
                 ->select('p.*, u.first_name, u.last_name, u.profile_photo, u.email')
                 ->join('ci_erp_users u', 'p.staff_id = u.user_id');
 
-            // Broad Admin Check
-            if ($user['user_type'] == 'super_user' || $user['user_role_id'] == 0) {
-                // If super_user, they might need to see records with company_id 0 or their own company_id
+            // Broad Admin Check (company, super_user, role 0, or has mobile_payroll_pay permission)
+            $is_payroll_admin = in_array(strtolower($user['user_type'] ?? ''), ['company', 'super_user', 'superadmin', 'super_admin'], true)
+                || (int)($user['user_role_id'] ?? -1) === 0
+                || $this->check_mobile_resource($user_id, 'mobile_payroll_pay');
+
+            if ($is_payroll_admin) {
+                $target_company_id = (strtolower($user['user_type'] ?? '') === 'company')
+                    ? (int)$user['user_id']
+                    : (int)($user['company_id'] ?? 0);
                 $query->groupStart()
-                    ->where('p.company_id', $user['company_id'])
+                    ->where('p.company_id', $target_company_id)
                     ->orWhere('p.company_id', 0)
                     ->orWhere('p.company_id', null)
                     ->groupEnd();
