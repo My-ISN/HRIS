@@ -134,17 +134,27 @@ class DashboardController extends BaseMobileController
                 }
             }
 
-            // 6. Counts (Leave, Overtime, Travel) - cache ringan 60 detik
-            $counts_cache_key = "dash_counts_{$user_id}";
+            // 6. Counts (Leave, Overtime, Travel) tahun berjalan - cache ringan 60 detik
+            $current_year = date('Y');
+            $counts_cache_key = "dash_counts_{$user_id}_{$current_year}";
             $cached_counts = cache($counts_cache_key);
             if ($cached_counts && is_array($cached_counts)) {
                 $leave_count = (int)($cached_counts['leave'] ?? 0);
                 $overtime_count = (int)($cached_counts['overtime'] ?? 0);
                 $travel_count = (int)($cached_counts['travel'] ?? 0);
             } else {
-                $leave_count = $db->table('ci_leave_applications')->where('employee_id', $user_id)->countAllResults();
-                $overtime_count = $db->table('ci_timesheet_request')->where('staff_id', $user_id)->countAllResults();
-                $travel_count = $db->table('ci_travels')->where('employee_id', $user_id)->countAllResults();
+                $leave_count = $db->table('ci_leave_applications')
+                    ->where('employee_id', $user_id)
+                    ->like('from_date', $current_year . '-', 'after')
+                    ->countAllResults();
+                $overtime_count = $db->table('ci_timesheet_request')
+                    ->where('staff_id', $user_id)
+                    ->like('request_date', $current_year . '-', 'after')
+                    ->countAllResults();
+                $travel_count = $db->table('ci_travels')
+                    ->where('employee_id', $user_id)
+                    ->like('start_date', $current_year . '-', 'after')
+                    ->countAllResults();
                 cache()->save($counts_cache_key, [
                     'leave' => $leave_count,
                     'overtime' => $overtime_count,
